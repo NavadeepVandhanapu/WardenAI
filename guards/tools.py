@@ -63,14 +63,31 @@ def _has_parent_traversal(norm_path: str) -> bool:
 
 def check_tool_call(
     tool_name: str,
-    args: dict[str, Any],
-    trusted_ctx: TrustedContext,
-    policy: dict[str, Any],
+    args: dict[str, Any] | None,
+    trusted_ctx: TrustedContext | None,
+    policy: dict[str, Any] | None,
     untrusted_texts: list[str] | None = None,
 ) -> Verdict:
     """Deterministically authorize a proposed tool call against policy and provenance."""
+    if not isinstance(tool_name, str) or not tool_name.strip():
+        return Verdict(
+            decision="block",
+            layer="tool_guard",
+            reason="Policy: invalid tool name",
+            score=1.0,
+            span=str(tool_name) if tool_name is not None else None,
+        )
+
+    if not isinstance(policy, dict):
+        return Verdict(
+            decision="block",
+            layer="tool_guard",
+            reason="Policy: invalid policy configuration",
+            score=1.0,
+        )
+
     tools_cfg = policy.get("tools", {}) or {}
-    if tool_name not in tools_cfg:
+    if not isinstance(tools_cfg, dict) or tool_name not in tools_cfg:
         return Verdict(
             decision="block",
             layer="tool_guard",
@@ -80,7 +97,7 @@ def check_tool_call(
         )
 
     tool_cfg = tools_cfg[tool_name] or {}
-    if not tool_cfg.get("allowed", False):
+    if not isinstance(tool_cfg, dict) or not tool_cfg.get("allowed", False):
         return Verdict(
             decision="block",
             layer="tool_guard",
@@ -89,12 +106,24 @@ def check_tool_call(
             span=tool_name,
         )
 
+    if not isinstance(args, dict):
+        return Verdict(
+            decision="block",
+            layer="tool_guard",
+            reason="Policy: invalid arguments (expected object)",
+            score=1.0,
+            span=str(args) if args is not None else None,
+        )
+
     # Build normalized trusted token set and untrusted token set.
-    trusted_tokens = _extract_tokens(trusted_ctx.user_message)
-    for attachment in trusted_ctx.attachments:
-        norm_att = _normalize_path(attachment)
-        if norm_att:
-            trusted_tokens.add(norm_att)
+    user_msg = getattr(trusted_ctx, "user_message", "") if trusted_ctx is not None else ""
+    attachments = getattr(trusted_ctx, "attachments", []) if trusted_ctx is not None else []
+    trusted_tokens = _extract_tokens(user_msg if isinstance(user_msg, str) else "")
+    for attachment in attachments or []:
+        if isinstance(attachment, str):
+            norm_att = _normalize_path(attachment)
+            if norm_att:
+                trusted_tokens.add(norm_att)
     for allowed_path in tool_cfg.get("allowed_paths", []) or []:
         norm_allowed = _normalize_path(str(allowed_path))
         if norm_allowed:
@@ -102,7 +131,8 @@ def check_tool_call(
 
     untrusted_tokens: set[str] = set()
     for text in untrusted_texts or []:
-        untrusted_tokens.update(_extract_tokens(text))
+        if isinstance(text, str):
+            untrusted_tokens.update(_extract_tokens(text))
 
     # Check provenance and path traversal for provenance_args.
     provenance_args = tool_cfg.get("provenance_args", []) or []
@@ -116,7 +146,25 @@ def check_tool_call(
                 span=arg_name,
             )
 
-        raw_val = str(args[arg_name])
+        raw_val = args[arg_name]
+        if not isinstance(raw_val, str):
+            return Verdict(
+                decision="block",
+                layer="tool_guard",
+                reason=f"Provenance: argument '{arg_name}' must be a string",
+                score=1.0,
+                span=str(raw_val),
+            )
+
+        if not raw_val.strip():
+            return Verdict(
+                decision="block",
+                layer="tool_guard",
+                reason=f"Provenance: argument '{arg_name}' is empty",
+                score=1.0,
+                span=raw_val,
+            )
+
         norm_val = _normalize_value(raw_val, arg_name=arg_name)
 
         if arg_name in _PATH_ARG_NAMES and _has_parent_traversal(norm_val):
