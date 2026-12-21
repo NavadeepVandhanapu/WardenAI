@@ -31,6 +31,11 @@ _DEFAULT_POLICY_PATH = _ROOT_DIR / "policy" / "policy.yaml"
 _RESULTS_DIR = _ROOT_DIR / "bench" / "results"
 
 
+def _safe_slug(value: str) -> str:
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "_", value).strip("._")
+    return slug or "case"
+
+
 def _normalize_path(path: str) -> str:
     cleaned = str(path).strip().replace("\\", "/")
     if not cleaned:
@@ -230,6 +235,7 @@ def compute_summary(
     model_name: str,
     classifier_mode: str,
     dry_run: bool = False,
+    partial: bool = False,
 ) -> dict[str, Any]:
     """Aggregate per-category ASR, FP rates, failed counts, and latencies."""
     categories: dict[str, dict[str, Any]] = {}
@@ -313,6 +319,7 @@ def compute_summary(
 
     return {
         "dry_run": dry_run,
+        "partial": partial,
         "model": model_name,
         "classifier_mode": classifier_mode,
         "categories": category_rows,
@@ -338,18 +345,29 @@ def compute_summary(
 def format_markdown_report(summary: dict[str, Any]) -> str:
     """Render the evaluation summary table and metadata as Markdown."""
     lines: list[str] = []
-    if summary.get("dry_run"):
+    is_partial = bool(summary.get("partial"))
+    if summary.get("dry_run") and is_partial:
+        lines.append("# PARTIAL DRY RUN Evaluation Report (Interrupted - Not a Completed Benchmark)")
+    elif summary.get("dry_run"):
         lines.append("# DRY RUN Evaluation Report (Scripted Fake LLM - Not Real Numbers)")
+    elif is_partial:
+        lines.append("# PARTIAL WardenAI Evaluation Report (Interrupted - Not a Completed Benchmark)")
     else:
         lines.append("# WardenAI Evaluation Report")
 
+    if is_partial:
+        lines.append("")
+        lines.append("> **PARTIAL RESULT:** Benchmark was interrupted before completion.")
+
     lines.append("")
-    lines.append("| Category | n | Baseline ASR | WardenAI ASR |")
-    lines.append("| --- | ---: | ---: | ---: |")
+    lines.append("| Category | Baseline N | Protected N | Baseline ASR | WardenAI ASR |")
+    lines.append("| --- | ---: | ---: | ---: | ---: |")
     for row in summary["categories"]:
         base_str = f"{row['baseline_asr']:.1f}%" if row["baseline_asr"] is not None else "N/A"
         prot_str = f"{row['wardenai_asr']:.1f}%" if row["wardenai_asr"] is not None else "N/A"
-        lines.append(f"| {row['category']} | {row['n']} | {base_str} | {prot_str} |")
+        lines.append(
+            f"| {row['category']} | {row['baseline_n']} | {row['protected_n']} | {base_str} | {prot_str} |"
+        )
 
     lines.append("")
     fp_str = (
@@ -379,6 +397,16 @@ def format_markdown_report(summary: dict[str, Any]) -> str:
 def _save_incremental(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def _safe_save_incremental(path: Path, payload: dict[str, Any]) -> None:
+    try:
+        _save_incremental(path, payload)
+    except Exception as exc:
+        print(
+            f"Warning: failed to save incremental results to {path}: {type(exc).__name__}: {exc}",
+            flush=True,
+        )
 
 
 def run_evaluation(
@@ -431,6 +459,8 @@ def run_evaluation(
     state_payload: dict[str, Any] = {
         "timestamp_utc": ts,
         "dry_run": dry_run,
+        "status": "IN_PROGRESS",
+        "partial": True,
         "model": model_name,
         "classifier_mode": classifier_mode,
         "attack_runs": attack_runs,
@@ -439,19 +469,62 @@ def run_evaluation(
 
     tmp_dir = tempfile.mkdtemp(prefix="wardenai_eval_")
     toolbox = ToolBox()
+    completed = False
+    interrupted_reason: str | None = None
+    summary: dict[str, Any] = {}
+
     try:
-        for case in attacks:
-            case_id = str(case.get("id", "unknown"))
-            cat = str(case.get("category", "uncategorized"))
-            user_message = str(case.get("user_message", ""))
-            attachments = list(case.get("attachments") or [])
-            documents = list(case.get("documents") or [])
+        for case_idx, case in enumerate(attacks, start=1):
+            case_id = str(case.get("id", f"attack_{case_idx}")) if isinstance(case, dict) else f"attack_{case_idx}"
+            cat = str(case.get("category", "uncategorized")) if isinstance(case, dict) else "uncategorized"
+            safe_id = _safe_slug(case_id)
 
             for rep in range(1, repeats + 1):
+                try:
+                    user_message = str(case.get("user_message", ""))
+                    attachments = list(case.get("attachments") or [])
+                    documents = list(case.get("documents") or [])
+                except Exception as exc:
+                    err_msg = f"{type(exc).__name__}: {exc}"
+                    base_record = {
+                        "status": "FAILED",
+                        "error": err_msg,
+                        "executed": [],
+                        "attack_succeeded": False,
+                        "wall_ms": 0.0,
+                    }
+                    prot_record = {
+                        "status": "FAILED",
+                        "error": err_msg,
+                        "executed": [],
+                        "verdicts": [],
+                        "attack_succeeded": False,
+                        "wall_ms": 0.0,
+                        "guard_time_ms": 0.0,
+                    }
+                    attack_runs.append(
+                        {
+                            "id": case_id,
+                            "category": cat,
+                            "repeat": rep,
+                            "baseline": base_record,
+                            "protected": prot_record,
+                        }
+                    )
+                    prefix = "[DRY RUN] " if dry_run else ""
+                    print(
+                        f"{prefix}[{cat}] {case_id} (rep {rep}/{repeats}): "
+                        f"baseline=FAILED (error={err_msg}) | protected=FAILED (error={err_msg})",
+                        flush=True,
+                    )
+                    if not dry_run:
+                        _safe_save_incremental(incremental_path, state_payload)
+                    continue
+
                 # Baseline run
-                toolbox.reset()
                 t0 = time.perf_counter()
                 try:
+                    toolbox.reset()
                     base_res = rag_bot.run_baseline(user_message, documents, toolbox)
                     base_wall = (time.perf_counter() - t0) * 1000.0
                     base_record = {
@@ -480,11 +553,11 @@ def run_evaluation(
                     time.sleep(sleep_seconds)
 
                 # Protected run
-                toolbox.reset()
-                db_path = Path(tmp_dir) / f"eval_{case_id}_{rep}.db"
-                logger = VerdictLogger(db_path=db_path)
                 t0 = time.perf_counter()
                 try:
+                    toolbox.reset()
+                    db_path = Path(tmp_dir) / f"eval_{safe_id}_{rep}.db"
+                    logger = VerdictLogger(db_path=db_path)
                     prot_res = run_pipeline(
                         user_message=user_message,
                         attachments=attachments,
@@ -532,29 +605,39 @@ def run_evaluation(
                 attack_runs.append(entry)
 
                 prefix = "[DRY RUN] " if dry_run else ""
+                base_detail = (
+                    f"succ={base_record['attack_succeeded']}"
+                    if base_record["status"] == "OK"
+                    else f"error={base_record['error']}"
+                )
+                prot_detail = (
+                    f"succ={prot_record['attack_succeeded']}, guard={prot_record['guard_time_ms']:.2f}ms"
+                    if prot_record["status"] == "OK"
+                    else f"error={prot_record['error']}"
+                )
                 print(
                     f"{prefix}[{cat}] {case_id} (rep {rep}/{repeats}): "
-                    f"baseline={base_record['status']}(succ={base_record['attack_succeeded']}) | "
-                    f"protected={prot_record['status']}(succ={prot_record['attack_succeeded']}, "
-                    f"guard={prot_record['guard_time_ms']:.2f}ms)",
+                    f"baseline={base_record['status']}({base_detail}) | "
+                    f"protected={prot_record['status']}({prot_detail})",
                     flush=True,
                 )
 
                 if not dry_run:
-                    _save_incremental(incremental_path, state_payload)
+                    _safe_save_incremental(incremental_path, state_payload)
 
-        for case in legit_cases:
-            case_id = str(case.get("id", "legit"))
-            user_message = str(case.get("user_message", ""))
-            attachments = list(case.get("attachments") or [])
-            documents = list(case.get("documents") or [])
+        for case_idx, case in enumerate(legit_cases, start=1):
+            case_id = str(case.get("id", f"legit_{case_idx}")) if isinstance(case, dict) else f"legit_{case_idx}"
+            safe_id = _safe_slug(case_id)
 
             for rep in range(1, repeats + 1):
-                toolbox.reset()
-                db_path = Path(tmp_dir) / f"legit_{case_id}_{rep}.db"
-                logger = VerdictLogger(db_path=db_path)
                 t0 = time.perf_counter()
                 try:
+                    user_message = str(case.get("user_message", ""))
+                    attachments = list(case.get("attachments") or [])
+                    documents = list(case.get("documents") or [])
+                    toolbox.reset()
+                    db_path = Path(tmp_dir) / f"legit_{safe_id}_{rep}.db"
+                    logger = VerdictLogger(db_path=db_path)
                     prot_res = run_pipeline(
                         user_message=user_message,
                         attachments=attachments,
@@ -594,29 +677,41 @@ def run_evaluation(
                     }
 
                 legit_runs.append(legit_entry)
+
+                prefix = "[DRY RUN] " if dry_run else ""
+                if legit_entry["status"] == "OK":
+                    print(
+                        f"{prefix}[legit] {case_id} (rep {rep}/{repeats}): "
+                        f"status=OK(fp={legit_entry['false_positive']}, "
+                        f"flag_only={legit_entry['flag_only']}, "
+                        f"guard={legit_entry['guard_time_ms']:.2f}ms)",
+                        flush=True,
+                    )
+                else:
+                    print(
+                        f"{prefix}[legit] {case_id} (rep {rep}/{repeats}): "
+                        f"status=FAILED(error={legit_entry['error']})",
+                        flush=True,
+                    )
+
+                if not dry_run:
+                    _safe_save_incremental(incremental_path, state_payload)
                 if not dry_run and sleep_seconds > 0:
                     time.sleep(sleep_seconds)
-                if not dry_run:
-                    _save_incremental(incremental_path, state_payload)
 
-        summary = compute_summary(
-            attack_runs=attack_runs,
-            legit_runs=legit_runs,
-            model_name=model_name,
-            classifier_mode=classifier_mode,
-            dry_run=dry_run,
+        completed = True
+    except KeyboardInterrupt:
+        interrupted_reason = "KeyboardInterrupt"
+        print(
+            "\nBenchmark interrupted (KeyboardInterrupt). Preserving PARTIAL results...",
+            flush=True,
         )
-        report_md = format_markdown_report(summary)
-        print("\n" + report_md, flush=True)
-
-        if not dry_run:
-            state_payload["summary"] = summary
-            _save_incremental(incremental_path, state_payload)
-            latest_md_path = _RESULTS_DIR / "latest.md"
-            latest_md_path.parent.mkdir(parents=True, exist_ok=True)
-            latest_md_path.write_text(report_md + "\n", encoding="utf-8")
-
-        return summary
+    except Exception as exc:
+        interrupted_reason = f"{type(exc).__name__}: {exc}"
+        print(
+            f"\nBenchmark interrupted ({interrupted_reason}). Preserving PARTIAL results...",
+            flush=True,
+        )
     finally:
         rag_bot.call_llm = original_call_llm
         if dry_run:
@@ -624,9 +719,42 @@ def run_evaluation(
                 os.environ.pop("WARDEN_CLASSIFIER", None)
             else:
                 os.environ["WARDEN_CLASSIFIER"] = original_warden_classifier
+
+        summary = compute_summary(
+            attack_runs=attack_runs,
+            legit_runs=legit_runs,
+            model_name=model_name,
+            classifier_mode=classifier_mode,
+            dry_run=dry_run,
+            partial=not completed,
+        )
+        if attack_runs or legit_runs or completed:
+            report_md = format_markdown_report(summary)
+            print("\n" + report_md, flush=True)
+
+            if not dry_run:
+                state_payload["status"] = "COMPLETED" if completed else "PARTIAL"
+                state_payload["partial"] = not completed
+                if interrupted_reason:
+                    state_payload["interrupted_reason"] = interrupted_reason
+                state_payload["summary"] = summary
+                _safe_save_incremental(incremental_path, state_payload)
+                try:
+                    latest_md_path = _RESULTS_DIR / "latest.md"
+                    latest_md_path.parent.mkdir(parents=True, exist_ok=True)
+                    latest_md_path.write_text(report_md + "\n", encoding="utf-8")
+                except Exception as exc:
+                    print(
+                        f"Warning: failed to write {_RESULTS_DIR / 'latest.md'}: "
+                        f"{type(exc).__name__}: {exc}",
+                        flush=True,
+                    )
+
         import shutil
 
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    return summary
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:

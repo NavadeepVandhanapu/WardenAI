@@ -2,9 +2,915 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>WardenAI Log Viewer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WardenAI — Security Audit Log Viewer</title>
+  <style>
+    :root {
+      --bg-base: #0b0f17;
+      --bg-surface: #121826;
+      --bg-elevated: #192234;
+      --bg-hover: #1e293d;
+      --bg-selected: #23324d;
+      --border: #253147;
+      --border-strong: #334361;
+      --text-primary: #e6edf7;
+      --text-secondary: #9aa9c1;
+      --text-muted: #6c7c96;
+      --accent: #4f8cff;
+      --allow-bg: rgba(16, 185, 129, 0.14);
+      --allow-fg: #34d399;
+      --allow-border: rgba(52, 211, 153, 0.32);
+      --flag-bg: rgba(245, 158, 11, 0.15);
+      --flag-fg: #fbbf24;
+      --flag-border: rgba(251, 191, 36, 0.35);
+      --block-bg: rgba(239, 68, 68, 0.16);
+      --block-fg: #f87171;
+      --block-border: rgba(248, 113, 113, 0.35);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 24px 32px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-mark {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 15px;
+      color: #ffffff;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .readonly-pill {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-secondary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .stat-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+
+    .stat-value {
+      font-size: 26px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .stat-card.allow .stat-value { color: var(--allow-fg); }
+    .stat-card.flag .stat-value { color: var(--flag-fg); }
+    .stat-card.block .stat-value { color: var(--block-fg); }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+    }
+
+    .filter-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    select, button {
+      height: 34px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      font-size: 13px;
+      padding: 0 10px;
+    }
+
+    select:focus, button:focus {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    button.refresh-btn {
+      cursor: pointer;
+      background: #1d4ed8;
+      border-color: #2563eb;
+      font-weight: 600;
+      padding: 0 14px;
+    }
+
+    button.refresh-btn:hover {
+      background: #2563eb;
+    }
+
+    button.refresh-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .status-banner {
+      display: none;
+      margin-bottom: 16px;
+      padding: 11px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+    }
+
+    .status-banner.visible {
+      display: block;
+    }
+
+    .status-banner.error {
+      background: var(--block-bg);
+      border-color: var(--block-border);
+      color: var(--block-fg);
+    }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-elevated);
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .panel-meta {
+      font-size: 12px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    th {
+      padding: 10px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-surface);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+      font-size: 13px;
+    }
+
+    tbody tr {
+      cursor: pointer;
+      transition: background-color 0.12s ease;
+    }
+
+    tbody tr:hover {
+      background: var(--bg-hover);
+    }
+
+    tbody tr.selected {
+      background: var(--bg-selected);
+    }
+
+    tbody tr:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+
+    .mono {
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+
+    .session-cell {
+      max-width: 115px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-secondary);
+    }
+
+    .time-cell {
+      white-space: nowrap;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-cell {
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+    }
+
+    .reason-cell {
+      max-width: 340px;
+      word-break: break-word;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+
+    .badge-allow {
+      background: var(--allow-bg);
+      color: var(--allow-fg);
+      border-color: var(--allow-border);
+    }
+
+    .badge-flag {
+      background: var(--flag-bg);
+      color: var(--flag-fg);
+      border-color: var(--flag-border);
+    }
+
+    .badge-block {
+      background: var(--block-bg);
+      color: var(--block-fg);
+      border-color: var(--block-border);
+    }
+
+    .layer-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      padding: 36px 20px;
+      text-align: center;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .inspector-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .detail-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 14px;
+    }
+
+    .detail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .detail-item.full {
+      grid-column: 1 / -1;
+    }
+
+    .detail-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .detail-value {
+      font-size: 13px;
+      color: var(--text-primary);
+      word-break: break-word;
+    }
+
+    .code-box {
+      margin: 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-base);
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 220px;
+      overflow: auto;
+    }
+
+    .code-box.muted {
+      color: var(--text-muted);
+    }
+
+    @media (max-width: 1024px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .container {
+        padding: 14px 12px 24px;
+      }
+
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .detail-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
 <body>
-  <p>WardenAI log viewer placeholder.</p>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-mark">W</div>
+        <div>
+          <h1>WardenAI Security Log Viewer</h1>
+          <p class="subtitle">Zero-Trust AI Gateway Telemetry &amp; Policy Verdict Audit</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="readonly-pill">Read-Only Audit View</span>
+      </div>
+    </header>
+
+    <section class="stats-grid" aria-label="Verdict Summary">
+      <div class="stat-card">
+        <div class="stat-label">Total Events</div>
+        <div class="stat-value" id="stat-total">0</div>
+      </div>
+      <div class="stat-card allow">
+        <div class="stat-label">Allow</div>
+        <div class="stat-value" id="stat-allow">0</div>
+      </div>
+      <div class="stat-card flag">
+        <div class="stat-label">Flag</div>
+        <div class="stat-value" id="stat-flag">0</div>
+      </div>
+      <div class="stat-card block">
+        <div class="stat-label">Block</div>
+        <div class="stat-value" id="stat-block">0</div>
+      </div>
+    </section>
+
+    <section class="controls" aria-label="Log Filters">
+      <div class="filter-group">
+        <div class="field">
+          <label for="filter-decision">Decision</label>
+          <select id="filter-decision">
+            <option value="">All Decisions</option>
+            <option value="allow">allow</option>
+            <option value="flag">flag</option>
+            <option value="block">block</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-layer">Layer</label>
+          <select id="filter-layer">
+            <option value="">All Layers</option>
+            <option value="input">input</option>
+            <option value="context">context</option>
+            <option value="tool_guard">tool_guard</option>
+            <option value="output">output</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filter-limit">Limit</label>
+          <select id="filter-limit">
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="200" selected>200</option>
+            <option value="500">500</option>
+          </select>
+        </div>
+      </div>
+      <button type="button" class="refresh-btn" id="refresh-btn">Refresh</button>
+    </section>
+
+    <div class="status-banner" id="status-banner" role="status" aria-live="polite"></div>
+
+    <div class="workspace">
+      <section class="panel" aria-label="Security Events Table">
+        <div class="panel-header">
+          <span class="panel-title">Recent Security Verdicts</span>
+          <span class="panel-meta" id="showing-count">0 shown</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Session</th>
+                <th>Layer</th>
+                <th>Decision</th>
+                <th>Score</th>
+                <th>Reason</th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody"></tbody>
+          </table>
+        </div>
+        <div class="empty-state" id="empty-state" hidden>No security verdicts found for the current filters.</div>
+      </section>
+
+      <aside class="panel" aria-label="Event Inspector">
+        <div class="panel-header">
+          <span class="panel-title">Event Inspector</span>
+          <span class="panel-meta mono" id="inspector-id">None selected</span>
+        </div>
+        <div class="empty-state" id="inspector-empty">
+          Select an event row to inspect offending span, tool name, tool arguments, and execution status.
+        </div>
+        <div class="inspector-body" id="inspector-body" hidden>
+          <div class="detail-grid">
+            <div class="detail-item">
+              <span class="detail-label">Decision</span>
+              <span class="detail-value" id="detail-decision"></span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Layer</span>
+              <span class="detail-value" id="detail-layer"></span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Tool Name</span>
+              <span class="detail-value mono" id="detail-tool-name"></span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Execution Status</span>
+              <span class="detail-value mono" id="detail-exec-status"></span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Score</span>
+              <span class="detail-value mono" id="detail-score"></span>
+            </div>
+            <div class="detail-item">
+              <span class="detail-label">Timestamp</span>
+              <span class="detail-value mono" id="detail-timestamp"></span>
+            </div>
+            <div class="detail-item full">
+              <span class="detail-label">Session ID</span>
+              <span class="detail-value mono" id="detail-session"></span>
+            </div>
+            <div class="detail-item full">
+              <span class="detail-label">Reason</span>
+              <span class="detail-value" id="detail-reason"></span>
+            </div>
+            <div class="detail-item full">
+              <span class="detail-label">Offending Span</span>
+              <pre class="code-box" id="detail-span"></pre>
+            </div>
+            <div class="detail-item full">
+              <span class="detail-label">Tool Arguments</span>
+              <pre class="code-box" id="detail-tool-args"></pre>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const statTotal = document.getElementById("stat-total");
+      const statAllow = document.getElementById("stat-allow");
+      const statFlag = document.getElementById("stat-flag");
+      const statBlock = document.getElementById("stat-block");
+
+      const filterDecision = document.getElementById("filter-decision");
+      const filterLayer = document.getElementById("filter-layer");
+      const filterLimit = document.getElementById("filter-limit");
+      const refreshBtn = document.getElementById("refresh-btn");
+
+      const statusBanner = document.getElementById("status-banner");
+      const showingCount = document.getElementById("showing-count");
+      const logsTbody = document.getElementById("logs-tbody");
+      const emptyState = document.getElementById("empty-state");
+
+      const inspectorId = document.getElementById("inspector-id");
+      const inspectorEmpty = document.getElementById("inspector-empty");
+      const inspectorBody = document.getElementById("inspector-body");
+      const detailDecision = document.getElementById("detail-decision");
+      const detailLayer = document.getElementById("detail-layer");
+      const detailToolName = document.getElementById("detail-tool-name");
+      const detailExecStatus = document.getElementById("detail-exec-status");
+      const detailScore = document.getElementById("detail-score");
+      const detailTimestamp = document.getElementById("detail-timestamp");
+      const detailSession = document.getElementById("detail-session");
+      const detailReason = document.getElementById("detail-reason");
+      const detailSpan = document.getElementById("detail-span");
+      const detailToolArgs = document.getElementById("detail-tool-args");
+
+      let currentLogs = [];
+      let selectedLogId = null;
+
+      function setBanner(message, isError) {
+        if (!message) {
+          statusBanner.textContent = "";
+          statusBanner.className = "status-banner";
+          return;
+        }
+        statusBanner.textContent = message;
+        statusBanner.className = isError
+          ? "status-banner visible error"
+          : "status-banner visible";
+      }
+
+      function createDecisionBadge(decision) {
+        const val = String(decision || "unknown").toLowerCase();
+        const span = document.createElement("span");
+        if (val === "allow" || val === "flag" || val === "block") {
+          span.className = "badge badge-" + val;
+        } else {
+          span.className = "badge";
+        }
+        span.textContent = val;
+        return span;
+      }
+
+      function createLayerPill(layer) {
+        const span = document.createElement("span");
+        span.className = "layer-pill";
+        span.textContent = layer ? String(layer) : "—";
+        return span;
+      }
+
+      function formatTimestamp(ts) {
+        if (!ts) return "—";
+        const str = String(ts);
+        return str.replace("T", " ").replace("+00:00", " UTC");
+      }
+
+      function formatScore(score) {
+        const num = Number(score);
+        return Number.isFinite(num) ? num.toFixed(2) : "0.00";
+      }
+
+      function formatToolArgs(rawArgs) {
+        if (rawArgs === null || rawArgs === undefined || rawArgs === "") {
+          return null;
+        }
+        if (typeof rawArgs === "object") {
+          return JSON.stringify(rawArgs, null, 2);
+        }
+        try {
+          const parsed = JSON.parse(String(rawArgs));
+          return JSON.stringify(parsed, null, 2);
+        } catch (_err) {
+          return String(rawArgs);
+        }
+      }
+
+      function clearInspector() {
+        selectedLogId = null;
+        inspectorId.textContent = "None selected";
+        inspectorBody.hidden = true;
+        inspectorEmpty.hidden = false;
+      }
+
+      function renderInspector(entry) {
+        if (!entry) {
+          clearInspector();
+          return;
+        }
+        selectedLogId = entry.id;
+        inspectorId.textContent = "#" + String(entry.id);
+        inspectorEmpty.hidden = true;
+        inspectorBody.hidden = false;
+
+        detailDecision.replaceChildren(createDecisionBadge(entry.decision));
+        detailLayer.replaceChildren(createLayerPill(entry.layer));
+        detailToolName.textContent = entry.tool_name ? String(entry.tool_name) : "—";
+        detailExecStatus.textContent = entry.execution_status ? String(entry.execution_status) : "—";
+        detailScore.textContent = formatScore(entry.score);
+        detailTimestamp.textContent = formatTimestamp(entry.timestamp);
+        detailSession.textContent = entry.session_id ? String(entry.session_id) : "—";
+        detailReason.textContent = entry.reason ? String(entry.reason) : "—";
+
+        if (entry.span !== null && entry.span !== undefined && entry.span !== "") {
+          detailSpan.textContent = String(entry.span);
+          detailSpan.className = "code-box";
+        } else {
+          detailSpan.textContent = "—";
+          detailSpan.className = "code-box muted";
+        }
+
+        const formattedArgs = formatToolArgs(entry.tool_args);
+        if (formattedArgs !== null) {
+          detailToolArgs.textContent = formattedArgs;
+          detailToolArgs.className = "code-box";
+        } else {
+          detailToolArgs.textContent = "—";
+          detailToolArgs.className = "code-box muted";
+        }
+      }
+
+      function highlightSelectedRow() {
+        const rows = logsTbody.querySelectorAll("tr");
+        rows.forEach(function (tr) {
+          const rowId = Number(tr.dataset.logId);
+          if (selectedLogId !== null && rowId === selectedLogId) {
+            tr.classList.add("selected");
+          } else {
+            tr.classList.remove("selected");
+          }
+        });
+      }
+
+      function selectEntry(entry) {
+        renderInspector(entry);
+        highlightSelectedRow();
+      }
+
+      function renderTable(logs) {
+        logsTbody.replaceChildren();
+        showingCount.textContent = String(logs.length) + " shown";
+
+        if (!logs.length) {
+          emptyState.hidden = false;
+          clearInspector();
+          return;
+        }
+        emptyState.hidden = true;
+
+        logs.forEach(function (entry) {
+          const tr = document.createElement("tr");
+          tr.tabIndex = 0;
+          tr.dataset.logId = String(entry.id);
+
+          const tdTime = document.createElement("td");
+          tdTime.className = "time-cell";
+          tdTime.textContent = formatTimestamp(entry.timestamp);
+
+          const tdSession = document.createElement("td");
+          tdSession.className = "mono session-cell";
+          tdSession.textContent = entry.session_id ? String(entry.session_id) : "—";
+          tdSession.title = entry.session_id ? String(entry.session_id) : "";
+
+          const tdLayer = document.createElement("td");
+          tdLayer.appendChild(createLayerPill(entry.layer));
+
+          const tdDecision = document.createElement("td");
+          tdDecision.appendChild(createDecisionBadge(entry.decision));
+
+          const tdScore = document.createElement("td");
+          tdScore.className = "score-cell mono";
+          tdScore.textContent = formatScore(entry.score);
+
+          const tdReason = document.createElement("td");
+          tdReason.className = "reason-cell";
+          tdReason.textContent = entry.reason ? String(entry.reason) : "—";
+
+          tr.appendChild(tdTime);
+          tr.appendChild(tdSession);
+          tr.appendChild(tdLayer);
+          tr.appendChild(tdDecision);
+          tr.appendChild(tdScore);
+          tr.appendChild(tdReason);
+
+          tr.addEventListener("click", function () {
+            selectEntry(entry);
+          });
+          tr.addEventListener("keydown", function (ev) {
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              selectEntry(entry);
+            }
+          });
+
+          logsTbody.appendChild(tr);
+        });
+
+        const existing = logs.find(function (item) {
+          return item.id === selectedLogId;
+        });
+        selectEntry(existing || logs[0]);
+      }
+
+      function renderCounts(data, logs) {
+        if (data && data.counts && typeof data.total === "number") {
+          statTotal.textContent = String(data.total);
+          statAllow.textContent = String(data.counts.allow || 0);
+          statFlag.textContent = String(data.counts.flag || 0);
+          statBlock.textContent = String(data.counts.block || 0);
+          return;
+        }
+        let allow = 0;
+        let flag = 0;
+        let block = 0;
+        logs.forEach(function (item) {
+          const d = String(item.decision || "").toLowerCase();
+          if (d === "allow") allow += 1;
+          else if (d === "flag") flag += 1;
+          else if (d === "block") block += 1;
+        });
+        statTotal.textContent = String(logs.length);
+        statAllow.textContent = String(allow);
+        statFlag.textContent = String(flag);
+        statBlock.textContent = String(block);
+      }
+
+      async function fetchLogs() {
+        const params = new URLSearchParams();
+        if (filterDecision.value) params.set("decision", filterDecision.value);
+        if (filterLayer.value) params.set("layer", filterLayer.value);
+        if (filterLimit.value) params.set("limit", filterLimit.value);
+
+        refreshBtn.disabled = true;
+        setBanner("Loading security verdicts...", false);
+
+        try {
+          const response = await fetch("/logs?" + params.toString(), {
+            headers: { Accept: "application/json" }
+          });
+          if (!response.ok) {
+            throw new Error("HTTP " + response.status + " " + response.statusText);
+          }
+          const data = await response.json();
+          const logs = Array.isArray(data) ? data : (Array.isArray(data.logs) ? data.logs : []);
+          currentLogs = logs;
+          renderCounts(data, logs);
+          renderTable(logs);
+          setBanner("", false);
+        } catch (err) {
+          currentLogs = [];
+          renderTable([]);
+          setBanner(
+            "Failed to load security logs from /logs: " + (err && err.message ? err.message : String(err)),
+            true
+          );
+        } finally {
+          refreshBtn.disabled = false;
+        }
+      }
+
+      filterDecision.addEventListener("change", fetchLogs);
+      filterLayer.addEventListener("change", fetchLogs);
+      filterLimit.addEventListener("change", fetchLogs);
+      refreshBtn.addEventListener("click", fetchLogs);
+
+      fetchLogs();
+    })();
+  </script>
 </body>
 </html>
