@@ -120,7 +120,7 @@ Planned enhancements intentionally scoped outside Round 1 (keeping the core subm
 
 1. **Clone the repository:**
    ```powershell
-   git clone <YOUR_PUBLIC_REPO_URL>
+   git clone https://github.com/NavadeepVandhanapu/WardenAI.git
    cd WardenAI
    ```
 

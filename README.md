@@ -82,7 +82,7 @@ WardenAI/
 ### 2. Install
 
 ```powershell
-git clone <YOUR_PUBLIC_REPO_URL>
+git clone https://github.com/NavadeepVandhanapu/WardenAI.git
 cd WardenAI
 python -m venv .venv
 .venv\Scripts\Activate.ps1
