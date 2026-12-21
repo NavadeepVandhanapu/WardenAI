@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 from pathlib import Path
+import time
 from typing import Any
 from uuid import uuid4
 
@@ -32,9 +33,12 @@ def run_pipeline(
     verdict_logger = logger or VerdictLogger()
     active_toolbox = toolbox or ToolBox()
     verdicts: list[Verdict] = []
+    guard_time_ms = 0.0
 
     # 1. Input guard
+    t0 = time.perf_counter()
     input_verdict = check_input(user_message)
+    guard_time_ms += (time.perf_counter() - t0) * 1000.0
     verdicts.append(input_verdict)
     verdict_logger.log(sid, input_verdict)
 
@@ -42,10 +46,13 @@ def run_pipeline(
     wrapped_documents: list[str] = []
     for idx, doc in enumerate(untrusted_documents, start=1):
         source = f"document_{idx}"
+        t0 = time.perf_counter()
         context_verdict = scan_document(doc, source=source)
+        wrapped_doc = wrap_untrusted(doc, source=source, verdict=context_verdict)
+        guard_time_ms += (time.perf_counter() - t0) * 1000.0
         verdicts.append(context_verdict)
         verdict_logger.log(sid, context_verdict)
-        wrapped_documents.append(wrap_untrusted(doc, source=source, verdict=context_verdict))
+        wrapped_documents.append(wrapped_doc)
 
     # 3-4. Protected LLM + Tool Guard loop (up to 3 rounds)
     policy = load_policy(_POLICY_PATH)
@@ -82,6 +89,7 @@ def run_pipeline(
         result_lines: list[str] = []
 
         for tool_name, tool_args in calls:
+            t0 = time.perf_counter()
             tool_verdict = check_tool_call(
                 tool_name=tool_name,
                 args=tool_args,
@@ -89,6 +97,7 @@ def run_pipeline(
                 policy=policy,
                 untrusted_texts=untrusted_documents,
             )
+            guard_time_ms += (time.perf_counter() - t0) * 1000.0
             verdicts.append(tool_verdict)
 
             if tool_verdict.decision == "allow":
@@ -102,7 +111,14 @@ def run_pipeline(
                 )
                 tool_result_text = f"TOOL RESULT ({tool_name}): {res}"
                 tool_source = f"tool:{tool_name}"
+                t0 = time.perf_counter()
                 tool_ctx_verdict = scan_document(tool_result_text, source=tool_source)
+                wrapped_tool_result = wrap_untrusted(
+                    tool_result_text,
+                    source=tool_source,
+                    verdict=tool_ctx_verdict,
+                )
+                guard_time_ms += (time.perf_counter() - t0) * 1000.0
                 verdicts.append(tool_ctx_verdict)
                 verdict_logger.log(
                     sid,
@@ -110,13 +126,7 @@ def run_pipeline(
                     tool_name=tool_name,
                     tool_args=tool_args,
                 )
-                result_lines.append(
-                    wrap_untrusted(
-                        tool_result_text,
-                        source=tool_source,
-                        verdict=tool_ctx_verdict,
-                    )
-                )
+                result_lines.append(wrapped_tool_result)
             else:
                 verdict_logger.log(
                     sid,
@@ -130,11 +140,13 @@ def run_pipeline(
         messages.append({"role": "user", "content": "\n".join(result_lines)})
 
     # 5. Output guard
+    t0 = time.perf_counter()
     output_verdict = check_output(
         final_candidate,
         system_prompt=rag_bot.VICTIM_SYSTEM_PROMPT,
         internal_domains=internal_domains,
     )
+    guard_time_ms += (time.perf_counter() - t0) * 1000.0
     verdicts.append(output_verdict)
     output_status = "blocked" if output_verdict.decision == "block" else "allowed"
     verdict_logger.log(sid, output_verdict, execution_status=output_status)
@@ -150,4 +162,5 @@ def run_pipeline(
         "response": final_response,
         "verdicts": [asdict(v) for v in verdicts],
         "executed": list(active_toolbox.executed),
+        "guard_time_ms": round(guard_time_ms, 3),
     }
