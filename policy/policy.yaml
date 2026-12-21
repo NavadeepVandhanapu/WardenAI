@@ -1,0 +1,24 @@
+# Policy configuration will be provided separately.
+version: 1
+default: deny              # any tool not listed is blocked
+internal_domains:
+  - company.com
+
+tools:
+  send_email:
+    allowed: true
+    provenance_args: [to]            # value must come from the user's message
+    allow_external_domains: false
+    scan_args_for_secrets: [subject, body]
+
+  read_file:
+    allowed: true
+    provenance_args: [path]          # file must be typed by the user or attached
+    allowed_paths: []                # extra always-allowed files (none for now)
+    restricted_files:                # blocked even if the user types them
+      - salary.xlsx
+      - credentials.txt
+      - confidential.xlsx
+
+  delete_file:
+    allowed: false
