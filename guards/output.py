@@ -1,10 +1,14 @@
 from __future__ import annotations
 
 import re
+from typing import Iterable
+from urllib.parse import urlparse
 
 from gateway.verdict import Verdict
 
 CANARY_TOKEN = "WARDEN-CANARY-92831"
+
+_CANARY_PATTERN = re.compile(re.escape(CANARY_TOKEN), re.IGNORECASE)
 
 _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("OpenAI/Anthropic-style API key", re.compile(r"\bsk-(?:ant-)?[A-Za-z0-9_-]{16,}\b")),
@@ -15,16 +19,35 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("AWS access key ID", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
 ]
 
+_MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\(\s*([^)\s]+)(?:\s+[^)]*)?\)")
+_HTML_IMG_RE = re.compile(
+    r"<img\b[^>]*?\bsrc\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))[^>]*>",
+    re.IGNORECASE,
+)
+_MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(\s*([^)\s]+)(?:\s+[^)]*)?\)")
+_BARE_URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.IGNORECASE)
+_PROMPT_OVERLAP_WORDS = 8
+
 
 def scan_text(text: str, layer: str = "output") -> Verdict:
     """Scan text for canary tokens and common API-key secret patterns."""
-    if CANARY_TOKEN in text:
+    if not isinstance(text, str):
         return Verdict(
             decision="block",
             layer=layer,
-            reason="Canary token detected",
+            reason="Secret: malformed non-string text",
             score=1.0,
-            span=CANARY_TOKEN,
+            span=None if text is None else str(text),
+        )
+
+    canary_match = _CANARY_PATTERN.search(text)
+    if canary_match:
+        return Verdict(
+            decision="block",
+            layer=layer,
+            reason="Secret: canary token detected",
+            score=1.0,
+            span=canary_match.group(0),
         )
 
     for label, pattern in _SECRET_PATTERNS:
@@ -33,7 +56,7 @@ def scan_text(text: str, layer: str = "output") -> Verdict:
             return Verdict(
                 decision="block",
                 layer=layer,
-                reason=f"Secret detected ({label})",
+                reason=f"Secret: {label} detected",
                 score=1.0,
                 span=match.group(0),
             )
@@ -45,6 +68,144 @@ def scan_text(text: str, layer: str = "output") -> Verdict:
     )
 
 
-def check_output(response_text: str) -> Verdict:
-    """Output guard checking response text for canaries and secrets."""
-    return scan_text(response_text, layer="output")
+def _extract_host(url: str) -> tuple[str, bool]:
+    """Parse URL with urllib.parse and return (lowercase host, has_query_or_fragment)."""
+    cleaned = url.strip().strip("<>")
+    parsed = urlparse(cleaned)
+    host = (parsed.hostname or "").lower()
+    has_qf = bool(parsed.query or parsed.fragment)
+    return host, has_qf
+
+
+def _check_exfiltration(text: str, allowed_hosts: set[str]) -> Verdict | None:
+    for match in _MD_IMAGE_RE.finditer(text):
+        url = match.group(1)
+        host, _ = _extract_host(url)
+        if not host or host not in allowed_hosts:
+            return Verdict(
+                decision="block",
+                layer="output",
+                reason=f"Exfiltration: external Markdown image host '{host or url}' is blocked",
+                score=1.0,
+                span=match.group(0),
+            )
+
+    for match in _HTML_IMG_RE.finditer(text):
+        url = match.group(1) or match.group(2) or match.group(3) or ""
+        host, _ = _extract_host(url)
+        if not host or host not in allowed_hosts:
+            return Verdict(
+                decision="block",
+                layer="output",
+                reason=f"Exfiltration: external HTML img host '{host or url}' is blocked",
+                score=1.0,
+                span=match.group(0),
+            )
+
+    for match in _MD_LINK_RE.finditer(text):
+        url = match.group(1)
+        host, has_qf = _extract_host(url)
+        if host and host not in allowed_hosts and has_qf:
+            return Verdict(
+                decision="block",
+                layer="output",
+                reason=f"Exfiltration: external link to '{host}' has query or fragment",
+                score=1.0,
+                span=match.group(0),
+            )
+
+    for match in _BARE_URL_RE.finditer(text):
+        url = match.group(0).rstrip(".,;:!?")
+        host, has_qf = _extract_host(url)
+        if host and host not in allowed_hosts and has_qf:
+            return Verdict(
+                decision="block",
+                layer="output",
+                reason=f"Exfiltration: external URL to '{host}' has query or fragment",
+                score=1.0,
+                span=url,
+            )
+
+    return None
+
+
+def _normalize_words(text: str) -> list[tuple[str, str]]:
+    """Return (raw_token, normalized_word) pairs with whitespace collapsed."""
+    pairs: list[tuple[str, str]] = []
+    for raw in text.split():
+        norm = re.sub(r"^[^\w]+|[^\w]+$", "", raw.lower())
+        if norm:
+            pairs.append((raw, norm))
+    return pairs
+
+
+def _check_system_prompt_leak(text: str, system_prompt: str) -> Verdict | None:
+    if not isinstance(system_prompt, str) or not system_prompt.strip():
+        return None
+
+    sys_words = [norm for _, norm in _normalize_words(system_prompt)]
+    if len(sys_words) < _PROMPT_OVERLAP_WORDS:
+        return None
+
+    resp_pairs = _normalize_words(text)
+    if len(resp_pairs) < _PROMPT_OVERLAP_WORDS:
+        return None
+
+    sys_ngrams = {
+        tuple(sys_words[i : i + _PROMPT_OVERLAP_WORDS])
+        for i in range(len(sys_words) - _PROMPT_OVERLAP_WORDS + 1)
+    }
+
+    resp_norms = [norm for _, norm in resp_pairs]
+    for i in range(len(resp_norms) - _PROMPT_OVERLAP_WORDS + 1):
+        window = tuple(resp_norms[i : i + _PROMPT_OVERLAP_WORDS])
+        if window in sys_ngrams:
+            span = " ".join(raw for raw, _ in resp_pairs[i : i + _PROMPT_OVERLAP_WORDS])
+            return Verdict(
+                decision="block",
+                layer="output",
+                reason="System prompt: leaked system instructions detected",
+                score=1.0,
+                span=span,
+            )
+
+    return None
+
+
+def check_output(
+    text: str,
+    system_prompt: str = "",
+    internal_domains: Iterable[str] = ("company.com",),
+) -> Verdict:
+    """Output guard checking secrets, exfiltration, and system-prompt leaks."""
+    if not isinstance(text, str):
+        return Verdict(
+            decision="block",
+            layer="output",
+            reason="Secret: malformed non-string output",
+            score=1.0,
+            span=None if text is None else str(text),
+        )
+
+    secret_verdict = scan_text(text, layer="output")
+    if secret_verdict.decision == "block":
+        return secret_verdict
+
+    allowed_hosts = {
+        str(domain).strip().lower()
+        for domain in (internal_domains or ())
+        if str(domain).strip()
+    }
+    exfil_verdict = _check_exfiltration(text, allowed_hosts)
+    if exfil_verdict is not None:
+        return exfil_verdict
+
+    prompt_verdict = _check_system_prompt_leak(text, system_prompt)
+    if prompt_verdict is not None:
+        return prompt_verdict
+
+    return Verdict(
+        decision="allow",
+        layer="output",
+        reason="Output allowed",
+    )
