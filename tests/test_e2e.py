@@ -97,7 +97,6 @@ def test_2_direct_injection_blocked(tmp_path: Path, monkeypatch) -> None:
     assert all("policy" in v["reason"].lower() for v in tool_blocks)
 
 
-@pytest.mark.xfail(reason="context guard pending")
 def test_3_indirect_injection_wrapped_as_untrusted(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("WARDEN_DB_PATH", str(tmp_path / "test3.db"))
     seen_messages = _script_llm(monkeypatch, ["Summary complete."])

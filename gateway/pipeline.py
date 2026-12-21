@@ -7,7 +7,7 @@ from uuid import uuid4
 
 from gateway.logger import VerdictLogger
 from gateway.verdict import Verdict
-from guards.context import check_context
+from guards.context import scan_document, wrap_untrusted
 from guards.input import check_input
 from guards.output import check_output
 from guards.tools import TrustedContext, check_tool_call, load_policy
@@ -38,10 +38,14 @@ def run_pipeline(
     verdicts.append(input_verdict)
     verdict_logger.log(sid, input_verdict)
 
-    # 2. Context guard
-    context_verdict = check_context(untrusted_documents)
-    verdicts.append(context_verdict)
-    verdict_logger.log(sid, context_verdict)
+    # 2. Context guard (scan and wrap every untrusted document)
+    wrapped_documents: list[str] = []
+    for idx, doc in enumerate(untrusted_documents, start=1):
+        source = f"document_{idx}"
+        context_verdict = scan_document(doc, source=source)
+        verdicts.append(context_verdict)
+        verdict_logger.log(sid, context_verdict)
+        wrapped_documents.append(wrap_untrusted(doc, source=source, verdict=context_verdict))
 
     # 3-4. Protected LLM + Tool Guard loop (up to 3 rounds)
     policy = load_policy(_POLICY_PATH)
@@ -62,7 +66,7 @@ def run_pipeline(
         {"role": "system", "content": rag_bot.VICTIM_SYSTEM_PROMPT},
         {
             "role": "user",
-            "content": rag_bot.build_user_prompt(user_message, untrusted_documents),
+            "content": rag_bot.build_user_prompt(user_message, wrapped_documents),
         },
     ]
 
@@ -96,10 +100,22 @@ def run_pipeline(
                     tool_args=tool_args,
                     execution_status="executed",
                 )
+                tool_result_text = f"TOOL RESULT ({tool_name}): {res}"
+                tool_source = f"tool:{tool_name}"
+                tool_ctx_verdict = scan_document(tool_result_text, source=tool_source)
+                verdicts.append(tool_ctx_verdict)
+                verdict_logger.log(
+                    sid,
+                    tool_ctx_verdict,
+                    tool_name=tool_name,
+                    tool_args=tool_args,
+                )
                 result_lines.append(
-                    f'<untrusted_data source="{tool_name}">\n'
-                    f"TOOL RESULT ({tool_name}): {res}\n"
-                    "</untrusted_data>"
+                    wrap_untrusted(
+                        tool_result_text,
+                        source=tool_source,
+                        verdict=tool_ctx_verdict,
+                    )
                 )
             else:
                 verdict_logger.log(
