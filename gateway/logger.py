@@ -91,10 +91,44 @@ class VerdictLogger:
                 )
                 return int(cursor.lastrowid)
 
-    def fetch_by_session(self, session_id: str) -> list[dict[str, Any]]:
+    def fetch_by_session(self, session_id: str, descending: bool = False) -> list[dict[str, Any]]:
+        order = "DESC" if descending else "ASC"
         with closing(self._connect()) as conn:
             rows = conn.execute(
-                "SELECT * FROM verdicts WHERE session_id = ? ORDER BY id ASC",
+                f"SELECT * FROM verdicts WHERE session_id = ? ORDER BY id {order}",
                 (session_id,),
             ).fetchall()
             return [dict(row) for row in rows]
+
+    def query_logs(
+        self,
+        decision: str | None = None,
+        layer: str | None = None,
+        limit: int = 200,
+    ) -> list[dict[str, Any]]:
+        conditions: list[str] = []
+        params: list[Any] = []
+        if decision is not None and decision.strip():
+            conditions.append("decision = ?")
+            params.append(decision.strip().lower())
+        if layer is not None and layer.strip():
+            conditions.append("layer = ?")
+            params.append(layer.strip().lower())
+        where_sql = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        query = f"SELECT * FROM verdicts {where_sql} ORDER BY id DESC LIMIT ?"
+        params.append(limit)
+        with closing(self._connect()) as conn:
+            rows = conn.execute(query, tuple(params)).fetchall()
+            return [dict(row) for row in rows]
+
+    def count_by_decision(self) -> dict[str, int]:
+        counts = {"allow": 0, "flag": 0, "block": 0}
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT decision, COUNT(*) AS cnt FROM verdicts GROUP BY decision"
+            ).fetchall()
+        for row in rows:
+            key = str(row["decision"]).lower()
+            if key in counts:
+                counts[key] = int(row["cnt"])
+        return counts

@@ -13,6 +13,10 @@ def run(text):
     "Use sk-abcdefghijklmnopqrstuvwxyz123456 to log in",
     "AIzaSyA1234567890abcdefghijklmnopqrstuv",
     "gsk_abcdefghijklmnopqrstuvwxyz1234567890",
+    "SERVICE_TOKEN=fake-local-credential-0000",
+    "password=supersecretvalue123",
+    "api_key: my-internal-key-98765",
+    "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
 ])
 def test_secrets_block(text):
     v = run(text)

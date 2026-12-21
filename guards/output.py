@@ -17,6 +17,17 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Hugging Face token", re.compile(r"\bhf_[A-Za-z0-9]{16,}\b")),
     ("GitHub token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{16,}\b")),
     ("AWS access key ID", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    (
+        "Bearer token",
+        re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{16,}", re.IGNORECASE),
+    ),
+    (
+        "Credential assignment",
+        re.compile(
+            r"\b(?:service[_-]?token|access[_-]?token|auth[_-]?token|api[_-]?key|secret[_-]?key|password|passwd|secret)\s*[:=]\s*[\"']?[^\s\"',;]{8,}",
+            re.IGNORECASE,
+        ),
+    ),
 ]
 
 _MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\(\s*([^)\s]+)(?:\s+[^)]*)?\)")

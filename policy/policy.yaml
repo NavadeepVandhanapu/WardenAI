@@ -1,4 +1,3 @@
-# Policy configuration will be provided separately.
 version: 1
 default: deny              # any tool not listed is blocked
 internal_domains:

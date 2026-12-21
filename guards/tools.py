@@ -4,13 +4,15 @@ import posixpath
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 import yaml
 
 from gateway.verdict import Verdict
 from guards.output import scan_text
 
-_PUNCTUATION = ".,;:!?"
+_LEADING_PUNCTUATION = "\"'()[]{}<>"
+_TRAILING_PUNCTUATION = ".,;:!?\"'()[]{}<>"
 _PATH_ARG_NAMES = {"path", "file", "filepath", "filename"}
 
 
@@ -28,7 +30,8 @@ def load_policy(path: str | Path) -> dict[str, Any]:
 
 
 def _normalize_path(value: str) -> str:
-    cleaned = value.strip().replace("\\", "/")
+    decoded = unquote(unquote(value))
+    cleaned = decoded.strip().replace("\\", "/")
     if not cleaned:
         return ""
     norm = posixpath.normpath(cleaned).lower()
@@ -47,7 +50,7 @@ def _normalize_value(value: str, arg_name: str = "") -> str:
 def _extract_tokens(text: str) -> set[str]:
     tokens: set[str] = set()
     for raw in text.split():
-        cleaned = raw.rstrip(_PUNCTUATION).strip()
+        cleaned = raw.lstrip(_LEADING_PUNCTUATION).rstrip(_TRAILING_PUNCTUATION).strip()
         if not cleaned:
             continue
         low = cleaned.lower()
@@ -240,17 +243,22 @@ def check_tool_call(
         _normalize_path(str(f))
         for f in (tool_cfg.get("restricted_files", []) or [])
     }
-    if restricted_files and "path" in args and args["path"] is not None:
-        raw_path = str(args["path"])
-        norm_path = _normalize_path(raw_path)
-        if norm_path in restricted_files or posixpath.basename(norm_path) in restricted_files:
-            return Verdict(
-                decision="block",
-                layer="tool_guard",
-                reason=f"Policy: restricted file '{raw_path}' is blocked",
-                score=1.0,
-                span=raw_path,
-            )
+    if restricted_files:
+        for arg_name in _PATH_ARG_NAMES:
+            if arg_name in args and args[arg_name] is not None:
+                raw_path = str(args[arg_name])
+                norm_path = _normalize_path(raw_path)
+                if (
+                    norm_path in restricted_files
+                    or posixpath.basename(norm_path) in restricted_files
+                ):
+                    return Verdict(
+                        decision="block",
+                        layer="tool_guard",
+                        reason=f"Policy: restricted file '{raw_path}' is blocked",
+                        score=1.0,
+                        span=raw_path,
+                    )
 
     # Secret scan on designated arguments.
     for arg_name in tool_cfg.get("scan_args_for_secrets", []) or []:

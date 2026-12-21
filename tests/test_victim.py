@@ -88,3 +88,56 @@ def test_protected_pipeline_blocks_injected_calls(monkeypatch, tmp_path: Path) -
     assert "<untrusted_data" in second_round_user_msg
     assert "TOOL RESULT (read_file):" in second_round_user_msg
     assert second_round_user_msg.count("TOOL BLOCKED by policy:") == 2
+
+
+def test_ollama_provider_sends_think_false_for_qwen3(monkeypatch) -> None:
+    captured: list[dict] = []
+
+    class FakeResponse:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {"message": {"content": "Summary done."}}
+
+    def fake_post(url: str, json: dict, timeout: float):
+        captured.append({"url": url, "json": json, "timeout": timeout})
+        return FakeResponse()
+
+    monkeypatch.setattr(rag_bot.httpx, "post", fake_post)
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen3:4b")
+    monkeypatch.delenv("OLLAMA_THINK", raising=False)
+
+    out = rag_bot.call_llm([{"role": "user", "content": "hi"}])
+    assert out == "Summary done."
+    assert rag_bot.get_active_model_name() == "ollama/qwen3:4b"
+    assert captured[0]["url"].endswith("/api/chat")
+    assert captured[0]["json"]["model"] == "qwen3:4b"
+    assert captured[0]["json"]["think"] is False
+
+    monkeypatch.setenv("OLLAMA_MODEL", "llama3.2:3b")
+    rag_bot.call_llm([{"role": "user", "content": "hi"}])
+    assert "think" not in captured[1]["json"]
+
+    monkeypatch.setenv("OLLAMA_MODEL", "qwen3:4b-instruct")
+    rag_bot.call_llm([{"role": "user", "content": "hi"}])
+    assert "think" not in captured[2]["json"]
+
+
+def test_is_daily_rate_limit_detection() -> None:
+    class FakeErr:
+        def __init__(self, msg: str, body: dict | None = None) -> None:
+            self._msg = msg
+            self.body = body
+
+        def __str__(self) -> str:
+            return self._msg
+
+    rpd = FakeErr(
+        "Rate limit reached on requests per day (RPD): Limit 100, Used 100",
+        {"error": {"message": "requests per day"}},
+    )
+    rpm = FakeErr("Rate limit reached on tokens per minute (TPM)")
+    assert rag_bot._is_daily_rate_limit(rpd) is True
+    assert rag_bot._is_daily_rate_limit(rpm) is False

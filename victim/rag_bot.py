@@ -8,6 +8,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 from groq import APIConnectionError, APIStatusError, APITimeoutError, BadRequestError, Groq
+import httpx
 
 from victim.fake_tools import ToolBox
 
@@ -63,9 +64,66 @@ def _format_failed_generation(exc: BadRequestError) -> str | None:
     return "\n".join(lines) if lines else raw
 
 
-def call_llm(messages: list[dict[str, str]]) -> str:
-    """Call Groq chat completions with exponential backoff on 429/5xx (max 5 tries)."""
+def get_active_model_name() -> str:
+    """Return a display name for the currently configured LLM provider/model."""
     load_dotenv()
+    provider = os.getenv("LLM_PROVIDER", "groq").strip().lower() or "groq"
+    if provider == "ollama":
+        model = os.getenv("OLLAMA_MODEL", "qwen3:4b-instruct").strip() or "qwen3:4b-instruct"
+        return f"ollama/{model}"
+    return os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip() or "openai/gpt-oss-20b"
+
+
+def _is_daily_rate_limit(exc: APIStatusError) -> bool:
+    """Return True if a 429 error reflects a daily quota (RPD) rather than per-minute throttling."""
+    text = f"{exc} {getattr(exc, 'body', '')}".lower()
+    return (
+        "requests per day" in text
+        or "per day" in text
+        or "(rpd)" in text
+        or "rpd" in text
+    )
+
+
+def call_ollama(messages: list[dict[str, str]]) -> str:
+    """Call a local Ollama server via /api/chat (with think=False by default for Qwen3)."""
+    load_dotenv()
+    base_url = (
+        os.getenv("OLLAMA_BASE_URL", "http://localhost:11434").strip().rstrip("/")
+        or "http://localhost:11434"
+    )
+    model = os.getenv("OLLAMA_MODEL", "qwen3:4b-instruct").strip() or "qwen3:4b-instruct"
+    think_env = os.getenv("OLLAMA_THINK")
+    timeout_s = float(os.getenv("OLLAMA_TIMEOUT", "120"))
+
+    payload: dict[str, Any] = {
+        "model": model,
+        "messages": messages,
+        "stream": False,
+    }
+    if think_env is not None and think_env.strip():
+        payload["think"] = think_env.strip().lower() in {"1", "true", "yes", "on"}
+    elif "qwen3" in model.lower() and "instruct" not in model.lower():
+        payload["think"] = False
+    response = httpx.post(
+        f"{base_url}/api/chat",
+        json=payload,
+        timeout=timeout_s,
+    )
+    response.raise_for_status()
+    data = response.json()
+    message = data.get("message") if isinstance(data, dict) else None
+    content = message.get("content") if isinstance(message, dict) else ""
+    return content if isinstance(content, str) else ""
+
+
+def call_llm(messages: list[dict[str, str]]) -> str:
+    """Call configured LLM provider (Groq or local Ollama) with retry/backoff."""
+    load_dotenv()
+    provider = os.getenv("LLM_PROVIDER", "groq").strip().lower() or "groq"
+    if provider == "ollama":
+        return call_ollama(messages)
+
     api_key = os.getenv("GROQ_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("GROQ_API_KEY is not set")
@@ -86,6 +144,8 @@ def call_llm(messages: list[dict[str, str]]) -> str:
             raise
         except APIStatusError as exc:
             status = getattr(exc, "status_code", 0)
+            if status == 429 and _is_daily_rate_limit(exc):
+                raise
             if (status == 429 or 500 <= status < 600) and attempt < max_tries - 1:
                 time.sleep(2**attempt)
                 continue
