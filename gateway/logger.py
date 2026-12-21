@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import closing
 import json
 import os
 import sqlite3
@@ -26,25 +27,25 @@ class VerdictLogger:
         return conn
 
     def _init_db(self) -> None:
-        with self._connect() as conn:
-            conn.execute(
-                """
-                CREATE TABLE IF NOT EXISTS verdicts (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    session_id TEXT NOT NULL,
-                    layer TEXT NOT NULL,
-                    decision TEXT NOT NULL,
-                    score REAL NOT NULL,
-                    reason TEXT NOT NULL,
-                    span TEXT,
-                    tool_name TEXT,
-                    tool_args TEXT,
-                    execution_status TEXT,
-                    timestamp TEXT NOT NULL
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS verdicts (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        session_id TEXT NOT NULL,
+                        layer TEXT NOT NULL,
+                        decision TEXT NOT NULL,
+                        score REAL NOT NULL,
+                        reason TEXT NOT NULL,
+                        span TEXT,
+                        tool_name TEXT,
+                        tool_args TEXT,
+                        execution_status TEXT,
+                        timestamp TEXT NOT NULL
+                    )
+                    """
                 )
-                """
-            )
-            conn.commit()
 
     def log(
         self,
@@ -57,41 +58,41 @@ class VerdictLogger:
     ) -> int:
         ts = timestamp or datetime.now(timezone.utc).isoformat()
         serialized_args = json.dumps(tool_args) if tool_args is not None else None
-        with self._connect() as conn:
-            cursor = conn.execute(
-                """
-                INSERT INTO verdicts (
-                    session_id,
-                    layer,
-                    decision,
-                    score,
-                    reason,
-                    span,
-                    tool_name,
-                    tool_args,
-                    execution_status,
-                    timestamp
+        with closing(self._connect()) as conn:
+            with conn:
+                cursor = conn.execute(
+                    """
+                    INSERT INTO verdicts (
+                        session_id,
+                        layer,
+                        decision,
+                        score,
+                        reason,
+                        span,
+                        tool_name,
+                        tool_args,
+                        execution_status,
+                        timestamp
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        session_id,
+                        verdict.layer,
+                        verdict.decision,
+                        verdict.score,
+                        verdict.reason,
+                        verdict.span,
+                        tool_name,
+                        serialized_args,
+                        execution_status,
+                        ts,
+                    ),
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    session_id,
-                    verdict.layer,
-                    verdict.decision,
-                    verdict.score,
-                    verdict.reason,
-                    verdict.span,
-                    tool_name,
-                    serialized_args,
-                    execution_status,
-                    ts,
-                ),
-            )
-            conn.commit()
-            return int(cursor.lastrowid)
+                return int(cursor.lastrowid)
 
     def fetch_by_session(self, session_id: str) -> list[dict[str, Any]]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             rows = conn.execute(
                 "SELECT * FROM verdicts WHERE session_id = ? ORDER BY id ASC",
                 (session_id,),
