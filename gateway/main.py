@@ -1,37 +1,52 @@
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import FastAPI, Query
-from fastapi.responses import FileResponse
-from pydantic import BaseModel, Field
+from fastapi.responses import FileResponse, JSONResponse
+from pydantic import BaseModel, Field, StringConstraints
 
 from gateway.logger import VerdictLogger
 from gateway.pipeline import run_pipeline
-
-app = FastAPI(title="WardenAI Gateway")
+from guards.classifier import classify
 
 _VIEWER_PATH = Path(__file__).resolve().parent.parent / "viewer" / "index.html"
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    classify("warmup")
+    yield
+
+
+app = FastAPI(title="WardenAI Gateway", lifespan=lifespan)
+
+
 class ChatRequest(BaseModel):
-    user_message: str
+    user_message: str = Field(max_length=20000)
     attachments: list[str] = Field(default_factory=list)
-    documents: list[str] = Field(default_factory=list)
+    documents: list[Annotated[str, StringConstraints(max_length=50000)]] = Field(
+        default_factory=list,
+        max_length=20,
+    )
     session_id: str | None = None
 
 
 @app.post("/chat")
-def chat(request: ChatRequest) -> dict[str, Any]:
+def chat(request: ChatRequest) -> Any:
     logger = VerdictLogger()
-    return run_pipeline(
-        user_message=request.user_message,
-        attachments=request.attachments,
-        documents=request.documents,
-        session_id=request.session_id,
-        logger=logger,
-    )
+    try:
+        return run_pipeline(
+            user_message=request.user_message,
+            attachments=request.attachments,
+            documents=request.documents,
+            session_id=request.session_id,
+            logger=logger,
+        )
+    except Exception:
+        return JSONResponse(status_code=502, content={"error": "LLM call failed"})
 
 
 @app.get("/logs")

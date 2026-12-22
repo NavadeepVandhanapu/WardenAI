@@ -30,8 +30,8 @@ def run_pipeline(
     sid = session_id or uuid4().hex
     trusted_attachments = list(attachments or [])
     untrusted_documents = list(documents or [])
-    verdict_logger = logger or VerdictLogger()
-    active_toolbox = toolbox or ToolBox()
+    verdict_logger = VerdictLogger() if logger is None else logger
+    active_toolbox = ToolBox() if toolbox is None else toolbox
     verdicts: list[Verdict] = []
     guard_time_ms = 0.0
 

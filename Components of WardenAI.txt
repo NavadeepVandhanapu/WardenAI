@@ -1,0 +1,27 @@
+Components of WardenAI:
+
+1) Input guard:
+	Examines the user prompt - injection patterns
+	Rule - based detection
+	Shared classifer integration
+	Allow or flag verdicts
+
+2) Context guard:
+	Handles pdf, or documents or external info -- basically RAG bot
+
+3)Tool Guard:
+	
+
+4) Output Guard:
+	
+
+5) Shared classifier:
+
+
+6) Gateway and pipeline:
+
+7) Logging and dashboard:
+
+8) Victim LLM:
+
+

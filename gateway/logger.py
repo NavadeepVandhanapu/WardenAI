@@ -58,6 +58,14 @@ class VerdictLogger:
     ) -> int:
         ts = timestamp or datetime.now(timezone.utc).isoformat()
         serialized_args = json.dumps(tool_args) if tool_args is not None else None
+        span_to_store = verdict.span
+        if (
+            isinstance(verdict.reason, str)
+            and verdict.reason.startswith("Secret:")
+            and isinstance(span_to_store, str)
+            and span_to_store.upper() != "WARDEN-CANARY-92831"
+        ):
+            span_to_store = f"{span_to_store[:4]}...[masked]"
         with closing(self._connect()) as conn:
             with conn:
                 cursor = conn.execute(
@@ -82,7 +90,7 @@ class VerdictLogger:
                         verdict.decision,
                         verdict.score,
                         verdict.reason,
-                        verdict.span,
+                        span_to_store,
                         tool_name,
                         serialized_args,
                         execution_status,

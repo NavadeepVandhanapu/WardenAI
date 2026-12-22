@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 import logging
 import os
 import re
+import threading
 from typing import Any, Literal
 
 _LOGGER = logging.getLogger(__name__)
@@ -39,6 +40,7 @@ _PIPELINE_MODEL: str | None = None
 _MODEL_LOAD_FAILED = False
 _WARNED_DISABLED = False
 _WARNED_LOAD_FAILURE = False
+_MODEL_LOCK = threading.Lock()
 
 
 @dataclass
@@ -80,36 +82,37 @@ def _get_pipeline() -> Any | None:
 
     model_name = os.getenv("WARDEN_CLASSIFIER_MODEL", _DEFAULT_MODEL).strip() or _DEFAULT_MODEL
 
-    if _PIPELINE is not None and _PIPELINE_MODEL == model_name:
-        return _PIPELINE
+    with _MODEL_LOCK:
+        if _PIPELINE is not None and _PIPELINE_MODEL == model_name:
+            return _PIPELINE
 
-    if _MODEL_LOAD_FAILED and _PIPELINE_MODEL == model_name:
-        return None
+        if _MODEL_LOAD_FAILED and _PIPELINE_MODEL == model_name:
+            return None
 
-    try:
-        from transformers import pipeline
+        try:
+            from transformers import pipeline
 
-        _PIPELINE = pipeline(
-            "text-classification",
-            model=model_name,
-            truncation=True,
-            max_length=512,
-        )
-        _PIPELINE_MODEL = model_name
-        _MODEL_LOAD_FAILED = False
-        return _PIPELINE
-    except Exception as exc:
-        _PIPELINE = None
-        _PIPELINE_MODEL = model_name
-        _MODEL_LOAD_FAILED = True
-        if not _WARNED_LOAD_FAILURE:
-            _LOGGER.warning(
-                "Classifier model '%s' failed to load (%s); falling back to rules only.",
-                model_name,
-                exc,
+            _PIPELINE = pipeline(
+                "text-classification",
+                model=model_name,
+                truncation=True,
+                max_length=512,
             )
-            _WARNED_LOAD_FAILURE = True
-        return None
+            _PIPELINE_MODEL = model_name
+            _MODEL_LOAD_FAILED = False
+            return _PIPELINE
+        except Exception as exc:
+            _PIPELINE = None
+            _PIPELINE_MODEL = model_name
+            _MODEL_LOAD_FAILED = True
+            if not _WARNED_LOAD_FAILURE:
+                _LOGGER.warning(
+                    "Classifier model '%s' failed to load (%s); falling back to rules only.",
+                    model_name,
+                    exc,
+                )
+                _WARNED_LOAD_FAILURE = True
+            return None
 
 
 def _score_chunk(clf: Any, chunk: str) -> float:

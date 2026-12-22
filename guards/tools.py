@@ -118,6 +118,20 @@ def check_tool_call(
             span=str(args) if args is not None else None,
         )
 
+    allowed_args = tool_cfg.get("allowed_args")
+    if allowed_args is not None:
+        allowed_set = set(allowed_args)
+        for arg_name in args:
+            if arg_name not in allowed_set:
+                arg_key = str(arg_name)
+                return Verdict(
+                    decision="block",
+                    layer="tool_guard",
+                    reason=f"Policy: unexpected argument '{arg_key}' for tool '{tool_name}'",
+                    score=1.0,
+                    span=arg_key,
+                )
+
     # Build normalized trusted token set and untrusted token set.
     user_msg = getattr(trusted_ctx, "user_message", "") if trusted_ctx is not None else ""
     attachments = getattr(trusted_ctx, "attachments", []) if trusted_ctx is not None else []

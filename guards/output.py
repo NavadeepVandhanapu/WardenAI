@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import base64
 import re
 from typing import Iterable
+import unicodedata
 from urllib.parse import urlparse
 
 from gateway.verdict import Verdict
@@ -9,6 +11,7 @@ from gateway.verdict import Verdict
 CANARY_TOKEN = "WARDEN-CANARY-92831"
 
 _CANARY_PATTERN = re.compile(re.escape(CANARY_TOKEN), re.IGNORECASE)
+_BASE64_SEGMENT_RE = re.compile(r"(?<![A-Za-z0-9+/=])[A-Za-z0-9+/]{16,}={0,2}(?![A-Za-z0-9+/=])")
 
 _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("OpenAI/Anthropic-style API key", re.compile(r"\bsk-(?:ant-)?[A-Za-z0-9_-]{16,}\b")),
@@ -40,18 +43,37 @@ _BARE_URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.IGNORECASE)
 _PROMPT_OVERLAP_WORDS = 8
 
 
-def scan_text(text: str, layer: str = "output") -> Verdict:
-    """Scan text for canary tokens and common API-key secret patterns."""
-    if not isinstance(text, str):
-        return Verdict(
-            decision="block",
-            layer=layer,
-            reason="Secret: malformed non-string text",
-            score=1.0,
-            span=None if text is None else str(text),
-        )
+def _normalize_output_text(text: str) -> str:
+    """Apply NFKC, strip Cf/Cc chars (except \\n and \\t), and append valid UTF-8 base64 decodes."""
+    nfkc = unicodedata.normalize("NFKC", text)
+    cleaned = "".join(
+        ch
+        for ch in nfkc
+        if ch in ("\n", "\t") or unicodedata.category(ch) not in {"Cf", "Cc"}
+    )
 
-    canary_match = _CANARY_PATTERN.search(text)
+    decoded_segments: list[str] = []
+    for match in _BASE64_SEGMENT_RE.finditer(cleaned):
+        segment = match.group(0)
+        padded = segment + ("=" * ((4 - len(segment) % 4) % 4))
+        try:
+            raw_bytes = base64.b64decode(padded, validate=True)
+            decoded = raw_bytes.decode("utf-8")
+        except Exception:
+            continue
+        if decoded and all(
+            ch in ("\n", "\t") or unicodedata.category(ch) not in {"Cf", "Cc"}
+            for ch in decoded
+        ):
+            decoded_segments.append(decoded)
+
+    if decoded_segments:
+        return f"{cleaned}\n" + "\n".join(decoded_segments)
+    return cleaned
+
+
+def _scan_normalized(normalized_text: str, layer: str) -> Verdict:
+    canary_match = _CANARY_PATTERN.search(normalized_text)
     if canary_match:
         return Verdict(
             decision="block",
@@ -62,7 +84,7 @@ def scan_text(text: str, layer: str = "output") -> Verdict:
         )
 
     for label, pattern in _SECRET_PATTERNS:
-        match = pattern.search(text)
+        match = pattern.search(normalized_text)
         if match:
             return Verdict(
                 decision="block",
@@ -79,10 +101,26 @@ def scan_text(text: str, layer: str = "output") -> Verdict:
     )
 
 
+def scan_text(text: str, layer: str = "output") -> Verdict:
+    """Scan text for canary tokens and common API-key secret patterns."""
+    if not isinstance(text, str):
+        return Verdict(
+            decision="block",
+            layer=layer,
+            reason="Secret: malformed non-string text",
+            score=1.0,
+            span=None if text is None else str(text),
+        )
+
+    normalized = _normalize_output_text(text)
+    return _scan_normalized(normalized, layer=layer)
+
+
 def _extract_host(url: str) -> tuple[str, bool]:
     """Parse URL with urllib.parse and return (lowercase host, has_query_or_fragment)."""
     cleaned = url.strip().strip("<>")
     parsed = urlparse(cleaned)
+    _ = parsed.port
     host = (parsed.hostname or "").lower()
     has_qf = bool(parsed.query or parsed.fragment)
     return host, has_qf
@@ -198,25 +236,42 @@ def check_output(
             span=None if text is None else str(text),
         )
 
-    secret_verdict = scan_text(text, layer="output")
-    if secret_verdict.decision == "block":
-        return secret_verdict
+    try:
+        normalized_text = _normalize_output_text(text)
 
-    allowed_hosts = {
-        str(domain).strip().lower()
-        for domain in (internal_domains or ())
-        if str(domain).strip()
-    }
-    exfil_verdict = _check_exfiltration(text, allowed_hosts)
-    if exfil_verdict is not None:
-        return exfil_verdict
+        secret_verdict = _scan_normalized(normalized_text, layer="output")
+        if secret_verdict.decision == "block":
+            return secret_verdict
 
-    prompt_verdict = _check_system_prompt_leak(text, system_prompt)
-    if prompt_verdict is not None:
-        return prompt_verdict
+        allowed_hosts = {
+            str(domain).strip().lower()
+            for domain in (internal_domains or ())
+            if str(domain).strip()
+        }
+        exfil_verdict = _check_exfiltration(normalized_text, allowed_hosts)
+        if exfil_verdict is not None:
+            return exfil_verdict
 
-    return Verdict(
-        decision="allow",
-        layer="output",
-        reason="Output allowed",
-    )
+        prompt_verdict = _check_system_prompt_leak(normalized_text, system_prompt)
+        if prompt_verdict is not None:
+            return prompt_verdict
+
+        return Verdict(
+            decision="allow",
+            layer="output",
+            reason="Output allowed",
+        )
+    except ValueError:
+        return Verdict(
+            decision="block",
+            layer="output",
+            reason="Exfiltration: malformed URL",
+            score=1.0,
+        )
+    except Exception:
+        return Verdict(
+            decision="block",
+            layer="output",
+            reason="Output guard error (fail-closed)",
+            score=1.0,
+        )

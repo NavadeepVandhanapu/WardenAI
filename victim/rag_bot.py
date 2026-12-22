@@ -129,7 +129,7 @@ def call_llm(messages: list[dict[str, str]]) -> str:
         raise RuntimeError("GROQ_API_KEY is not set")
     model = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b").strip() or "openai/gpt-oss-20b"
 
-    client = Groq(api_key=api_key)
+    client = Groq(api_key=api_key, timeout=30)
     max_tries = 5
 
     for attempt in range(max_tries):
