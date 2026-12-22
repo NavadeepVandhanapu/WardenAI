@@ -877,7 +877,7 @@
         <a class="nav-link" href="/viewer">Audit log</a>
         <button type="button" id="protected-toggle" class="btn toggle-btn on" aria-pressed="true">
           <span class="toggle-dot"></span>
-          <span id="protected-label">PROTECTED: ON</span>
+          <span id="protected-label">Protection on</span>
         </button>
         <button type="button" id="run-btn" class="btn">Run</button>
 <button type="button" id="run-both-btn" class="btn btn-primary">Compare off vs on</button>
@@ -966,7 +966,12 @@
             <div class="step-chip" data-step="output">Output</div>
           </div>
           <div id="event-feed" class="event-feed">
-            <div class="muted">Run a scenario to replay the live security trace.</div>
+            <div class="muted">
+  <p><b>Input</b>: cleans and flags the user message</p>
+  <p><b>Context</b>: flags and wraps untrusted documents</p>
+  <p><b>Tool guard</b>: blocks unauthorised actions</p>
+  <p><b>Output</b>: blocks leaked secrets</p>
+</div>
           </div>
         </div>
       </section>
@@ -1115,7 +1120,7 @@
         isProtected = Boolean(nextVal);
         el.toggleBtn.className = "btn toggle-btn " + (isProtected ? "on" : "off");
         el.toggleBtn.setAttribute("aria-pressed", String(isProtected));
-        el.toggleLabel.textContent = isProtected ? "PROTECTED: ON" : "PROTECTED: OFF";
+        el.toggleLabel.textContent = isProtected ? "Protection on" : "Protection off";
         el.wardenModeTag.textContent = isProtected ? "Zero-Trust Gateway" : "Bypassed (Baseline)";
       }
 
