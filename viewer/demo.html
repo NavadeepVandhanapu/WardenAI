@@ -848,6 +848,13 @@
       .btn { font-size: 14px; padding: 0 12px; }
       .board { grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1.2fr) 26px minmax(0, 1fr); }
     }
+    @media (max-width: 900px) {
+  .board { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .connector { display: none; }
+}
+.nav-link { color: var(--accent); font-size: 14px; }
+.headline { margin: 10px 0; font-size: 18px; font-weight: 600; }
+.headline small { color: var(--text-dim); font-size: 14px; font-weight: 400; }
   </style>
 </head>
 <body>
