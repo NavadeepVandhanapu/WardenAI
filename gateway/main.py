@@ -8,6 +8,7 @@ from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
+from gateway.demo import router as demo_router
 from gateway.logger import VerdictLogger
 from gateway.pipeline import run_pipeline
 from guards.classifier import classify
@@ -22,6 +23,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="WardenAI Gateway", lifespan=lifespan)
+app.include_router(demo_router)
 
 
 class ChatRequest(BaseModel):
