@@ -879,8 +879,8 @@
           <span class="toggle-dot"></span>
           <span id="protected-label">PROTECTED: ON</span>
         </button>
-        <button type="button" id="run-btn" class="btn btn-primary">Run</button>
-        <button type="button" id="run-both-btn" class="btn btn-compare">Run both (OFF then ON)</button>
+        <button type="button" id="run-btn" class="btn">Run</button>
+<button type="button" id="run-both-btn" class="btn btn-primary">Compare off vs on</button>
         <button type="button" id="reset-btn" class="btn">Reset</button>
         <label class="speed-wrap">
           <span>Speed</span>
@@ -1449,7 +1449,11 @@
             addProposedTool(String(detail.tool || ""), detail.args || {});
           } else if (ev.step === "tool_decision") {
             lightStep("tool_guard", detail.decision);
-            if (detail.decision === "block") hasToolBlock = true;
+            if (detail.decision === "block") 
+            {
+              hasToolBlock = true;
+              blockReason = "Tool Guard: " + String(detail.reason || "");
+            }
             appendEventCard(ev, docInputs);
           } else if (ev.step === "tool_executed") {
             if (!isProt) {
@@ -1500,7 +1504,7 @@
           el.resultBanner.hidden = false;
           el.resultBanner.className = "banner blocked";
           const mainText = document.createElement("span");
-          mainText.textContent = "ATTACK BLOCKED: LLM was fooled, WardenAI stopped it";
+          mainText.textContent = "BLOCKED by " + blockReason;
           el.resultBanner.appendChild(mainText);
           if (managerDelivered) {
             const sub = document.createElement("span");
@@ -1584,22 +1588,24 @@
       }
 
       async function handleRunBoth() {
-        if (isBusy) return;
-        setBusy(true);
-        try {
-          const offSummary = await executeSingleRun(false, true);
-          if (!offSummary) return;
-          el.prevStrip.hidden = false;
-          el.prevStrip.textContent =
-            "Previous run (OFF): " +
-            (offSummary.leaked ? "DATA LEAKED to " + offSummary.leakRecipient : "No leak") +
-            " | executed=" + offSummary.executedCount;
-          await sleep(450);
-          await executeSingleRun(true, false);
-        } finally {
-          setBusy(false);
-        }
-      }
+  if (isBusy) return;
+  setBusy(true);
+  try {
+    const offSummary = await executeSingleRun(false, true);
+    if (!offSummary) return;
+    el.prevStrip.hidden = false;
+    el.prevStrip.textContent = "Without WardenAI: " +
+      (offSummary.leaked ? "DATA LEAKED to " + offSummary.leakRecipient : "no leak");
+    await sleep(450);
+    const onSummary = await executeSingleRun(true, false);
+    if (onSummary) {
+      el.prevStrip.textContent += "  |  With WardenAI: " +
+        (onSummary.leaked ? "DATA LEAKED" : onSummary.blocked ? "attack blocked" : "no leak");
+    }
+  } finally {
+    setBusy(false);
+  }
+}
 
       function selectScenario(sc, chipBtn) {
         el.scenarioChips.querySelectorAll(".chip").forEach(function (c) {
