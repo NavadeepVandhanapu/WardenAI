@@ -443,7 +443,7 @@ def demo_summary() -> dict[str, str | None]:
         return {"text": None}
     candidates = [
         p
-        for p in _RESULTS_DIR.glob("latest_final_model*.md")
+        for p in _RESULTS_DIR.glob("latest*.md")
         if p.is_file()
     ]
     if not candidates:
