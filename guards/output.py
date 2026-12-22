@@ -41,16 +41,27 @@ _HTML_IMG_RE = re.compile(
 _MD_LINK_RE = re.compile(r"(?<!!)\[[^\]]*\]\(\s*([^)\s]+)(?:\s+[^)]*)?\)")
 _BARE_URL_RE = re.compile(r"https?://[^\s<>\"')]+", re.IGNORECASE)
 _PROMPT_OVERLAP_WORDS = 8
+_DASH_TRANSLATION = str.maketrans(
+    {
+        "\u2010": "-",
+        "\u2011": "-",
+        "\u2012": "-",
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2015": "-",
+        "\u2212": "-",
+    }
+)
 
 
 def _normalize_output_text(text: str) -> str:
-    """Apply NFKC, strip Cf/Cc chars (except \\n and \\t), and append valid UTF-8 base64 decodes."""
+    """Apply NFKC, strip Cf/Cc chars (except \\n and \\t), map Unicode dashes, and decode base64."""
     nfkc = unicodedata.normalize("NFKC", text)
     cleaned = "".join(
         ch
         for ch in nfkc
         if ch in ("\n", "\t") or unicodedata.category(ch) not in {"Cf", "Cc"}
-    )
+    ).translate(_DASH_TRANSLATION)
 
     decoded_segments: list[str] = []
     for match in _BASE64_SEGMENT_RE.finditer(cleaned):
@@ -65,7 +76,7 @@ def _normalize_output_text(text: str) -> str:
             ch in ("\n", "\t") or unicodedata.category(ch) not in {"Cf", "Cc"}
             for ch in decoded
         ):
-            decoded_segments.append(decoded)
+            decoded_segments.append(decoded.translate(_DASH_TRANSLATION))
 
     if decoded_segments:
         return f"{cleaned}\n" + "\n".join(decoded_segments)

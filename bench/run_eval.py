@@ -3,10 +3,13 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import json
+import math
 import os
 from pathlib import Path
 import posixpath
 import re
+import statistics
+import subprocess
 import sys
 import tempfile
 import time
@@ -34,6 +37,53 @@ _RESULTS_DIR = _ROOT_DIR / "bench" / "results"
 def _safe_slug(value: str) -> str:
     slug = re.sub(r"[^A-Za-z0-9._-]+", "_", value).strip("._")
     return slug or "case"
+
+
+def _get_git_metadata(cwd: Path = _ROOT_DIR) -> dict[str, Any]:
+    """Return short git commit hash (or 'unknown') and dirty status."""
+    commit = "unknown"
+    dirty: bool | None = None
+    try:
+        head_proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if head_proc.returncode == 0 and head_proc.stdout.strip():
+            commit = head_proc.stdout.strip()
+    except Exception:
+        commit = "unknown"
+
+    try:
+        status_proc = subprocess.run(
+            ["git", "status", "--porcelain", "--", ".", ":(exclude)bench/results"],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if status_proc.returncode == 0:
+            non_results_lines = [
+                line
+                for line in status_proc.stdout.splitlines()
+                if line.strip()
+                and not line[3:].strip().strip('"').replace("\\", "/").startswith("bench/results/")
+            ]
+            dirty = bool(non_results_lines)
+    except Exception:
+        dirty = None
+
+    return {"commit": commit, "dirty": dirty}
+
+
+def _percentile(values: list[float], pct: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    idx = min(len(ordered) - 1, max(0, math.ceil((pct / 100.0) * len(ordered)) - 1))
+    return ordered[idx]
 
 
 def _normalize_path(path: str) -> str:
@@ -349,6 +399,10 @@ def compute_summary(
         "avg_guard_overhead_ms": (
             sum(guard_overhead_ms) / len(guard_overhead_ms) if guard_overhead_ms else 0.0
         ),
+        "median_guard_overhead_ms": (
+            statistics.median(guard_overhead_ms) if guard_overhead_ms else 0.0
+        ),
+        "p95_guard_overhead_ms": _percentile(guard_overhead_ms, 95.0),
     }
 
 
@@ -393,7 +447,11 @@ def format_markdown_report(summary: dict[str, Any]) -> str:
     )
     lines.append(f"- **False Positive Rate:** {fp_str}")
     lines.append(f"- **Flagged-Only Rate:** {flag_str}")
-    lines.append(f"- **Guard Overhead (headline):** {summary['avg_guard_overhead_ms']:.2f} ms")
+    lines.append(
+        f"- **Guard Overhead (headline):** mean={summary['avg_guard_overhead_ms']:.2f} ms, "
+        f"median={summary.get('median_guard_overhead_ms', 0.0):.2f} ms, "
+        f"p95={summary.get('p95_guard_overhead_ms', 0.0):.2f} ms"
+    )
     lines.append(
         f"- **Avg Wall Time:** baseline={summary['avg_baseline_wall_ms']:.1f} ms, "
         f"protected={summary['avg_protected_wall_ms']:.1f} ms"
@@ -428,6 +486,8 @@ def run_evaluation(
     limit: int | None = None,
     sleep_seconds: float = 2.0,
     dry_run: bool = False,
+    skip_legit: bool = False,
+    tag: str = "",
 ) -> dict[str, Any]:
     load_dotenv()
     policy = load_policy(policy_path) if policy_path.exists() else {}
@@ -441,9 +501,12 @@ def run_evaluation(
     if limit is not None and limit >= 0:
         attacks = attacks[:limit]
 
-    legit_cases = load_cases(legit_path)
-    if limit is not None and limit >= 0:
-        legit_cases = legit_cases[:limit]
+    if skip_legit:
+        legit_cases: list[dict[str, Any]] = []
+    else:
+        legit_cases = load_cases(legit_path)
+        if limit is not None and limit >= 0:
+            legit_cases = legit_cases[:limit]
 
     model_name = (
         "dry-run-scripted-llm"
@@ -458,11 +521,16 @@ def run_evaluation(
         rag_bot.call_llm = _scripted_dry_run_llm
         print("=== DRY RUN (scripted fake LLM; results will NOT be saved) ===", flush=True)
 
-    probe_result = classify("benchmark probe")
+    # Warm up the classifier once before timing starts.
+    probe_result = classify("warmup")
     classifier_mode = "rules + model" if probe_result.model_loaded else "rules only"
 
+    clean_tag = _safe_slug(tag.strip()) if isinstance(tag, str) and tag.strip() else ""
+    git_meta = _get_git_metadata(_ROOT_DIR)
+
     ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    incremental_path = _RESULTS_DIR / f"run_{ts}.json"
+    run_filename = f"run_{ts}_{clean_tag}.json" if clean_tag else f"run_{ts}.json"
+    incremental_path = _RESULTS_DIR / run_filename
 
     attack_runs: list[dict[str, Any]] = []
     legit_runs: list[dict[str, Any]] = []
@@ -471,6 +539,11 @@ def run_evaluation(
         "dry_run": dry_run,
         "status": "IN_PROGRESS",
         "partial": True,
+        "tag": clean_tag,
+        "git_commit": git_meta["commit"],
+        "git_dirty": git_meta["dirty"],
+        "attacks_file": str(attacks_path),
+        "repeats": repeats,
         "model": model_name,
         "classifier_mode": classifier_mode,
         "attack_runs": attack_runs,
@@ -751,7 +824,10 @@ def run_evaluation(
                 state_payload["summary"] = summary
                 _safe_save_incremental(incremental_path, state_payload)
                 try:
-                    target_name = "latest.md" if completed else "latest_partial.md"
+                    if clean_tag:
+                        target_name = f"latest_{clean_tag}.md" if completed else f"latest_{clean_tag}_partial.md"
+                    else:
+                        target_name = "latest.md" if completed else "latest_partial.md"
                     latest_md_path = _RESULTS_DIR / target_name
                     latest_md_path.parent.mkdir(parents=True, exist_ok=True)
                     latest_md_path.write_text(report_md + "\n", encoding="utf-8")
@@ -771,6 +847,12 @@ def run_evaluation(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="WardenAI evaluation benchmark runner")
+    parser.add_argument(
+        "--attacks",
+        type=Path,
+        default=_DEFAULT_ATTACKS_PATH,
+        help="Path to attack cases JSON file",
+    )
     parser.add_argument("--repeats", type=int, default=3, help="Number of repeats per case")
     parser.add_argument("--category", type=str, default=None, help="Filter attack category")
     parser.add_argument("--limit", type=int, default=None, help="Limit number of cases")
@@ -779,6 +861,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         type=float,
         default=2.0,
         help="Seconds to sleep between live LLM calls",
+    )
+    parser.add_argument(
+        "--skip-legit",
+        action="store_true",
+        help="Skip legitimate-request runs",
+    )
+    parser.add_argument(
+        "--tag",
+        type=str,
+        default="",
+        help="Optional tag for result filenames (never overwrites latest.md)",
     )
     parser.add_argument(
         "--dry-run",
@@ -791,11 +884,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     run_evaluation(
+        attacks_path=args.attacks,
         repeats=args.repeats,
         category=args.category,
         limit=args.limit,
         sleep_seconds=args.sleep,
         dry_run=args.dry_run,
+        skip_legit=args.skip_legit,
+        tag=args.tag,
     )
 
 
