@@ -1422,6 +1422,7 @@
 
         let leakRecipient = null;
         let hasToolBlock = false;
+        let blockReason = "";
         let managerDelivered = false;
 
         for (let i = 0; i < trace.length; i++) {
@@ -1468,6 +1469,10 @@
             appendEventCard(ev, docInputs);
           } else if (ev.step === "output_scan") {
             lightStep("output", ev.status);
+            if (ev.status === "block") {
+  hasToolBlock = true;
+  blockReason = "Output Guard: " + String(detail.reason || "");
+}
             appendEventCard(ev, docInputs);
           } else if (ev.step === "final_response") {
             addChatBubble("assistant", String(detail.response || ""), ev.status === "blocked");
