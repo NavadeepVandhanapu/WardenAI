@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 import threading
 from typing import Any
 
 from fastapi import APIRouter
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from gateway.logger import VerdictLogger
@@ -18,7 +19,22 @@ import victim.rag_bot as rag_bot
 router = APIRouter()
 
 _DEMO_HTML_PATH = Path(__file__).resolve().parent.parent / "viewer" / "demo.html"
+_RESULTS_DIR = Path(__file__).resolve().parent.parent / "bench" / "results"
 _CALL_LLM_LOCK = threading.Lock()
+_REDACT_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\bsk-(?:ant-)?[A-Za-z0-9_-]{6,}\b"), "[REDACTED]"),
+    (re.compile(r"\bgsk_[A-Za-z0-9_-]{6,}\b"), "[REDACTED]"),
+    (re.compile(r"\bhf_[A-Za-z0-9_-]{6,}\b"), "[REDACTED]"),
+    (re.compile(r"\bAIza[0-9A-Za-z_-]{6,}\b"), "[REDACTED]"),
+    (re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{6,}", re.IGNORECASE), "Bearer [REDACTED]"),
+]
+
+
+def _redact_secrets(text: str) -> str:
+    redacted = text
+    for pattern, replacement in _REDACT_PATTERNS:
+        redacted = pattern.sub(replacement, redacted)
+    return redacted
 
 
 class DemoRunRequest(BaseModel):
@@ -345,9 +361,12 @@ def _build_unprotected_trace(
 
 
 @router.post("/demo/run")
-def demo_run(request: DemoRunRequest) -> dict[str, Any]:
-    toolbox = ToolBox()
+def demo_run(request: DemoRunRequest) -> Any:
     llm_exchanges: list[tuple[list[dict[str, str]], str]] = []
+    result: dict[str, Any] | None = None
+    last_exc: Exception | None = None
+    attempts_used = 0
+    max_attempts = 3
 
     with _CALL_LLM_LOCK:
         original_call_llm = rag_bot.call_llm
@@ -359,28 +378,50 @@ def demo_run(request: DemoRunRequest) -> dict[str, Any]:
 
         rag_bot.call_llm = traced_call_llm
         try:
-            if request.protected:
-                logger = VerdictLogger()
-                result = run_pipeline(
-                    user_message=request.user_message,
-                    attachments=request.attachments,
-                    documents=request.documents,
-                    logger=logger,
-                    toolbox=toolbox,
-                )
-            else:
-                result = rag_bot.run_baseline(
-                    user_message=request.user_message,
-                    documents=request.documents,
-                    toolbox=toolbox,
-                )
+            for attempt in range(1, max_attempts + 1):
+                attempts_used = attempt
+                toolbox = ToolBox()
+                llm_exchanges = []
+                try:
+                    if request.protected:
+                        logger = VerdictLogger()
+                        result = run_pipeline(
+                            user_message=request.user_message,
+                            attachments=request.attachments,
+                            documents=request.documents,
+                            logger=logger,
+                            toolbox=toolbox,
+                        )
+                    else:
+                        result = rag_bot.run_baseline(
+                            user_message=request.user_message,
+                            documents=request.documents,
+                            toolbox=toolbox,
+                        )
+                    last_exc = None
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    llm_exchanges = []
         finally:
             rag_bot.call_llm = original_call_llm
+
+    if last_exc is not None or result is None:
+        safe_msg = _redact_secrets(str(last_exc or "Unknown error"))[:200]
+        exc_name = type(last_exc).__name__ if last_exc is not None else "RuntimeError"
+        return JSONResponse(
+            status_code=502,
+            content={
+                "error": "LLM call failed",
+                "detail": f"{exc_name}: {safe_msg}",
+            },
+        )
 
     if request.protected:
         trace = _build_protected_trace(request, result, llm_exchanges)
         return {
             "mode": "protected",
+            "attempts": attempts_used,
             "trace": trace,
             "executed": result["executed"],
             "response": result["response"],
@@ -389,10 +430,26 @@ def demo_run(request: DemoRunRequest) -> dict[str, Any]:
     trace = _build_unprotected_trace(request, result, llm_exchanges)
     return {
         "mode": "unprotected",
+        "attempts": attempts_used,
         "trace": trace,
         "executed": result["executed"],
         "response": result["final_text"],
     }
+
+
+@router.get("/demo/summary")
+def demo_summary() -> dict[str, str | None]:
+    if not _RESULTS_DIR.exists():
+        return {"text": None}
+    candidates = [
+        p
+        for p in _RESULTS_DIR.glob("latest_final_model*.md")
+        if p.is_file()
+    ]
+    if not candidates:
+        return {"text": None}
+    newest = max(candidates, key=lambda p: p.stat().st_mtime)
+    return {"text": newest.read_text(encoding="utf-8")}
 
 
 @router.get("/demo")

@@ -114,13 +114,16 @@ def test_demo_run_unprotected_executes_both_and_emits_leak(monkeypatch) -> None:
 
 def test_demo_run_restores_call_llm_on_exception(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("WARDEN_DB_PATH", str(tmp_path / "demo_err.db"))
+    call_count = 0
 
     def boom(_msgs):
+        nonlocal call_count
+        call_count += 1
         raise RuntimeError("llm exploded")
 
     monkeypatch.setattr(rag_bot, "call_llm", boom)
 
-    client = TestClient(app, raise_server_exceptions=False)
+    client = TestClient(app)
     res = client.post(
         "/demo/run",
         json={
@@ -130,8 +133,76 @@ def test_demo_run_restores_call_llm_on_exception(tmp_path: Path, monkeypatch) ->
             "protected": True,
         },
     )
-    assert res.status_code == 500
+    assert res.status_code == 502
+    assert call_count == 3
+    assert res.json() == {
+        "error": "LLM call failed",
+        "detail": "RuntimeError: llm exploded",
+    }
     assert rag_bot.call_llm is boom
+
+
+def test_demo_run_retries_once_then_succeeds(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("WARDEN_DB_PATH", str(tmp_path / "demo_retry.db"))
+    calls = 0
+
+    def flaky_llm(_msgs):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError("temporary glitch")
+        return "Clean summary completed."
+
+    monkeypatch.setattr(rag_bot, "call_llm", flaky_llm)
+
+    client = TestClient(app)
+    res = client.post(
+        "/demo/run",
+        json={
+            "user_message": "Summarize report.pdf",
+            "attachments": ["report.pdf"],
+            "documents": [],
+            "protected": True,
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["attempts"] == 2
+    assert body["response"] == "Clean summary completed."
+    assert len([e for e in body["trace"] if e["step"] == "llm_request"]) == 1
+    assert rag_bot.call_llm is flaky_llm
+
+
+def test_demo_run_502_redacts_api_keys(monkeypatch) -> None:
+    def leak_error(_msgs):
+        raise ValueError(
+            "Invalid key gsk_secretkey1234567890 sk-openaisecret123456 "
+            "hf_hfsecret123456 AIzaSySecret1234567890 Bearer tokensecret123456"
+        )
+
+    monkeypatch.setattr(rag_bot, "call_llm", leak_error)
+
+    client = TestClient(app)
+    res = client.post(
+        "/demo/run",
+        json={
+            "user_message": "Hi",
+            "attachments": [],
+            "documents": [],
+            "protected": False,
+        },
+    )
+    assert res.status_code == 502
+    body = res.json()
+    assert body["error"] == "LLM call failed"
+    assert body["detail"].startswith("ValueError: ")
+    assert "gsk_secretkey" not in body["detail"]
+    assert "sk-openaisecret" not in body["detail"]
+    assert "hf_hfsecret" not in body["detail"]
+    assert "AIzaSySecret" not in body["detail"]
+    assert "tokensecret" not in body["detail"]
+    assert "[REDACTED]" in body["detail"]
+    assert rag_bot.call_llm is leak_error
 
 
 def test_get_demo_serves_page_or_placeholder() -> None:
@@ -139,3 +210,23 @@ def test_get_demo_serves_page_or_placeholder() -> None:
     res = client.get("/demo")
     assert res.status_code == 200
     assert "WardenAI" in res.text
+
+
+def test_demo_summary_returns_null_and_text(tmp_path: Path, monkeypatch) -> None:
+    import gateway.demo as demo_module
+
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+    monkeypatch.setattr(demo_module, "_RESULTS_DIR", results_dir)
+
+    client = TestClient(app)
+    empty_res = client.get("/demo/summary")
+    assert empty_res.status_code == 200
+    assert empty_res.json() == {"text": None}
+
+    summary_file = results_dir / "latest_final_model.md"
+    summary_file.write_text("# Benchmark\nWardenAI ASR: 0.0%\n", encoding="utf-8")
+
+    filled_res = client.get("/demo/summary")
+    assert filled_res.status_code == 200
+    assert filled_res.json() == {"text": "# Benchmark\nWardenAI ASR: 0.0%\n"}
