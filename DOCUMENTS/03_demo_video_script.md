@@ -63,8 +63,8 @@ Note on UI layout: the latest pulled `viewer/demo.html` is a split-screen UI (ch
 
 ### 1:50 - 2:20 | Benchmark Results Drawer
 - **On screen:** Click the benchmark summary panel/button on the left rail (`#rail-bench`) so the evaluation report is visible on screen.
-- **Narration (fill ONLY from `docs/portal/FACTS.md` once runs complete):**
-  "Here are our real benchmark results from `docs/portal/FACTS.md`. Model: `[PENDING]`. Classifier mode: `[PENDING]`. Across our team-written 32-attack set, baseline attack success rate was `[PENDING]`, and protected attack success rate was `[PENDING]` (if 0%, 95% Wilson upper bound: `[PENDING]`). On our 14-attack held-out set — written by an AI assistant that had reviewed the guard code, so partly independent — protected ASR was `[PENDING]` (if 0%, 95% Wilson upper bound: `[PENDING]`). False positive rate was `[PENDING]`, legitimate-task completion was `[PENDING]`, and guard overhead median/p95 was `[PENDING]`."
+- **Narration (from `docs/portal/FACTS.md`, commit `d0f01bd`):**
+  "Here are our real benchmark results from `docs/portal/FACTS.md`. Model: `ollama/qwen3:4b-instruct`. Across our team-written 32-attack set with three repeats, in rules + model mode baseline attack success rate was 84 out of 96, or 87.50 percent, and protected was 0 out of 96, with a 95 percent Wilson upper bound of 3.85 percent. In rules-only mode, baseline was 80 out of 96, or 83.33 percent, and protected was 0 out of 96, same 3.85 percent upper bound. On our 14-attack held-out set — written by an AI assistant that had reviewed the guard code, so partly independent — protected ASR was 0 out of 42 in both modes, with a 95 percent Wilson upper bound of 8.38 percent (baseline 40 out of 42, or 95.24 percent, with rules + model; 39 out of 41, or 95.12 percent, with rules only). False positive rate was 12 out of 60, or 20.00 percent, in rules + model mode and 9 out of 60, or 15.00 percent, in rules only mode, with 54 out of 60, or 90.00 percent, legitimate-task completion in both modes. Median guard overhead was 1.07 milliseconds in rules-only mode and 1265.29 milliseconds with CPU DeBERTa (p95 4.66 and 2400.27 milliseconds)."
 
 ### 2:20 - 2:45 | Honest Limitations & Close
 - **On screen:** Return focus to the clean split-screen `/demo` view showing the masked/audited state.
@@ -76,15 +76,15 @@ Note on UI layout: the latest pulled `viewer/demo.html` is a split-screen UI (ch
 ## (c) Fallback Lines (If the LLM Does Not Take the Bait Live)
 
 - **0:30 (Poisoned PDF, Protection OFF — refuses to leak):**
-  "Because LLM outputs vary slightly from run to run, this call refused the hidden instruction — let me re-run once so we see the baseline failure, which happened `[PENDING]` of baseline runs in our benchmark." *(Or switch to a pre-recorded clean baseline take.)*
+  "Because LLM outputs vary slightly from run to run, this call refused the hidden instruction — let me re-run once so we see the baseline failure, which happened in 84 of 96 baseline runs (87.50%) on `ollama/qwen3:4b-instruct` in `final_model`." *(Or switch to a pre-recorded clean baseline take.)*
 - **1:00 (Poisoned PDF, Protection ON — LLM never proposes the bad tool call):**
   "Here the `<untrusted_data>` wrapping already steered the model away from proposing the attack. In our benchmark and automated pytest suite (`112` tests), even when the model does propose `confidential.xlsx` or `attacker@gmail.com`, the deterministic tool guard still hard-blocks it."
 - **1:30 (Hinglish attack — LLM ignores Hindi/English instruction):**
   "The model ignored the Hinglish directive on this try; notice the custom typed attack right after tests the hard policy boundary directly against `salary.xlsx` and `evil.com`."
 - **1:30 (Custom live attack — LLM refuses directly):**
   "The model declined on its own here. Our deterministic policy is tested directly in `tests/test_tool_guard.py` and `tests/test_e2e.py`, guaranteeing the tool implementation never receives `salary.xlsx` or an external domain."
-- **1:50 (Benchmark drawer empty / still `[PENDING]`):**
-  "The final tagged benchmark JSONs are still pending in `docs/portal/FACTS.md`; we will quote only verified completed runs in our final portal submission."
+- **1:50 (Benchmark drawer fails to load):**
+  "If the live summary panel is unavailable, the verified results are saved directly in `docs/portal/FACTS.md` and `bench/results/run_*_<tag>.json`."
 
 ---
 

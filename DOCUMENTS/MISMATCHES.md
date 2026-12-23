@@ -8,7 +8,7 @@ Recorded per `docs/portal/_RULES.md` Rule 4 (when docs disagree with code, trust
 
 2. **Benchmark numbers in older docs vs `docs/portal/FACTS.md`:**
    - Earlier `README.md` and `docs/PORTAL_DELIVERABLES.md` pasted numbers from untagged run `bench/results/run_20261221_171704.json`.
-   - **Actual `docs/portal/FACTS.md`:** all four tagged runs (`final_model`, `final_rules`, `heldout_model`, `heldout_rules`) and `docs/portal/HARDWARE.txt` are currently `PENDING`. Per `_RULES.md`, all new deliverables and updated `README.md` use `[PENDING]` literally until those tagged runs are completed and `make_facts.py` is re-run.
+   - **Resolved (2026-12-23):** all four tagged runs (`final_model`, `final_rules`, `heldout_model`, `heldout_rules`) and `docs/portal/HARDWARE.txt` are now complete and recorded in `docs/portal/FACTS.md` (`ollama/qwen3:4b-instruct`, commit `d0f01bd`, `git_dirty=True` due to untracked `HARDWARE.txt`). `README.md`, `DOCUMENTS/`, and the Round 1 deck now cite only `FACTS.md` numbers.
 
 3. **Test count drift:**
    - Older `README.md`, `docs/PORTAL_DELIVERABLES.md`, and the earlier `docs/architecture.png` listed `77` pytest tests.

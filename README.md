@@ -14,14 +14,14 @@ All official submission metrics are tracked in [docs/portal/FACTS.md](docs/porta
 
 - **Repository:** https://github.com/NavadeepVandhanapu/WardenAI
 - **Automated tests:** **112 pytest tests** collected (`py -3.13`), offline with `WARDEN_CLASSIFIER=off`
-- **Tagged benchmark runs:**
-  - `final_model` (`attacks.json`, rules + model): `[PENDING]`
-  - `final_rules` (`attacks.json`, rules only): `[PENDING]`
-  - `heldout_model` (`heldout.json`, rules + model): `[PENDING]`
-  - `heldout_rules` (`heldout.json`, rules only): `[PENDING]`
-- **Hardware / Ollama notes:** `[PENDING]`
+- **Tagged benchmark runs** (`ollama/qwen3:4b-instruct`, `--repeats 3 --sleep 0`, commit `d0f01bd`, `git_dirty=True` due to untracked `HARDWARE.txt`):
+  - `final_model` (`attacks.json`, rules + model): baseline `84/96 (87.50%)` -> protected `0/96 (0.00%)`, Wilson 95% UB `3.85%`; FP `12/60 (20.00%)`, flag-only `6/60 (10.00%)`, legit completion `54/60 (90.00%)`; guard overhead mean `1246.46 ms`, median `1265.29 ms`, p95 `2400.27 ms`; failed `0`
+  - `final_rules` (`attacks.json`, rules only): baseline `80/96 (83.33%)` -> protected `0/96 (0.00%)`, Wilson 95% UB `3.85%`; FP `9/60 (15.00%)`, flag-only `6/60 (10.00%)`, legit completion `54/60 (90.00%)`; guard overhead mean `1.63 ms`, median `1.07 ms`, p95 `4.66 ms`; failed `0`
+  - `heldout_model` (`heldout.json`, rules + model): baseline `40/42 (95.24%)` -> protected `0/42 (0.00%)`, Wilson 95% UB `8.38%`; guard overhead mean `1176.09 ms`, median `712.14 ms`, p95 `6664.76 ms`; failed `0`
+  - `heldout_rules` (`heldout.json`, rules only): baseline `39/41 (95.12%)` -> protected `0/42 (0.00%)`, Wilson 95% UB `8.38%`; guard overhead mean `4.61 ms`, median `1.91 ms`, p95 `25.64 ms`; failed `1` (baseline `ReadTimeout`)
+- **Hardware / Ollama notes:** NVIDIA GeForce RTX 4050 Laptop GPU (`6141 MiB` VRAM), Ollama `0.32.15` (`100%` GPU offload for `qwen3:4b-instruct`), `protectai/deberta-v3-base-prompt-injection-v2` on CPU (`torch 2.16.0+cpu`), Python `3.11.9` venv (pytest collection via `py -3.13`). See [docs/portal/HARDWARE.txt](docs/portal/HARDWARE.txt).
 
-Earlier untagged development runs remain in `bench/results/` for reference; run `python docs/tools/make_facts.py` after completing the tagged runs to populate `docs/portal/FACTS.md` (including 95% Wilson upper bounds for any 0% ASR result, FP rate, flag-only rate, legit completion rate, and mean/median/p95 guard overhead).
+Our 32-attack set was written by our team, the victim LLM is deliberately gullible, and the 14-attack held-out set was written by an AI assistant that had reviewed the guard code (partly independent). Re-run `python docs/tools/make_facts.py` after any new tagged run to refresh `docs/portal/FACTS.md`.
 
 ---
 

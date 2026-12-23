@@ -29,9 +29,11 @@ VerdictLogger (gateway/logger.py) logs all verdicts to SQLite and masks non-cana
 
 EVAL, RESULTS & TESTS
 bench/run_eval.py runs baseline vs protected with the same gullible VICTIM_SYSTEM_PROMPT, judges success by executed actions/leaks (success_if), excludes FAILED runs, and counts legit FPs on blocks or missing expected actions. Sets: 32 team-written attacks, 14 held-out attacks (AI-written after reviewing guard code; partly independent), 20 legit cases.
-From docs/portal/FACTS.md:
-- Pytest: 112 tests collected (py -3.13), offline (WARDEN_CLASSIFIER=off).
-- final_model, final_rules, heldout_model, heldout_rules, HARDWARE.txt: [PENDING] (tracks model, classifier mode, ASR, 95% Wilson upper bound, FP, latency).
+From docs/portal/FACTS.md (ollama/qwen3:4b-instruct, 3 repeats, d0f01bd, dirty):
+- Pytest: 112 tests (py -3.13, WARDEN_CLASSIFIER=off).
+- final_model (rules+model): base 84/96 (87.50%) vs prot 0/96 (0.00%, UB 3.85%); FP 12/60 (20.00%), flag 6/60 (10.00%), legit 54/60 (90.00%); guard med 1265.29 ms, p95 2400.27 ms.
+- final_rules (rules only): base 80/96 (83.33%) vs prot 0/96 (0.00%, UB 3.85%); FP 9/60 (15.00%), legit 54/60 (90.00%); guard med 1.07 ms, p95 4.66 ms.
+- heldout_model / heldout_rules: base 40/42 (95.24%) & 39/41 (95.12%, 1 timeout) vs prot 0/42 (0.00%, UB 8.38%).
 
 LIMITATIONS
 Does not claim complete immunity: provenance ignores negation ("do not read report.pdf"); exact domain match blocks unlisted internal subdomains; untrusted content can still influence phrasing/hallucinations; small samples carry uncertainty (Wilson bound); classifiers miss novel phrasing; regex/canary checks miss transformed/split secrets; URL path exfil without a matched secret passes; small multilingual set; demo login is client-side only.

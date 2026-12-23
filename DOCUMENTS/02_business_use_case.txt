@@ -38,7 +38,7 @@ WardenAI deploys as a drop-in FastAPI gateway in front of an LLM-powered applica
 
 VALUE
 
-- Measurable risk reduction: evaluated against an unprotected baseline using the same LLM prompt and tracked in docs/portal/FACTS.md (final benchmark tags: [PENDING]).
+- Measurable risk reduction: tested against a deliberately gullible baseline (docs/portal/FACTS.md, ollama/qwen3:4b-instruct, 3 repeats). Across 32 team-written attacks: baseline 84/96 (87.50%) vs protected 0/96 (0.00%, Wilson 95% UB 3.85%) in rules + model mode; 80/96 (83.33%) vs 0/96 (0.00%, UB 3.85%) in rules only. On 14 held-out attacks (AI-written after reviewing guard code, partly independent): protected 0/42 (0.00%, UB 8.38%) in both modes (baseline 40/42 and 39/41, 1 timeout).
 - Audit logs: every allow, flag, and block verdict is saved in SQLite with layer, score, reason, masked span (canary kept visible), tool arguments, and execution status, viewable read-only at GET /viewer.
 - Policy-as-code: authorization rules live in version-controlled YAML and are reviewed like any other security configuration.
 
