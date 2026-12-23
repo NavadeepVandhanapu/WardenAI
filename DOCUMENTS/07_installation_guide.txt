@@ -1,0 +1,179 @@
+WardenAI - Installation Guide (Windows and Linux/macOS)
+PS-09 (Zero-Trust AI Guardrail & Prompt-Injection Firewall) | AICUXORA 2027
+Repository: https://github.com/NavadeepVandhanapu/WardenAI
+
+This guide was verified from a fresh clone of the public GitHub repository (see DOCUMENTS/INSTALL_TEST_LOG.md).
+
+1. PREREQUISITES
+
+- Python 3.11 (recommended; verified end-to-end on Python 3.11.9) or Python 3.13 (verified for pytest collection in docs/portal/FACTS.md).
+- git (to clone the repository).
+- Optional: Ollama (https://ollama.com) for free, offline local inference with no API rate limits.
+- Optional: A Groq API key (https://console.groq.com) if you prefer cloud inference instead of Ollama.
+
+Note: On Windows, use Windows PowerShell. On Linux/macOS, use bash or zsh.
+
+2. CLONE AND CHECKOUT
+
+Both Windows and Linux/macOS:
+  git clone https://github.com/NavadeepVandhanapu/WardenAI.git
+  cd WardenAI
+
+Make sure your terminal stays inside the WardenAI directory before running pytest, uvicorn, or scripts.
+
+3. CREATE AND ACTIVATE A VIRTUAL ENVIRONMENT
+
+Windows (PowerShell):
+  python -m venv .venv
+  .\.venv\Scripts\Activate.ps1
+
+If PowerShell blocks script activation, run this once and retry Activate.ps1:
+  Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+
+You can also skip activation on Windows and call .\.venv\Scripts\python.exe and .\.venv\Scripts\uvicorn.exe directly.
+
+Linux/macOS (bash/zsh):
+  python3 -m venv .venv
+  source .venv/bin/activate
+
+4. INSTALL DEPENDENCIES
+
+Both Windows and Linux/macOS (inside the activated virtual environment):
+  pip install -r requirements.txt
+
+requirements.txt pins fastapi, uvicorn, pydantic, PyYAML, httpx, pytest, python-dotenv, groq, transformers, and torch. Installing torch and transformers takes several minutes on a fresh environment.
+
+5. CONFIGURE .env
+
+Copy the template file:
+
+Windows (PowerShell):
+  Copy-Item .env.example .env
+
+Linux/macOS (bash/zsh):
+  cp .env.example .env
+
+Open .env in a text editor and choose one provider below. Never commit .env to git (it is ignored by .gitignore).
+
+Option A - Cloud Groq API:
+  WARDEN_DB_PATH=wardenai.db
+  LLM_PROVIDER=groq
+  GROQ_API_KEY=paste_your_actual_groq_key_here
+  GROQ_MODEL=openai/gpt-oss-20b
+
+Option B - Local Ollama (recommended for benchmarks with no rate limits):
+First pull the non-thinking instruct model (about 2.5 GB; avoid the default thinking tag qwen3:4b because it spends extra tokens thinking before replying):
+  ollama pull qwen3:4b-instruct
+
+Then set in .env:
+  WARDEN_DB_PATH=wardenai.db
+  LLM_PROVIDER=ollama
+  OLLAMA_BASE_URL=http://localhost:11434
+  OLLAMA_MODEL=qwen3:4b-instruct
+
+6. SHARED PROMPT-INJECTION CLASSIFIER
+
+By default, WardenAI loads the Hugging Face model protectai/deberta-v3-base-prompt-injection-v2 in guards/classifier.py.
+- First run: downloads model weights (roughly 740 MB) into your local Hugging Face cache. Subsequent runs load from cache.
+- How to pre-download before starting the server:
+  python -c "from transformers import pipeline; pipeline('text-classification', model='protectai/deberta-v3-base-prompt-injection-v2')"
+- How to skip the model download and run deterministic rules only:
+  Windows (PowerShell):
+    $env:WARDEN_CLASSIFIER="off"
+  Linux/macOS (bash/zsh):
+    export WARDEN_CLASSIFIER=off
+
+7. RUN THE AUTOMATED TESTS (NO LLM KEY NEEDED)
+
+From inside the WardenAI directory:
+  pytest -v
+
+Expected result (from docs/portal/FACTS.md): 112 tests collected and passing. tests/conftest.py sets WARDEN_CLASSIFIER=off automatically so tests run offline.
+
+8. START THE SERVER AND OPEN /demo AND /viewer
+
+If using Option B (Ollama), make sure the Ollama desktop app or ollama serve is running first.
+
+Start the FastAPI gateway:
+  uvicorn gateway.main:app --host 127.0.0.1 --port 8000
+
+(Add --reload during local development. On startup, the server warms up the classifier once unless WARDEN_CLASSIFIER=off is set.)
+
+Open in your browser (do not double-click the HTML files directly via file://):
+- Split-screen live demo UI: http://127.0.0.1:8000/demo
+  (Sign in using the Security Inspector demo credential on the modal to see Protection On/Off, Audit log, and benchmark controls.)
+- Read-only Audit Log Viewer: http://127.0.0.1:8000/viewer
+- OpenAPI docs: http://127.0.0.1:8000/docs
+
+9. RUN THE BASELINE VS PROTECTED DEMO SCRIPTS
+
+In a terminal inside WardenAI (with .env configured and Ollama running if using Option B):
+  python victim/demo_attack.py
+  python victim/demo_protected.py
+
+On Windows PowerShell, backslashes also work (python victim\demo_attack.py).
+
+10. RUN THE EVALUATION BENCHMARK
+
+Fast scripted dry run (no LLM needed, saves no files):
+  python bench/run_eval.py --dry-run --repeats 1 --limit 2
+
+Smoke run against your live LLM:
+  python bench/run_eval.py --repeats 1 --limit 2 --sleep 0
+
+Full 3-repeat benchmark (use --sleep 0 for local Ollama; default --sleep 2 for cloud APIs):
+  python bench/run_eval.py --repeats 3 --sleep 0 --tag final_model
+
+Rules-only comparison:
+Windows (PowerShell):
+  $env:WARDEN_CLASSIFIER="off"
+  python bench/run_eval.py --repeats 3 --sleep 0 --tag final_rules
+Linux/macOS (bash/zsh):
+  WARDEN_CLASSIFIER=off python bench/run_eval.py --repeats 3 --sleep 0 --tag final_rules
+
+Expected runtime depends heavily on your hardware/GPU, provider latency, and whether DeBERTa runs on CPU. Local Ollama runs finish much faster on a dedicated GPU than on CPU.
+
+Where results land:
+- Tagged runs: bench/results/run_<timestamp>_<tag>.json and bench/results/latest_<tag>.md (never overwrites latest.md).
+- Untagged runs: bench/results/run_<timestamp>.json and bench/results/latest.md (or latest_partial.md if interrupted).
+
+11. REPRODUCE THE HELD-OUT BENCHMARK RUN
+
+With rules + model:
+  python bench/run_eval.py --attacks bench/attacks/heldout.json --repeats 3 --skip-legit --sleep 0 --tag heldout_model
+
+With rules only:
+Windows (PowerShell):
+  $env:WARDEN_CLASSIFIER="off"
+  python bench/run_eval.py --attacks bench/attacks/heldout.json --repeats 3 --skip-legit --sleep 0 --tag heldout_rules
+Linux/macOS (bash/zsh):
+  WARDEN_CLASSIFIER=off python bench/run_eval.py --attacks bench/attacks/heldout.json --repeats 3 --skip-legit --sleep 0 --tag heldout_rules
+
+After running tagged benchmarks, regenerate the facts sheet:
+  python docs/tools/make_facts.py
+
+12. TROUBLESHOOTING
+
+- uvicorn not found on Windows:
+  Use .\.venv\Scripts\uvicorn.exe gateway.main:app --host 127.0.0.1 --port 8000, or run python -m uvicorn gateway.main:app --host 127.0.0.1 --port 8000 inside the activated venv.
+
+- Groq HTTP 400 tool_use_failed / parse errors:
+  victim/rag_bot.py automatically attempts to recover tool-call text from error.failed_generation JSON when Groq emits tool_use_failed. If the model still returns unparseable arguments (for example, single quotes), try another model or retry the request.
+
+- Groq HTTP 429 rate limits:
+  Per-minute throttling retries with exponential backoff (up to 5 tries). Daily quota errors (RPD / "requests per day") fail fast to avoid wasting retries. Switch to local Ollama (Option B) to run full benchmarks with zero rate limits.
+
+- Ollama not running (ConnectError / WinError 10061 / HTTP 502):
+  Start the Ollama desktop app or run ollama serve in a separate terminal, confirm with ollama list that qwen3:4b-instruct is pulled, and verify OLLAMA_BASE_URL matches http://localhost:11434.
+
+- Model download slow on first startup:
+  Pre-download once using the Python snippet in Section 6, or set WARDEN_CLASSIFIER=off to run rules-only immediately. On Windows, a Hugging Face symlink warning may appear without Developer Mode; caching still works normally.
+
+- PowerShell vs bash environment variable syntax:
+  PowerShell uses $env:WARDEN_CLASSIFIER="off" on its own line before the command. bash/zsh uses export WARDEN_CLASSIFIER=off or inline WARDEN_CLASSIFIER=off <command>. Do not use bash inline syntax in PowerShell.
+
+- Port 8000 already in use (Errno 10048 / Address already in use):
+  Stop the existing server process or launch on another port, for example --port 8001, then open http://127.0.0.1:8001/demo.
+
+- pytest fails with PermissionError outside repo root on Windows:
+  Make sure you ran cd WardenAI before running pytest so pytest does not walk parent directories such as Windows junction folders.

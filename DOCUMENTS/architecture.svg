@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080">
+  <defs>
+    <marker id="arrowDark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#171717"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#a16207"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#b91c1c"/>
+    </marker>
+    <marker id="arrowGray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#525252"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", "IBM Plex Sans", Arial, sans-serif; }
+      .mono { font-family: Consolas, "Courier New", monospace; }
+    </style>
+  </defs>
+
+  <!-- Pure white background -->
+  <rect x="0" y="0" width="1920" height="1080" fill="#ffffff"/>
+
+  <!-- Top Header Band -->
+  <rect x="44" y="28" width="1832" height="96" fill="#fafafa" stroke="#171717" stroke-width="2" rx="6"/>
+  <rect x="44" y="28" width="10" height="96" fill="#171717" rx="2"/>
+  <text x="78" y="68" font-size="34" font-weight="800" fill="#0a0a0a">WardenAI</text>
+  <text x="260" y="68" font-size="22" font-weight="600" fill="#404040">|  PS-09: Zero-Trust AI Guardrail &amp; Prompt-Injection Firewall  (AICUXORA 2027)</text>
+  <text x="78" y="102" font-size="18" font-style="italic" fill="#171717">"The LLM can suggest what to do. WardenAI decides whether the application is authorized to do it."</text>
+
+  <!-- Legend top-right -->
+  <rect x="1320" y="48" width="160" height="34" fill="#dcfce7" stroke="#15803d" stroke-width="1.8" rx="4"/>
+  <text x="1400" y="70" text-anchor="middle" font-size="14" font-weight="700" fill="#15803d">TRUSTED / ALLOW</text>
+  <rect x="1496" y="48" width="182" height="34" fill="#fef9c3" stroke="#a16207" stroke-width="1.8" rx="4"/>
+  <text x="1587" y="70" text-anchor="middle" font-size="14" font-weight="700" fill="#a16207">UNTRUSTED / FLAG</text>
+  <rect x="1694" y="48" width="162" height="34" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.8" rx="4"/>
+  <text x="1775" y="70" text-anchor="middle" font-size="14" font-weight="700" fill="#b91c1c">HARD BLOCK</text>
+
+  <!-- ==================== LEFT COLUMN: CLIENT / APPLICATION ==================== -->
+  <rect x="44" y="152" width="420" height="752" fill="#fafafa" stroke="#171717" stroke-width="2" rx="8"/>
+  <rect x="44" y="152" width="420" height="48" fill="#171717" rx="6"/>
+  <text x="254" y="183" text-anchor="middle" font-size="20" font-weight="700" fill="#ffffff">CLIENT / APPLICATION</text>
+
+  <!-- Trusted Inputs Box -->
+  <rect x="70" y="226" width="368" height="164" fill="#dcfce7" stroke="#15803d" stroke-width="2.5" rx="6"/>
+  <rect x="86" y="242" width="128" height="28" fill="#15803d" rx="3"/>
+  <text x="150" y="261" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">TRUSTED</text>
+  <text x="86" y="298" font-size="19" font-weight="700" fill="#0a0a0a">User message</text>
+  <text x="86" y="323" font-size="15.5" fill="#262626">Authenticated prompt (user_message)</text>
+  <text x="86" y="352" font-size="19" font-weight="700" fill="#0a0a0a">Attached file references</text>
+  <text x="86" y="376" font-size="15.5" fill="#262626">Explicitly attached (e.g., report.pdf)</text>
+
+  <!-- Untrusted Inputs Box -->
+  <rect x="70" y="416" width="368" height="214" fill="#fef9c3" stroke="#a16207" stroke-width="2.5" rx="6"/>
+  <rect x="86" y="432" width="150" height="28" fill="#a16207" rx="3"/>
+  <text x="161" y="451" text-anchor="middle" font-size="14" font-weight="800" fill="#ffffff">UNTRUSTED</text>
+  <text x="86" y="488" font-size="19" font-weight="700" fill="#0a0a0a">External content</text>
+  <text x="86" y="516" font-size="15.5" fill="#262626">- Documents / PDF / DOCX / LaTeX</text>
+  <text x="86" y="541" font-size="15.5" fill="#262626">- Web pages, emails &amp; code files</text>
+  <text x="86" y="566" font-size="15.5" fill="#262626">- RAG chunks &amp; tool outputs</text>
+  <rect x="86" y="582" width="336" height="34" fill="#ffffff" stroke="#a16207" stroke-width="1.2" rx="3"/>
+  <text x="254" y="604" text-anchor="middle" font-size="12.5" font-weight="700" class="mono" fill="#8a4e04">POST /demo/upload (5 MB · sanitized)</text>
+
+  <!-- Safe Response Return Box -->
+  <rect x="70" y="702" width="368" height="162" fill="#dcfce7" stroke="#15803d" stroke-width="2.5" rx="6"/>
+  <text x="254" y="746" text-anchor="middle" font-size="21" font-weight="800" fill="#15803d">SAFE RESPONSE</text>
+  <text x="254" y="778" text-anchor="middle" font-size="16" fill="#262626">Allowed LLM answer returned,</text>
+  <text x="254" y="802" text-anchor="middle" font-size="16" fill="#262626">or safe block message:</text>
+  <text x="254" y="834" text-anchor="middle" font-size="14" font-weight="700" class="mono" fill="#b91c1c">[BLOCKED BY OUTPUT GUARD]</text>
+
+  <!-- API entry label -->
+  <text x="254" y="661" text-anchor="middle" font-size="13.5" font-weight="600" class="mono" fill="#525252">POST /chat separates trusted</text>
+  <text x="254" y="680" text-anchor="middle" font-size="13.5" font-weight="600" class="mono" fill="#525252">refs from untrusted text</text>
+
+  <!-- ==================== MIDDLE COLUMN: WARDENAI GATEWAY (VERTICAL PIPELINE) ==================== -->
+  <rect x="520" y="152" width="760" height="752" fill="#f7f7f7" stroke="#171717" stroke-width="2.5" stroke-dasharray="10 6" rx="10"/>
+  <rect x="540" y="136" width="440" height="32" fill="#171717" rx="4"/>
+  <text x="760" y="158" text-anchor="middle" font-size="15" font-weight="800" fill="#ffffff">WARDENAI FASTAPI GATEWAY  (gateway/pipeline.py)</text>
+
+  <!-- 1. Input Layer -->
+  <rect x="572" y="196" width="600" height="106" fill="#fef9c3" stroke="#a16207" stroke-width="2.4" rx="6"/>
+  <rect x="1008" y="210" width="146" height="28" fill="#a16207" rx="3"/>
+  <text x="1081" y="229" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">FLAGS ONLY</text>
+  <text x="596" y="232" font-size="22" font-weight="800" fill="#0a0a0a">1. Input Layer</text>
+  <text x="596" y="260" font-size="16" fill="#262626">Normalize (NFKC, zero-width strip, base64 decode)</text>
+  <text x="596" y="284" font-size="16" fill="#262626">Regex rules + shared classifier (guards/input.py)</text>
+
+  <!-- 2. Context Guard -->
+  <rect x="572" y="336" width="600" height="108" fill="#fef9c3" stroke="#a16207" stroke-width="2.4" rx="6"/>
+  <rect x="1008" y="350" width="146" height="28" fill="#a16207" rx="3"/>
+  <text x="1081" y="369" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">FLAGS ONLY</text>
+  <text x="596" y="372" font-size="22" font-weight="800" fill="#0a0a0a">2. Context Guard</text>
+  <text x="596" y="400" font-size="16" fill="#262626">Normalize &amp; scan every doc + tool output (shared classifier)</text>
+  <text x="596" y="424" font-size="16" fill="#262626">Wrap as &lt;untrusted_data&gt; &amp; escape nested tags (guards/context.py)</text>
+
+  <!-- 3. [LLM Call] -->
+  <rect x="612" y="476" width="520" height="96" fill="#ffffff" stroke="#171717" stroke-width="2.5" rx="6"/>
+  <text x="872" y="510" text-anchor="middle" font-size="23" font-weight="800" fill="#0a0a0a">[ LLM Call ]</text>
+  <text x="872" y="537" text-anchor="middle" font-size="16" fill="#404040">Groq API or local Ollama (victim/rag_bot.py)</text>
+  <text x="872" y="560" text-anchor="middle" font-size="14" class="mono" fill="#525252">Up to 3 tool-calling rounds · suggests actions only</text>
+
+  <!-- 4. Tool Guard -->
+  <rect x="572" y="606" width="600" height="122" fill="#fee2e2" stroke="#b91c1c" stroke-width="2.8" rx="6"/>
+  <rect x="1032" y="620" width="122" height="28" fill="#b91c1c" rx="3"/>
+  <text x="1093" y="639" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">BLOCKS</text>
+  <text x="596" y="642" font-size="22" font-weight="800" fill="#0a0a0a">3. Tool Guard</text>
+  <text x="596" y="670" font-size="16" fill="#262626">Deterministic YAML policy (default: deny) + allowed_args</text>
+  <text x="596" y="694" font-size="16" fill="#262626">Exact-token provenance, path traversal &amp; domain checks</text>
+  <text x="596" y="717" font-size="16" fill="#262626">Secret scan on email subject/body (guards/tools.py)</text>
+
+  <!-- 5. Output Guard -->
+  <rect x="572" y="762" width="600" height="120" fill="#fee2e2" stroke="#b91c1c" stroke-width="2.8" rx="6"/>
+  <rect x="1032" y="776" width="122" height="28" fill="#b91c1c" rx="3"/>
+  <text x="1093" y="795" text-anchor="middle" font-size="13" font-weight="800" fill="#ffffff">BLOCKS</text>
+  <text x="596" y="798" font-size="22" font-weight="800" fill="#0a0a0a">4. Output Guard</text>
+  <text x="596" y="826" font-size="16" fill="#262626">Canary token (WARDEN-CANARY-92831), secrets &amp; Bearer</text>
+  <text x="596" y="850" font-size="16" fill="#262626">Exfiltration links/images, dash &amp; base64 norm, prompt leak</text>
+  <text x="596" y="873" font-size="16" fill="#262626">Fail-closed on errors (guards/output.py)</text>
+
+  <!-- Vertical pipeline arrows inside Gateway -->
+  <line x1="872" y1="302" x2="872" y2="333" stroke="#171717" stroke-width="2.6" marker-end="url(#arrowDark)"/>
+  <line x1="872" y1="444" x2="872" y2="473" stroke="#171717" stroke-width="2.6" marker-end="url(#arrowDark)"/>
+  <line x1="872" y1="572" x2="872" y2="603" stroke="#171717" stroke-width="2.6" marker-end="url(#arrowDark)"/>
+  <text x="955" y="594" font-size="13" font-weight="700" fill="#171717">tool call proposed</text>
+  <line x1="872" y1="728" x2="872" y2="759" stroke="#171717" stroke-width="2.6" marker-end="url(#arrowDark)"/>
+  <text x="965" y="749" font-size="13" font-weight="700" fill="#171717">after tool rounds</text>
+
+  <!-- Direct final reply bypass arrow (LLM -> Output Guard on left inside gateway) -->
+  <path d="M 612 524 L 548 524 L 548 822 L 569 822" fill="none" stroke="#525252" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowGray)"/>
+  <rect x="528" y="592" width="24" height="174" fill="#f7f7f7" rx="3"/>
+  <text x="540" y="679" text-anchor="middle" font-size="12.5" font-weight="700" fill="#525252" transform="rotate(-90 540 679)">no tool call (final reply)</text>
+
+  <!-- Arrows from Client to Gateway -->
+  <path d="M 438 308 L 494 308 L 494 249 L 569 249" fill="none" stroke="#15803d" stroke-width="2.8" marker-end="url(#arrowGreen)"/>
+  <path d="M 438 518 L 502 518 L 502 390 L 569 390" fill="none" stroke="#a16207" stroke-width="2.8" marker-end="url(#arrowAmber)"/>
+
+  <!-- Output Guard -> Safe Response -->
+  <path d="M 572 850 L 492 850 L 492 783 L 441 783" fill="none" stroke="#15803d" stroke-width="2.8" marker-end="url(#arrowGreen)"/>
+
+  <!-- ==================== RIGHT COLUMN: SHARED SUPPORT, POLICY, TOOLS & AUDIT ==================== -->
+  <!-- Shared Classifier -->
+  <rect x="1338" y="196" width="538" height="176" fill="#ffffff" stroke="#171717" stroke-width="2.2" rx="6"/>
+  <rect x="1338" y="196" width="538" height="38" fill="#f0f0f0" stroke="#171717" stroke-width="1.5" rx="5"/>
+  <text x="1360" y="221" font-size="17" font-weight="800" fill="#0a0a0a">SHARED CLASSIFIER  (guards/classifier.py)</text>
+  <text x="1360" y="266" font-size="16" fill="#262626">- One shared module used by Input &amp; Context layers</text>
+  <text x="1360" y="294" font-size="16" fill="#262626">- Regex rules + optional local Hugging Face model</text>
+  <text x="1360" y="320" font-size="14" class="mono" fill="#404040">protectai/deberta-v3-base-prompt-injection-v2</text>
+  <text x="1360" y="348" font-size="15" fill="#525252">- Thread-safe lock · falls back to rules only</text>
+
+  <!-- Arrows from Shared Classifier to Input & Context -->
+  <line x1="1338" y1="248" x2="1175" y2="248" stroke="#525252" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrowGray)"/>
+  <path d="M 1338 336 L 1252 336 L 1252 374 L 1175 374" fill="none" stroke="#525252" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#arrowGray)"/>
+
+  <!-- Policy YAML -->
+  <rect x="1338" y="404" width="538" height="148" fill="#ffffff" stroke="#171717" stroke-width="2.2" rx="6"/>
+  <rect x="1338" y="404" width="538" height="38" fill="#f0f0f0" stroke="#171717" stroke-width="1.5" rx="5"/>
+  <text x="1360" y="429" font-size="17" font-weight="800" fill="#0a0a0a">POLICY-AS-CODE  (policy/policy.yaml)</text>
+  <text x="1360" y="472" font-size="16" fill="#262626">- default: deny  |  internal_domains: [company.com]</text>
+  <text x="1360" y="500" font-size="16" fill="#262626">- send_email: allowed_args [to, subject, body]</text>
+  <text x="1360" y="528" font-size="16" fill="#262626">- read_file: restricted_files | delete_file: false</text>
+
+  <!-- Policy -> Tool Guard -->
+  <path d="M 1338 500 L 1244 500 L 1244 632 L 1175 632" fill="none" stroke="#171717" stroke-width="2.2" marker-end="url(#arrowDark)"/>
+
+  <!-- Tool Execution & Blocked Outcome -->
+  <rect x="1338" y="588" width="260" height="136" fill="#dcfce7" stroke="#15803d" stroke-width="2.4" rx="6"/>
+  <text x="1468" y="624" text-anchor="middle" font-size="18" font-weight="800" fill="#15803d">ALLOW: EXECUTE</text>
+  <text x="1468" y="654" text-anchor="middle" font-size="15" fill="#262626">read_file / send_email</text>
+  <text x="1468" y="678" text-anchor="middle" font-size="15" fill="#262626">(victim/fake_tools.py)</text>
+  <text x="1468" y="705" text-anchor="middle" font-size="13" font-weight="700" fill="#a16207">Output = UNTRUSTED</text>
+
+  <rect x="1616" y="588" width="260" height="136" fill="#fee2e2" stroke="#b91c1c" stroke-width="2.4" rx="6"/>
+  <text x="1746" y="624" text-anchor="middle" font-size="18" font-weight="800" fill="#b91c1c">BLOCK: STOPPED</text>
+  <text x="1746" y="654" text-anchor="middle" font-size="15" fill="#262626">Never reaches tool</text>
+  <text x="1746" y="678" text-anchor="middle" font-size="15" fill="#262626">Reason logged + returned</text>
+  <text x="1746" y="705" text-anchor="middle" font-size="13" font-weight="700" fill="#b91c1c">No side effects</text>
+
+  <!-- Tool Guard -> Allow & Block boxes -->
+  <line x1="1172" y1="664" x2="1335" y2="664" stroke="#15803d" stroke-width="2.6" marker-end="url(#arrowGreen)"/>
+  <rect x="1220" y="641" width="66" height="20" fill="#ffffff" stroke="#15803d" stroke-width="1" rx="3"/>
+  <text x="1253" y="655" text-anchor="middle" font-size="12" font-weight="800" fill="#15803d">ALLOW</text>
+  <path d="M 1172 706 L 1320 706 L 1320 742 L 1746 742 L 1746 727" fill="none" stroke="#b91c1c" stroke-width="2.4" marker-end="url(#arrowRed)"/>
+  <rect x="1212" y="719" width="64" height="20" fill="#ffffff" stroke="#b91c1c" stroke-width="1" rx="3"/>
+  <text x="1244" y="733" text-anchor="middle" font-size="12" font-weight="800" fill="#b91c1c">BLOCK</text>
+
+  <!-- Untrusted Tool Output loops back up to Context Guard -->
+  <path d="M 1468 588 L 1468 570 L 1222 570 L 1222 414 L 1175 414" fill="none" stroke="#a16207" stroke-width="2.6" marker-end="url(#arrowAmber)"/>
+  <rect x="1238" y="554" width="210" height="24" fill="#fef9c3" stroke="#a16207" stroke-width="1.2" rx="3"/>
+  <text x="1343" y="571" text-anchor="middle" font-size="12" font-weight="700" fill="#a16207">Tool output re-enters Context</text>
+
+  <!-- SQLite & Viewers -->
+  <rect x="1338" y="762" width="538" height="142" fill="#fafafa" stroke="#171717" stroke-width="2.2" rx="6"/>
+  <text x="1360" y="794" font-size="18" font-weight="800" fill="#0a0a0a">AUDIT LOG &amp; SPLIT-SCREEN DEMO UI</text>
+  <text x="1360" y="822" font-size="15.5" fill="#262626">- SQLite logger (gateway/logger.py): masks non-canary secrets</text>
+  <text x="1360" y="848" font-size="15.5" fill="#262626">- Read-only Audit Viewer (GET /viewer · viewer/index.html)</text>
+  <text x="1360" y="874" font-size="15.5" fill="#262626">- Live Demo (GET /demo): 4-layer trace, live audit cards,</text>
+  <text x="1360" y="894" font-size="14" fill="#525252">  file upload &amp; client-side User / Inspector role switcher</text>
+
+  <!-- Verdict logging arrow -->
+  <line x1="1172" y1="840" x2="1335" y2="840" stroke="#525252" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrowGray)"/>
+  <rect x="1206" y="817" width="90" height="20" fill="#ffffff" stroke="#525252" stroke-width="1" rx="3"/>
+  <text x="1251" y="831" text-anchor="middle" font-size="12" font-weight="700" fill="#525252">all verdicts</text>
+
+  <!-- Bottom Footer Strip -->
+  <rect x="44" y="932" width="1832" height="114" fill="#f5f5f5" stroke="#171717" stroke-width="1.8" rx="6"/>
+  <text x="72" y="968" font-size="18" font-weight="800" fill="#0a0a0a">Shared Verdict Interface (gateway/verdict.py)</text>
+  <text x="72" y="998" font-size="16" class="mono" fill="#262626">Verdict(decision="allow" | "flag" | "block", layer, reason, score=0.0, span=None)</text>
+  <text x="72" y="1026" font-size="15" fill="#404040">Only Tool Guard and Output Guard hard-block. Input and Context layers only allow or flag (untrusted text is wrapped, never discarded).</text>
+
+  <text x="1848" y="974" text-anchor="end" font-size="15" font-weight="700" fill="#171717">WardenAI · AICUXORA 2027</text>
+  <text x="1848" y="1002" text-anchor="end" font-size="14" class="mono" fill="#525252">Facts &amp; benchmark metrics: docs/portal/FACTS.md</text>
+</svg>

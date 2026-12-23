@@ -1,27 +1,42 @@
 Components of WardenAI:
 
-1) Input guard:
-	Examines the user prompt - injection patterns
-	Rule - based detection
-	Shared classifer integration
-	Allow or flag verdicts
+1) Input guard (guards/input.py):
+   - Normalizes the user message (NFKC, zero-width and control character stripping, UTF-8 base64 decoding for 24+ char segments).
+   - Runs regex rules and the shared classifier (guards/classifier.py).
+   - Returns allow or flag verdicts only (never hard-blocks).
 
-2) Context guard:
-	Handles pdf, or documents or external info -- basically RAG bot
+2) Context guard (guards/context.py):
+   - Handles untrusted external documents, PDF/DOCX/LaTeX extracted text, RAG text, and every tool output.
+   - Normalizes and scans content using the shared classifier.
+   - Wraps content inside <untrusted_data source="..." flagged="..."> with an inline-data note and escapes nested tags.
+   - Returns allow or flag verdicts only (never discards content automatically).
 
-3)Tool Guard:
-	
+3) Tool guard (guards/tools.py + policy/policy.yaml):
+   - Deterministic Python authorization (never an LLM) checked before every tool executes.
+   - Enforces default-deny YAML policy, disabled tools (delete_file), allowed_args allowlist, exact-token provenance, double URL-decoded path traversal blocking, exact internal_domains matching, restricted_files across all path argument names, and secret scanning on subject/body.
+   - Hard-blocks unauthorized tool calls.
 
-4) Output Guard:
-	
+4) Output guard (guards/output.py):
+   - Normalizes output (NFKC, Cf/Cc strip, Unicode dash mapping, UTF-8 base64 decoding for 16+ char segments).
+   - Detects canary token (WARDEN-CANARY-92831), API keys, Bearer tokens, credential assignments, external Markdown/HTML images, external query/fragment URLs, and 8-word n-gram system-prompt leaks.
+   - Fails closed on malformed URLs or unexpected errors and exposes reusable scan_text() for the tool guard.
 
-5) Shared classifier:
+5) Shared classifier (guards/classifier.py):
+   - Single thread-safe module used by both Input guard and Context guard.
+   - Combines 5 deterministic regex rules with optional local Hugging Face model (protectai/deberta-v3-base-prompt-injection-v2), chunked at 1,500 chars with threshold 0.8.
+   - Falls back gracefully to rules-only mode when unavailable or when WARDEN_CLASSIFIER=off.
 
+6) Gateway and pipeline (gateway/main.py, gateway/pipeline.py, gateway/verdict.py, gateway/demo.py):
+   - FastAPI gateway exposing POST /chat (with size validation), GET /logs, GET /logs/{session_id}, GET /viewer, GET /demo, POST /demo/run, POST /demo/upload (PDF, DOCX, LaTeX, text/code, 5 MB cap), and GET /demo/summary.
+   - Orchestrates input -> context -> up to 3 LLM/tool rounds -> tool output re-entry through context -> output guard.
+   - Warms up the shared classifier once on startup via lifespan.
 
-6) Gateway and pipeline:
+7) Logging and dashboard (gateway/logger.py, viewer/index.html, viewer/demo.html, viewer/WardenMascot.jsx):
+   - SQLite audit logger storing every Verdict with non-canary secret span masking (<first 4 chars>...[masked]).
+   - Read-only Audit Log Viewer at GET /viewer with summary cards, filters, and event inspector.
+   - Split-screen live demo UI at GET /demo with 4-layer trace, provenance chips, file upload, mascot, and client-side User / Security Inspector switcher.
 
-7) Logging and dashboard:
-
-8) Victim LLM:
-
-
+8) Victim LLM and evaluation (victim/fake_tools.py, victim/rag_bot.py, bench/run_eval.py):
+   - Deliberately vulnerable RAG workflow using in-memory fake tools (read_file, send_email) and planted canary/credential files.
+   - Supports Groq API (backoff, tool_use_failed recovery, RPD fast-fail) and local Ollama (auto think=false on non-instruct qwen3 tags).
+   - Benchmarked via bench/run_eval.py against 32 team-written attacks, 14 held-out attacks (AI-written after code review), and 20 legit tasks.

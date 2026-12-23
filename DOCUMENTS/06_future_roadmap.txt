@@ -1,0 +1,29 @@
+WardenAI - Future Roadmap
+PS-09 (Zero-Trust AI Guardrail & Prompt-Injection Firewall) | AICUXORA 2027
+
+Core line: "The LLM can suggest what to do. WardenAI decides whether the application is authorized to do it."
+
+Items below are grouped by priority rather than dates or commitments. Items marked [CUT FROM ROUND 1 SCOPE] were deliberately deferred from this submission so the three core mechanisms (tool guard, context guard, and output guard) could be built and tested cleanly end-to-end.
+
+NOW (POST-HACKATHON HARDENING)
+
+- Server-side authentication and role-based access control: protects /chat, /logs, /demo/run, and /demo/upload with real backend authorization instead of the client-side login switcher used in the demo UI.
+- Per-argument typed policies and schema validation: enforces strict data types, regex formats, length caps, and value constraints per tool parameter so unexpected or malformed arguments cannot slip past allowlists.
+- Provenance that understands negation: distinguishes "email alice@company.com" from "do not email alice@company.com" so negated mentions in a user message cannot accidentally authorize a blocked action.
+- Subdomain and partner-domain policy support: allows explicit wildcards or approved partner domain lists in policy.yaml so legitimate internal subdomains and external workflows work without lowering protection against lookalike domains.
+- Larger independent attack sets and public-suite benchmarks (AgentDojo-style): replaces small team-authored and AI-reviewed sets with independent blind red-team suites and public benchmarks so risk reduction estimates carry tighter statistical bounds.
+- Multilingual classifier evaluation (Indic scripts and token-based chunking): measures recall and false positives across native Devanagari, Telugu, and code-mixed inputs while chunking on tokenizer limits rather than fixed character counts to avoid splitting malicious spans across boundaries.
+
+NEXT
+
+- Human-in-the-loop approval UI for risky tool calls [CUT FROM ROUND 1 SCOPE]: lets authorized reviewers approve, deny, or edit borderline actions (such as sending an external email) instead of forcing every legitimate edge case into a hard block.
+- Session-level risk scoring [CUT FROM ROUND 1 SCOPE]: tracks cumulative suspicious flags and blocked attempts across multi-turn conversations so slow, staged indirect injections are detected earlier.
+- Red-team mode with attack mutation [CUT FROM ROUND 1 SCOPE]: enables security teams to test policy edits on demand against automated obfuscated, paraphrased, and encoded variants of known injections.
+- Streaming output inspection: scans token streams incrementally and supports selective redaction so interactive applications stay responsive without waiting for full completions or discarding harmless paragraphs.
+- SDK / pip package and Docker image: lets application teams integrate WardenAI as a lightweight Python middleware or reproducible container rather than copying gateway source files manually.
+
+LATER
+
+- Quarantine-LLM pattern [CUT FROM ROUND 1 SCOPE]: routes untrusted documents through an isolated, tool-less model to extract structured data before a privileged model acts, reducing how deeply untrusted phrasing can influence tool selection.
+- Multi-tenant policies: isolates YAML policies, internal domains, canary tokens, and audit logs per organization or business unit so one gateway deployment can safely serve multiple teams.
+- SIEM export: streams structured verdict events in standard formats to existing security monitoring platforms so SOC teams can correlate AI agent alerts alongside conventional infrastructure logs.

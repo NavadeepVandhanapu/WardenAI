@@ -1,0 +1,37 @@
+WardenAI - Project Documentation (Compact)
+PS-09 (Zero-Trust AI Guardrail & Prompt-Injection Firewall) | AICUXORA 2027
+Repo: https://github.com/NavadeepVandhanapu/WardenAI
+
+Core line: "The LLM can suggest what to do. WardenAI decides whether the application is authorized to do it."
+
+OVERVIEW & THREAT MODEL
+LLMs process trusted instructions and untrusted external text (PDFs, emails, web pages, tool outputs) in the same context window. WardenAI is a FastAPI Zero-Trust gateway that defends against four threats: direct prompt injection, indirect prompt injection, unauthorized tool abuse, and data exfiltration. Every layer emits Verdict(decision="allow"|"flag"|"block", layer, reason, score, span). Only Tool Guard and Output Guard hard-block; Input and Context only allow or flag.
+
+ARCHITECTURE & REQUEST FLOW
+POST /chat accepts user_message (trusted, max 20k chars), attachments (trusted file refs), and documents (untrusted, up to 20 x 50k chars).
+1. Input Layer (guards/input.py): NFKC, zero-width/control strip, UTF-8 base64 decode (>=24 chars), rules + shared classifier. Allow/flag only.
+2. Context Guard (guards/context.py): normalizes and scans every doc and tool output via shared classifier, escapes nested tags, wraps text in <untrusted_data source="..." flagged="..."> as inline data. Never drops content.
+3. LLM Loop (<=3 rounds, victim/rag_bot.py): Groq (RPD fast-fail, backoff) or local Ollama (auto think=false on non-instruct qwen3).
+4. Tool Guard (guards/tools.py): deterministic Python, never an LLM. Checks YAML policy (default: deny), delete_file disabled, allowed_args allowlist, exact-token provenance (strips outer quotes/brackets, keeps leading ./, exact match blocks substring traps), double URL-decoding + ".." traversal block on path/file/filepath/filename, exact internal_domains match (blocks company.com.evil.io), restricted_files even if user-typed, and scan_text() on subject/body. Blocked calls never run; allowed outputs re-enter Context Guard.
+5. Output Guard (guards/output.py): NFKC, Cf/Cc strip, Unicode dash map, base64 decode (>=16 chars), canary WARDEN-CANARY-92831, API/Bearer/credential regexes (SERVICE_TOKEN, password, api_key), external MD/HTML img block, external query/fragment URL block, 8-word n-gram prompt-leak check, fail-closed on malformed URL/error. Blocks become [BLOCKED BY OUTPUT GUARD].
+
+POLICY (policy/policy.yaml)
+version: 1, default: deny, internal_domains: [company.com].
+- send_email: allowed=true, allowed_args=[to, subject, body], provenance_args=[to], allow_external_domains=false, scan_args_for_secrets=[subject, body].
+- read_file: allowed=true, allowed_args=[path], provenance_args=[path], allowed_paths=[], restricted_files=[salary.xlsx, credentials.txt, confidential.xlsx].
+- delete_file: allowed=false.
+
+SHARED CLASSIFIER (guards/classifier.py)
+One thread-safe module shared by Input and Context: 5 regex rules plus optional protectai/deberta-v3-base-prompt-injection-v2 (1,500-char chunks, threshold 0.8), with graceful rules-only fallback (WARDEN_CLASSIFIER=off).
+
+LOGGING, DEMO & UPLOAD
+VerdictLogger (gateway/logger.py) logs all verdicts to SQLite and masks non-canary secret spans. Read-only: GET /logs, GET /logs/{session_id}, GET /viewer. Demo (GET /demo, POST /demo/run, GET /demo/summary): split-screen chat, 4-layer trace with provenance chips, and client-side User/Inspector login (demo gate only, not server-side auth). POST /demo/upload extracts PDF, DOCX (10 MB XML cap), LaTeX, TXT/MD/CSV/JSON/YAML/HTML/RTF/code (5 MB cap, sanitized names, rejects .doc).
+
+EVAL, RESULTS & TESTS
+bench/run_eval.py runs baseline vs protected with the same gullible VICTIM_SYSTEM_PROMPT, judges success by executed actions/leaks (success_if), excludes FAILED runs, and counts legit FPs on blocks or missing expected actions. Sets: 32 team-written attacks, 14 held-out attacks (AI-written after reviewing guard code; partly independent), 20 legit cases.
+From docs/portal/FACTS.md:
+- Pytest: 112 tests collected (py -3.13), offline (WARDEN_CLASSIFIER=off).
+- final_model, final_rules, heldout_model, heldout_rules, HARDWARE.txt: [PENDING] (tracks model, classifier mode, ASR, 95% Wilson upper bound, FP, latency).
+
+LIMITATIONS
+Does not claim complete immunity: provenance ignores negation ("do not read report.pdf"); exact domain match blocks unlisted internal subdomains; untrusted content can still influence phrasing/hallucinations; small samples carry uncertainty (Wilson bound); classifiers miss novel phrasing; regex/canary checks miss transformed/split secrets; URL path exfil without a matched secret passes; small multilingual set; demo login is client-side only.

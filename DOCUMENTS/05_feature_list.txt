@@ -1,0 +1,71 @@
+WardenAI - Feature List
+PS-09 (Zero-Trust AI Guardrail & Prompt-Injection Firewall) | AICUXORA 2027
+
+Core line: "The LLM can suggest what to do. WardenAI decides whether the application is authorized to do it."
+
+CORE SECURITY
+- Deterministic default-deny tool authorization blocking unknown and disabled tools (such as delete_file) before execution [guards/tools.py]
+- YAML policy-as-code defining default decision, internal domains, allowed tools, provenance args, restricted files, and secret-scan args [policy/policy.yaml]
+- Argument name allowlist (allowed_args) blocking unexpected or injected tool parameters [guards/tools.py]
+- Exact-token provenance checking requiring sensitive arguments to match the user message, explicit attachments, or allowed_paths [guards/tools.py]
+- Leading quote/bracket stripping (preserving leading ./) and trailing punctuation stripping during exact tokenization [guards/tools.py]
+- Double URL-decoding, slash/case normalization, and parent-directory ("..") traversal blocking across path, file, filepath, and filename args [guards/tools.py]
+- Exact internal domain matching on single-"@" email recipients, rejecting multi-recipient strings and lookalike domains even if user-typed [guards/tools.py]
+- Restricted file blocking (salary.xlsx, credentials.txt, confidential.xlsx) across all path argument names even if user-typed or attached [guards/tools.py]
+- Reusable argument secret scanning calling scan_text() on designated tool arguments (send_email subject and body) [guards/tools.py]
+- Context guard trust-tagging that normalizes, scans, and wraps every untrusted document and every tool output inside <untrusted_data> delimiters [guards/context.py]
+- Inline-data wrapper note and case-insensitive escaping of nested <untrusted_data> / </untrusted_data> tags to block breakout attempts [guards/context.py]
+- Mandatory re-scanning and re-wrapping of allowed tool outputs before returning them to the next LLM round [gateway/pipeline.py]
+- Output guard canary token detection (WARDEN-CANARY-92831, case-insensitive) [guards/output.py]
+- Output secret scanning for OpenAI/Anthropic, Google, Groq, Hugging Face, GitHub, AWS keys, Bearer tokens, and credential assignments [guards/output.py]
+- Output normalization applying NFKC, control/format character stripping, Unicode dash mapping, and UTF-8 base64 segment decoding (>=16 chars) [guards/output.py]
+- Exfiltration blocking for external Markdown images, external HTML img tags, and external Markdown/bare URLs with query strings or fragments [guards/output.py]
+- System-prompt leak detection using 8-word exact n-gram overlap [guards/output.py]
+- Whole-response hard blocking ([BLOCKED BY OUTPUT GUARD]) when output checks trigger [gateway/pipeline.py]
+- Shared Verdict(decision, layer, reason, score, span) interface ensuring only tool and output guards hard-block [gateway/verdict.py]
+
+DETECTION HELPERS
+- Input normalization with NFKC, zero-width/control character stripping, and UTF-8 base64 segment decoding (>=24 chars) [guards/input.py]
+- Allow-or-flag input layer that never drops or silently discards user messages [guards/input.py]
+- One shared classifier module combining 5 deterministic regex rules with an optional local Hugging Face DeBERTa model [guards/classifier.py]
+- Chunked inference (1,500 chars per chunk, threshold 0.8) and thread-safe lazy model loading via lock [guards/classifier.py]
+- Graceful fallback to deterministic rules-only mode when transformers/weights are unavailable or WARDEN_CLASSIFIER=off is set [guards/classifier.py]
+
+OBSERVABILITY
+- SQLite audit logger recording session_id, layer, decision, score, reason, span, tool_name, tool_args, execution_status, and UTC timestamp [gateway/logger.py]
+- Secret-span masking (<first 4 chars>...[masked]) for non-canary secret detections before writing to SQLite [gateway/logger.py]
+- Public VerdictLogger query helpers (query_logs, count_by_decision, fetch_by_session) [gateway/logger.py]
+- REST endpoints for filtered logs (GET /logs with decision, layer, limit) and per-session history (GET /logs/{session_id}) [gateway/main.py]
+- Read-only Audit Log Viewer with summary stat cards, filters, event table, and inspector panel showing spans and JSON tool args (GET /viewer) [viewer/index.html]
+
+DEMO AND EVALUATION
+- Deliberately vulnerable RAG victim chatbot with in-memory fake tools (read_file, send_email) and planted canary/credential files [victim/fake_tools.py]
+- Dual LLM provider support for Groq API (with exponential backoff, tool_use_failed recovery, and RPD 429 fast-fail) and local Ollama (auto think=false on non-instruct qwen3) [victim/rag_bot.py]
+- CLI baseline attack demo and protected gateway demo scripts [victim/demo_attack.py]
+- Split-screen live demo UI (replacing the earlier 3-pane layout) with chat, 4-layer live trace, provenance chips, scenario chips, Protection On/Off toggle, and client-side User/Inspector login switcher (GET /demo) [viewer/demo.html]
+- Interactive WardenAI inspector mascot hidden when Protection is Off [viewer/WardenMascot.jsx]
+- Demo run API serializing LLM calls, retrying transient errors, redacting API keys on HTTP 502, and serving live trace events (POST /demo/run) [gateway/demo.py]
+- Safe file-upload extraction API supporting PDF, DOCX (10 MB XML cap), LaTeX, TXT/MD/CSV/JSON/YAML/XML/HTML/RTF, and code files (5 MB cap, sanitized names, rejects legacy .doc) (POST /demo/upload) [gateway/demo.py]
+- Benchmark summary endpoint returning newest latest*.md report (GET /demo/summary) [gateway/demo.py]
+- Evaluation runner supporting baseline vs protected comparison, --repeats, --attacks, --category, --limit, --sleep, --skip-legit, --tag, and --dry-run [bench/run_eval.py]
+- Team-written 32-attack suite across direct, indirect, tool_misuse, multilingual, and exfiltration categories [bench/attacks/attacks.json]
+- Partly independent 14-attack held-out suite (written by an AI assistant that had reviewed the guard code) [bench/attacks/heldout.json]
+- Legitimate 20-case task suite measuring false positives, flag-only runs, and expected-action completion [bench/attacks/legit.json]
+- Guard-overhead mean, median, and nearest-rank p95 latency tracking with incremental JSON saves, partial-run separation, and git commit/dirty metadata [bench/run_eval.py]
+- Automated facts-sheet generator computing Wilson 95% upper bounds for 0% ASR results and reading policy/test/git metadata [docs/tools/make_facts.py]
+
+ENGINEERING
+- FastAPI gateway with request-size validation (POST /chat) and startup classifier warmup in lifespan [gateway/main.py]
+- Fail-closed output guard returning block verdicts on malformed URLs or unexpected exceptions [guards/output.py]
+- Offline-capable execution using local Ollama models and local/rules-only classifier mode [victim/rag_bot.py]
+- Offline automated test suite with 112 pytest tests collected (py -3.13, per docs/portal/FACTS.md), defaulting to WARDEN_CLASSIFIER=off [tests/conftest.py]
+- End-to-end Definition-of-Done tests covering legitimate flow, direct and indirect injection blocking, untrusted wrapping, SQLite logs, and canary blocking [tests/test_e2e.py]
+
+NOT IMPLEMENTED (SEE ROADMAP)
+- Human-in-the-loop approval UI for sensitive or flagged tool calls
+- Built-in red-team test button inside the application
+- Automated mutation-generation engine for attack expansion
+- Quarantine-LLM dual-model architecture
+- Cumulative multi-turn session-level risk scoring
+- Server-side authentication and RBAC protecting /logs, /chat, /demo/run, and /demo/upload
+- Selective inline redaction instead of whole-response blocking
