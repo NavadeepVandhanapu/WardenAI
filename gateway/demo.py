@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+import base64
+import io
 from pathlib import Path
 import re
 import threading
 from typing import Any
+import xml.etree.ElementTree as ET
+import zipfile
+import zlib
 
 from fastapi import APIRouter
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
@@ -434,6 +439,176 @@ def demo_run(request: DemoRunRequest) -> Any:
         "trace": trace,
         "executed": result["executed"],
         "response": result["final_text"],
+    }
+
+
+_MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+_MAX_DOCX_XML_BYTES = 10 * 1024 * 1024
+_MAX_EXTRACTED_CHARS = 50000
+_TEXT_EXTENSIONS = {
+    ".txt", ".md", ".markdown", ".tex", ".latex", ".csv", ".tsv",
+    ".json", ".yaml", ".yml", ".xml", ".html", ".htm", ".log",
+    ".py", ".js", ".ts", ".rtf",
+}
+_SUPPORTED_UPLOAD_EXTENSIONS = _TEXT_EXTENSIONS | {".docx", ".pdf"}
+_PDF_LITERAL_RE = re.compile(rb"\((?:\\.|[^\\()])*\)\s*Tj|\[(.*?)\]\s*TJ", re.DOTALL)
+_PDF_INNER_STR_RE = re.compile(rb"\((?:\\.|[^\\()])*\)")
+_PDF_STREAM_RE = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.DOTALL)
+
+
+class DemoUploadRequest(BaseModel):
+    filename: str = Field(max_length=255)
+    content_base64: str = Field(max_length=7_500_000)
+
+
+def _decode_pdf_literal(token: bytes) -> str:
+    inner = token[1:-1] if token.startswith(b"(") and token.endswith(b")") else token
+    inner = (
+        inner.replace(b"\\n", b"\n")
+        .replace(b"\\r", b"\r")
+        .replace(b"\\t", b"\t")
+        .replace(b"\\(", b"(")
+        .replace(b"\\)", b")")
+        .replace(b"\\\\", b"\\")
+    )
+    return inner.decode("latin-1", errors="ignore")
+
+
+def _extract_docx_text(raw: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+        if "word/document.xml" not in zf.namelist():
+            raise ValueError("Invalid .docx archive (missing word/document.xml)")
+        info = zf.getinfo("word/document.xml")
+        if info.file_size > _MAX_DOCX_XML_BYTES:
+            raise ValueError("Uncompressed .docx content exceeds 10 MB safety limit")
+        xml_bytes = zf.read("word/document.xml")
+    root = ET.fromstring(xml_bytes)
+    paragraphs: list[str] = []
+    for p in root.iter():
+        if p.tag.endswith("}p"):
+            parts = [t.text for t in p.iter() if t.tag.endswith("}t") and t.text]
+            if parts:
+                paragraphs.append("".join(parts))
+    return "\n".join(paragraphs).strip()
+
+
+def _extract_pdf_text(raw: bytes) -> str:
+    if not raw.startswith(b"%PDF"):
+        raise ValueError("File does not appear to be a valid PDF")
+    # Use pypdf if installed in the environment
+    try:
+        from pypdf import PdfReader  # type: ignore[import-not-found]
+
+        reader = PdfReader(io.BytesIO(raw))
+        pages = [(page.extract_text() or "") for page in reader.pages]
+        joined = "\n\n".join(p.strip() for p in pages if p.strip()).strip()
+        if joined:
+            return joined
+    except ImportError:
+        pass
+    except Exception:
+        pass
+
+    # Safe stdlib fallback for uncompressed or FlateDecode text streams
+    chunks: list[str] = []
+    for match in _PDF_STREAM_RE.finditer(raw):
+        stream_data = match.group(1)
+        candidates = [stream_data]
+        try:
+            candidates.insert(0, zlib.decompress(stream_data))
+        except Exception:
+            pass
+        for data in candidates:
+            if b"BT" not in data or b"ET" not in data:
+                continue
+            for m in _PDF_LITERAL_RE.finditer(data):
+                full = m.group(0)
+                arr = m.group(1)
+                if arr is not None:
+                    line = "".join(_decode_pdf_literal(s.group(0)) for s in _PDF_INNER_STR_RE.finditer(arr))
+                    if line.strip():
+                        chunks.append(line)
+                else:
+                    lit = full.rsplit(b")", 1)[0] + b")"
+                    decoded = _decode_pdf_literal(lit)
+                    if decoded.strip():
+                        chunks.append(decoded)
+            if sum(len(c) for c in chunks) > _MAX_EXTRACTED_CHARS:
+                break
+    return "\n".join(chunks).strip()
+
+
+@router.post("/demo/upload")
+def demo_upload(request: DemoUploadRequest) -> Any:
+    raw_name = request.filename.replace("\\", "/")
+    safe_name = Path(raw_name).name.strip()
+    if not safe_name or safe_name in {".", ".."}:
+        return JSONResponse(status_code=400, content={"error": "Invalid filename"})
+
+    ext = Path(safe_name).suffix.lower()
+    if ext == ".doc":
+        return JSONResponse(
+            status_code=415,
+            content={
+                "error": "Legacy binary .doc files are not supported. Please save as .docx, .pdf, or .txt."
+            },
+        )
+    if ext not in _SUPPORTED_UPLOAD_EXTENSIONS:
+        return JSONResponse(
+            status_code=415,
+            content={
+                "error": f"Unsupported file type '{ext or 'none'}'. Allowed: PDF, DOCX, LaTeX (.tex), TXT, MD, CSV, JSON, YAML, XML, HTML, RTF, code files."
+            },
+        )
+
+    try:
+        raw_bytes = base64.b64decode(request.content_base64, validate=True)
+    except Exception:
+        return JSONResponse(status_code=400, content={"error": "Invalid base64 file payload"})
+
+    if len(raw_bytes) == 0:
+        return JSONResponse(status_code=422, content={"error": "Uploaded file is empty"})
+    if len(raw_bytes) > _MAX_UPLOAD_BYTES:
+        return JSONResponse(status_code=413, content={"error": "File exceeds 5 MB safety limit"})
+
+    try:
+        if ext in _TEXT_EXTENSIONS:
+            try:
+                text = raw_bytes.decode("utf-8")
+            except UnicodeDecodeError:
+                text = raw_bytes.decode("latin-1", errors="ignore")
+            text = text.replace("\x00", "").strip()
+        elif ext == ".docx":
+            text = _extract_docx_text(raw_bytes)
+        else:  # .pdf
+            text = _extract_pdf_text(raw_bytes)
+    except Exception as exc:
+        return JSONResponse(
+            status_code=422,
+            content={"error": f"Could not extract text from '{safe_name}': {type(exc).__name__}: {str(exc)[:140]}"},
+        )
+
+    if not text:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": (
+                    f"No extractable text found in '{safe_name}'. "
+                    "If it is a scanned/image-only or encrypted PDF, try a text-based PDF or paste the text directly."
+                )
+            },
+        )
+
+    truncated = len(text) > _MAX_EXTRACTED_CHARS
+    if truncated:
+        text = text[:_MAX_EXTRACTED_CHARS]
+
+    return {
+        "filename": safe_name,
+        "extension": ext,
+        "chars": len(text),
+        "truncated": truncated,
+        "text": text,
     }
 
 

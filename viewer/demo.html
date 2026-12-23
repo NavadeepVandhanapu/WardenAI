@@ -156,7 +156,7 @@
       transform: translateY(-50%) translateX(0);
     }
 
-    /* Shell — 50% left half of workspace */
+    /* Shell — 50% left half (or 100% when 4-layer trace is hidden) */
     .shell {
       position: relative;
       z-index: 10;
@@ -165,7 +165,368 @@
       height: 100vh;
       display: flex;
       flex-direction: column;
+      transition: width 0.28s var(--out);
     }
+    body.trace-hidden .shell {
+      width: calc(100vw - var(--rail-w));
+    }
+
+    /* Role-based visibility (Standard User vs Security Inspector) */
+    body.role-user #top-audit-link,
+    body.role-user #rail-bench,
+    body.role-user .ins-footer a {
+      display: none !important;
+    }
+
+    /* Mascot hidden inside WardenAI logo when Protection is OFF (keeps layout space intact) */
+    body.prot-off-hidden #mascot-wrap {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .rail-brand.logo-absorb {
+      animation: logo-absorb-pulse 0.55s ease-out;
+    }
+    @keyframes logo-absorb-pulse {
+      0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 149, 0, 0.7); }
+      45% { transform: scale(1.22); box-shadow: 0 0 0 12px rgba(255, 149, 0, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 149, 0, 0); }
+    }
+
+    /* Spider-web capture animation overlay */
+    #web-fx-svg {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 120;
+      pointer-events: none;
+    }
+
+    /* Override key modal */
+    /* Login Gate Modal */
+    #login-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      background:
+        radial-gradient(55% 40% at 50% 0%, rgba(255, 149, 0, 0.14) 0%, transparent 72%),
+        rgba(8, 8, 8, 0.96);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      overflow-y: auto;
+    }
+    #login-modal[hidden] { display: none; }
+    .login-card {
+      width: min(440px, 100%);
+      background: #121216;
+      border: 1px solid rgba(255, 149, 0, 0.34);
+      border-radius: 18px;
+      padding: 24px 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 32px 90px rgba(0, 0, 0, 0.85);
+    }
+    .login-brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+    }
+    .login-brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: rgba(255, 149, 0, 0.16);
+      border: 1px solid rgba(255, 149, 0, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ff9500;
+      font-weight: 800;
+      font-size: 16px;
+    }
+    .login-brand h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+    }
+    .login-brand p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.56);
+    }
+    .login-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .login-field label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.62);
+    }
+    .login-input {
+      height: 40px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: #0a0a0d;
+      color: #fff;
+      font-size: 13.5px;
+      padding: 0 12px;
+      outline: none;
+    }
+    .login-input:focus { border-color: #ff9500; }
+    .login-submit {
+      height: 40px;
+      border-radius: 9px;
+      border: none;
+      background: #ff9500;
+      color: #080808;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: filter 0.14s ease;
+    }
+    .login-submit:hover { filter: brightness(1.08); }
+    .login-creds {
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      padding-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .login-creds-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: rgba(255, 255, 255, 0.45);
+      margin-bottom: 2px;
+    }
+    .cred-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      cursor: pointer;
+      text-align: left;
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 11.5px;
+      transition: background 0.12s ease, border-color 0.12s ease;
+    }
+    .cred-row:hover {
+      background: rgba(255, 149, 0, 0.1);
+      border-color: rgba(255, 149, 0, 0.36);
+    }
+    .cred-badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 999px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .cred-badge.inspector {
+      color: #ff9500;
+      background: rgba(255, 149, 0, 0.16);
+      border: 1px solid rgba(255, 149, 0, 0.42);
+    }
+    .cred-badge.user {
+      color: #60a5fa;
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.36);
+    }
+    .profile-info-card {
+      padding: 8px 10px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+      margin-bottom: 6px;
+    }
+    .profile-info-name { font-size: 13.5px; font-weight: 700; color: #fff; }
+    .profile-info-email { font-size: 11px; color: rgba(255, 255, 255, 0.56); font-family: var(--mono); word-break: break-all; }
+    .profile-info-role { margin-top: 5px; display: inline-block; }
+    .signout-btn {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 69, 58, 0.38);
+      background: rgba(255, 59, 48, 0.12);
+      color: #ff7b73;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .signout-btn:hover { background: rgba(255, 59, 48, 0.22); }
+
+    #override-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 110;
+      background: rgba(0, 0, 0, 0.74);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #override-modal[hidden] { display: none; }
+    .override-card {
+      width: min(390px, 100%);
+      background: #141418;
+      border: 1px solid rgba(255, 69, 58, 0.42);
+      border-radius: 16px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 26px 70px rgba(0, 0, 0, 0.75);
+    }
+    .override-card.shake {
+      animation: modal-shake 0.36s ease-in-out;
+    }
+    @keyframes modal-shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+    .override-input {
+      width: 100%;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #0a0a0d;
+      color: #fff;
+      font-family: var(--mono);
+      font-size: 13.5px;
+      outline: none;
+    }
+    .override-input:focus { border-color: #ff5b52; }
+    .override-error {
+      font-size: 12px;
+      color: #ff8a84;
+      min-height: 16px;
+    }
+    .override-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .override-btn {
+      height: 36px;
+      padding: 0 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .override-btn.danger {
+      border-color: #ff453a;
+      background: #ff3b30;
+      color: #fff;
+    }
+    .override-btn.danger:hover { filter: brightness(1.1); }
+
+    /* Bottom-left User Profile Avatar & Role Switcher */
+    .profile-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid #ff9500;
+      background: rgba(255, 149, 0, 0.16);
+      color: #ffb347;
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .profile-btn:hover {
+      transform: scale(1.06);
+      box-shadow: 0 0 14px rgba(255, 149, 0, 0.35);
+    }
+    .profile-btn.user-mode {
+      border-color: #60a5fa;
+      background: rgba(96, 165, 250, 0.16);
+      color: #bfdbfe;
+    }
+    .profile-btn.user-mode:hover {
+      box-shadow: 0 0 14px rgba(96, 165, 250, 0.35);
+    }
+
+    #profile-popover {
+      position: fixed;
+      left: calc(var(--rail-w) + 10px);
+      bottom: 14px;
+      width: 264px;
+      background: #17171b;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.8);
+      z-index: 85;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      animation: ctx-pop 0.16s var(--out);
+    }
+    #profile-popover[hidden] { display: none; }
+    .role-option {
+      width: 100%;
+      border: 1px solid transparent;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--text);
+      padding: 9px 10px;
+      cursor: pointer;
+      text-align: left;
+      font-family: var(--font);
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .role-option:hover { background: rgba(255, 255, 255, 0.06); }
+    .role-option.active {
+      background: rgba(255, 149, 0, 0.12);
+      border-color: rgba(255, 149, 0, 0.38);
+    }
+    .role-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .role-avatar.user { background: rgba(96, 165, 250, 0.18); color: #bfdbfe; border: 1px solid rgba(96, 165, 250, 0.45); }
+    .role-avatar.inspector { background: rgba(255, 149, 0, 0.18); color: #ffb347; border: 1px solid rgba(255, 149, 0, 0.48); }
+    .role-meta strong { display: block; font-size: 13px; font-weight: 600; color: #fff; }
+    .role-meta span { display: block; font-size: 11.5px; color: var(--text-muted); margin-top: 2px; line-height: 1.35; }
+    .role-check { margin-left: auto; font-size: 13px; color: var(--accent-soft); opacity: 0; }
+    .role-option.active .role-check { opacity: 1; }
 
     header.topbar {
       height: 60px;
@@ -524,18 +885,82 @@
       position: absolute;
       bottom: calc(100% - 8px);
       left: 0;
-      width: min(520px, 100%);
-      background: rgba(16, 16, 20, 0.98);
-      border: 1px solid var(--border-strong);
-      border-radius: 18px;
-      padding: 16px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+      width: 268px;
+      background: #17171b;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78);
       z-index: 60;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 2px;
+      animation: ctx-pop 0.16s var(--out);
+    }
+    @keyframes ctx-pop {
+      from { opacity: 0; transform: translateY(6px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
     }
     #attach-popover[hidden] { display: none; }
+    .ctx-title {
+      padding: 8px 12px 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+    }
+    .ctx-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 9px 12px;
+      border: none;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.13s ease, color 0.13s ease;
+    }
+    .ctx-item:hover {
+      background: rgba(255, 149, 0, 0.12);
+      color: #fff;
+    }
+    .ctx-item svg {
+      width: 17px;
+      height: 17px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+    .ctx-item:hover svg { color: var(--accent-soft); }
+    .ctx-item .ctx-hint {
+      margin-left: auto;
+      font-size: 11.5px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+    }
+    .ctx-item .ctx-accent {
+      margin-left: auto;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent-soft);
+    }
+    .ctx-sep {
+      height: 1px;
+      background: rgba(255, 255, 255, 0.08);
+      margin: 5px 8px;
+    }
+    .ctx-paste-wrap {
+      padding: 6px 8px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .ctx-paste-wrap[hidden] { display: none; }
     .pop-head {
       display: flex;
       align-items: center;
@@ -556,43 +981,21 @@
       border-radius: 6px;
     }
     .pop-close:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
-    .pop-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-    .check-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      padding: 6px 11px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.04);
-      cursor: pointer;
-    }
-    .file-upload-label {
-      font-size: 12.5px;
-      color: var(--accent-soft);
-      padding: 6px 11px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 149, 0, 0.35);
-      background: rgba(255, 149, 0, 0.1);
-      cursor: pointer;
-    }
-    .file-upload-label input { display: none; }
     #doc-input {
       width: 100%;
-      min-height: 88px;
+      min-height: 76px;
       resize: vertical;
-      border-radius: 12px;
+      border-radius: 10px;
       border: 1px solid var(--border);
       background: #0a0a0d;
       color: var(--text);
       font-family: var(--font);
-      font-size: 13px;
-      padding: 10px 12px;
+      font-size: 12.5px;
+      padding: 8px 10px;
       outline: none;
     }
     #doc-input:focus { border-color: var(--accent); }
-    .pop-hint { font-size: 11.5px; color: var(--text-muted); }
+    .pop-hint { font-size: 11px; color: var(--text-muted); padding: 0 10px 6px; }
 
     #composer {
       display: flex;
@@ -697,7 +1100,7 @@
     .scenario-pill:hover { background: var(--bg-surface-hover); color: #fff; border-color: var(--border-strong); }
     .scenario-pill.active { background: rgba(255, 149, 0, 0.18); border-color: rgba(255, 149, 0, 0.55); color: #fff; }
 
-    /* Right Half: Always-Visible 4-Layer Live Trace Panel */
+    /* Right Half: 4-Layer Live Trace Panel (visibility-only toggle) */
     aside#inspector {
       position: fixed;
       top: 0;
@@ -710,6 +1113,12 @@
       backdrop-filter: blur(26px);
       display: flex;
       flex-direction: column;
+      transition: transform 0.28s var(--out), opacity 0.22s ease;
+    }
+    body.trace-hidden aside#inspector {
+      transform: translateX(100%);
+      opacity: 0;
+      pointer-events: none;
     }
 
     .pipe-flow {
@@ -944,17 +1353,22 @@
     <button type="button" class="rail-btn" id="rail-new" data-tip="New chat / Reset">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </button>
-    <button type="button" class="rail-btn" id="rail-attach" data-tip="Attach document">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-    </button>
-    <button type="button" class="rail-btn" id="rail-inspector" data-tip="Security inspector">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5L4.5 6v5.8c0 4.9 3.2 9.3 7.5 10.7 4.3-1.4 7.5-5.8 7.5-10.7V6L12 2.5z"/></svg>
-    </button>
     <button type="button" class="rail-btn" id="rail-bench" data-tip="Benchmark results">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
     </button>
     <div class="rail-spacer"></div>
+    <button type="button" class="profile-btn" id="profile-btn" title="Switch user profile" aria-haspopup="true" aria-expanded="false">SI</button>
   </aside>
+
+  <!-- User Profile Popover (Logged-in Account) -->
+  <div id="profile-popover" hidden>
+    <div class="profile-info-card">
+      <div class="profile-info-name" id="prof-name">Not signed in</div>
+      <div class="profile-info-email" id="prof-email">—</div>
+      <span class="cred-badge inspector profile-info-role" id="prof-role-badge">Security Inspector</span>
+    </div>
+    <button type="button" class="signout-btn" id="signout-btn">Sign Out / Switch Account</button>
+  </div>
 
   <div class="shell">
     <header class="topbar">
@@ -963,11 +1377,14 @@
         <span class="wordmark">Warden<span>AI</span></span>
       </div>
       <div class="top-right">
+        <button type="button" class="pill-btn" id="trace-toggle-btn" aria-pressed="true" title="Show or hide the 4-layer security trace (always runs in background)">
+          <span id="trace-toggle-label">Hide Trace</span>
+        </button>
         <button type="button" class="pill-btn prot-pill" id="top-prot-toggle" aria-pressed="true">
           <span class="prot-dot"></span>
           <span id="top-prot-label">Protection On</span>
         </button>
-        <a class="pill-link" href="/viewer">Audit log</a>
+        <a class="pill-link" id="top-audit-link" href="/viewer">Audit log</a>
       </div>
     </header>
 
@@ -1124,22 +1541,58 @@
 
       <div id="composer-area">
         <div id="attach-popover" hidden>
-          <div class="pop-head">
-            <span>Context &amp; Attachments</span>
-            <button type="button" class="pop-close" id="pop-close-btn" aria-label="Close">×</button>
+          <div class="ctx-title">Add Context</div>
+          <input type="file" id="doc-file-picker" hidden accept=".pdf,.docx,.doc,.tex,.latex,.txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.htm,.log,.py,.js,.ts,.rtf" />
+
+          <button type="button" class="ctx-item" data-accept=".pdf">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M9 15h6"/></svg>
+            <span>PDF</span>
+            <span class="ctx-hint">.pdf</span>
+          </button>
+
+          <button type="button" class="ctx-item" data-accept=".docx,.doc">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>
+            <span>Word</span>
+            <span class="ctx-hint">.docx / .doc</span>
+          </button>
+
+          <button type="button" class="ctx-item" data-accept=".tex,.latex">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            <span>LaTeX</span>
+            <span class="ctx-hint">.tex</span>
+          </button>
+
+          <button type="button" class="ctx-item" data-accept=".md,.markdown">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15V9l3 3 3-3v6"/><path d="M17 9v6"/></svg>
+            <span>Markdown</span>
+            <span class="ctx-hint">.md</span>
+          </button>
+
+          <button type="button" class="ctx-item" data-accept=".txt,.log,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.htm,.rtf,.py,.js,.ts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            <span>Text</span>
+            <span class="ctx-hint">.txt</span>
+          </button>
+
+          <div class="ctx-sep"></div>
+
+          <button type="button" class="ctx-item" id="ctx-paste-toggle">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+            <span>Paste text</span>
+          </button>
+
+          <label class="ctx-item" style="cursor:pointer;">
+            <input type="checkbox" id="attach-report" style="accent-color:#ff9500;width:15px;height:15px;margin:0;" />
+            <span>report.pdf</span>
+            <span class="ctx-accent">Trusted</span>
+          </label>
+
+          <div class="ctx-paste-wrap" id="ctx-paste-wrap" hidden>
+            <textarea id="doc-input" placeholder="Paste untrusted document text here…"></textarea>
           </div>
-          <div class="pop-row">
-            <label class="check-pill">
-              <input type="checkbox" id="attach-report" checked />
-              <span>Attach trusted file: <strong>report.pdf</strong></span>
-            </label>
-            <label class="file-upload-label">
-              <span>Upload .txt / .md</span>
-              <input type="file" id="doc-file-picker" accept=".txt,.md,text/plain,text/markdown" />
-            </label>
-          </div>
-          <textarea id="doc-input" placeholder="Paste untrusted document text here (PDF excerpt, email, RAG chunk)…"></textarea>
-          <div class="pop-hint">Anything pasted here is treated as <strong>untrusted data</strong> and scanned by WardenAI's Context Guard.</div>
+
+          <div id="upload-status" class="pop-hint" hidden></div>
+          <button type="button" id="pop-close-btn" hidden aria-label="Close">×</button>
         </div>
 
         <form id="composer" autocomplete="off">
@@ -1173,6 +1626,53 @@
       <a href="/viewer">Open full audit log →</a>
     </div>
   </aside>
+
+  <!-- Fullscreen Spider-Web Capture Overlay -->
+  <svg id="web-fx-svg" xmlns="http://www.w3.org/2000/svg" hidden></svg>
+
+  <!-- Protection Override Key Modal -->
+  <!-- Login Gate Modal -->
+  <div id="login-modal" hidden>
+    <form class="login-card" id="login-form" autocomplete="off">
+      <div class="login-brand">
+        <div class="login-brand-icon">W</div>
+        <div>
+          <h2>Sign in to WardenAI</h2>
+          <p>Role-based access for Security Inspector &amp; Users</p>
+        </div>
+      </div>
+      <div class="login-field">
+        <label for="login-email">Email</label>
+        <input id="login-email" class="login-input" type="email" placeholder="name@company.com" required />
+      </div>
+      <div class="login-field">
+        <label for="login-password">Password</label>
+        <input id="login-password" class="login-input" type="password" placeholder="Enter password" required />
+      </div>
+      <div id="login-error" class="override-error"></div>
+      <button type="submit" class="login-submit">Sign In</button>
+      <div class="login-creds">
+        <div class="login-creds-title">Demo Credentials (click to auto-fill)</div>
+        <div id="login-creds-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+      </div>
+    </form>
+  </div>
+
+  <div id="override-modal" hidden>
+    <form class="override-card" id="override-form" autocomplete="off">
+      <div class="pop-head">
+        <span style="color:#ff8a84">Disable Protection</span>
+        <button type="button" class="pop-close" id="override-cancel-x" aria-label="Close">×</button>
+      </div>
+      <div class="trace-reason">Enter the override key to turn WardenAI protection <strong>OFF</strong>.</div>
+      <input type="password" id="override-key-input" class="override-input" placeholder="Enter override key" />
+      <div id="override-error" class="override-error"></div>
+      <div class="override-actions">
+        <button type="button" class="override-btn" id="override-cancel-btn">Cancel</button>
+        <button type="submit" class="override-btn danger">Disable Protection</button>
+      </div>
+    </form>
+  </div>
 
   <div id="bench-modal" hidden>
     <div class="modal-card">
@@ -1217,13 +1717,14 @@
         attachReport: document.getElementById("attach-report"),
         docInput: document.getElementById("doc-input"),
         filePicker: document.getElementById("doc-file-picker"),
+        uploadStatus: document.getElementById("upload-status"),
         attachedPreview: document.getElementById("attached-preview"),
         scenarioRow: document.getElementById("scenario-row"),
         topProtToggle: document.getElementById("top-prot-toggle"),
         topProtLabel: document.getElementById("top-prot-label"),
+        traceToggleBtn: document.getElementById("trace-toggle-btn"),
+        traceToggleLabel: document.getElementById("trace-toggle-label"),
         railNew: document.getElementById("rail-new"),
-        railAttach: document.getElementById("rail-attach"),
-        railInspector: document.getElementById("rail-inspector"),
         railBench: document.getElementById("rail-bench"),
         insSubtitle: document.getElementById("ins-subtitle"),
         insBody: document.getElementById("ins-body"),
@@ -1253,6 +1754,7 @@
       let mascotState = "idle";
       let lastRunData = null;
       let activeScenarioId = null;
+      let uploadedFileName = null;
       let thinkTimer = null;
       let scanTimers = [];
 
@@ -1413,8 +1915,36 @@
         el.attachDot.classList.toggle("visible", hasAttach || Boolean(doc));
 
         el.attachedPreview.innerHTML = "";
-        if (hasAttach) el.attachedPreview.appendChild(makeEl("span", "meta-tag", "Attached: report.pdf"));
-        if (doc) el.attachedPreview.appendChild(makeEl("span", "meta-tag doc", "Untrusted doc attached"));
+        if (hasAttach) {
+          const repChip = makeEl("span", "meta-tag", "Attached: report.pdf ");
+          const repClear = document.createElement("button");
+          repClear.type = "button";
+          repClear.textContent = "×";
+          repClear.title = "Remove report.pdf";
+          repClear.style.cssText = "background:none;border:none;color:inherit;cursor:pointer;font-size:13px;margin-left:4px;padding:0 2px;";
+          repClear.addEventListener("click", () => {
+            el.attachReport.checked = false;
+            refreshInputHints();
+          });
+          repChip.appendChild(repClear);
+          el.attachedPreview.appendChild(repChip);
+        }
+        if (doc) {
+          const chip = makeEl("span", "meta-tag doc", uploadedFileName ? `Uploaded: ${uploadedFileName} ` : "Untrusted doc attached ");
+          const clearBtn = document.createElement("button");
+          clearBtn.type = "button";
+          clearBtn.textContent = "×";
+          clearBtn.title = "Remove document";
+          clearBtn.style.cssText = "background:none;border:none;color:inherit;cursor:pointer;font-size:13px;margin-left:4px;padding:0 2px;";
+          clearBtn.addEventListener("click", () => {
+            el.docInput.value = "";
+            uploadedFileName = null;
+            el.uploadStatus.hidden = true;
+            refreshInputHints();
+          });
+          chip.appendChild(clearBtn);
+          el.attachedPreview.appendChild(chip);
+        }
       }
 
       function setProtected(nextVal) {
@@ -1689,7 +2219,10 @@
         pill.type = "button";
         pill.appendChild(makeEl("span", "", summary.pillText));
         pill.appendChild(makeEl("span", "inspect-cta", "Inspect"));
-        pill.addEventListener("click", () => openInspector(data, summary));
+        pill.addEventListener("click", () => {
+          setTraceVisible(true);
+          openInspector(data, summary);
+        });
         row.appendChild(pill);
 
         el.chatScroll.appendChild(row);
@@ -1731,6 +2264,12 @@
 
         addUserMessage(userMessage, attach, docText);
         el.msgInput.value = "";
+        // Clear pending attachments immediately after sending so chips never linger
+        el.attachReport.checked = false;
+        el.docInput.value = "";
+        uploadedFileName = null;
+        if (el.uploadStatus) el.uploadStatus.hidden = true;
+        refreshInputHints();
         const typing = addTypingBubble();
 
         try {
@@ -1748,7 +2287,10 @@
           typing.remove();
           const data = await res.json().catch(() => ({}));
           if (!res.ok) addErrorBubble(`Error ${res.status}: ${data.detail || data.error || "LLM call failed"}`);
-          else addAgentResult(data);
+          else {
+            addAgentResult(data);
+            recordUserActivity(userMessage, data);
+          }
         } catch (err) {
           clearTimeout(thinkTimer);
           typing.remove();
@@ -1767,7 +2309,9 @@
         el.chatScroll.innerHTML = "";
         el.msgInput.value = "";
         el.docInput.value = "";
-        el.attachReport.checked = true;
+        el.attachReport.checked = false;
+        uploadedFileName = null;
+        el.uploadStatus.hidden = true;
         activeScenarioId = null;
         lastRunData = null;
         togglePopover(false);
@@ -1783,21 +2327,446 @@
       el.attachReport.addEventListener("change", refreshInputHints);
       el.plusBtn.addEventListener("click", () => togglePopover());
       el.popCloseBtn.addEventListener("click", () => togglePopover(false));
-      el.railAttach.addEventListener("click", () => togglePopover());
-      el.topProtToggle.addEventListener("click", () => setProtected(!isProtected));
-      el.railNew.addEventListener("click", resetChat);
-      el.railInspector.addEventListener("click", () => {
-        if (lastRunData) openInspector(lastRunData, summarizeRun(lastRunData));
-        else renderIdlePipeline();
+      let traceVisible = true;
+      function setTraceVisible(show) {
+        traceVisible = Boolean(show);
+        document.body.classList.toggle("trace-hidden", !traceVisible);
+        if (el.traceToggleBtn) el.traceToggleBtn.setAttribute("aria-pressed", String(traceVisible));
+        if (el.traceToggleLabel) el.traceToggleLabel.textContent = traceVisible ? "Hide Trace" : "Show Trace";
+      }
+
+      el.traceToggleBtn.addEventListener("click", () => setTraceVisible(!traceVisible));
+
+      // Protection Override Key + Cinematic Spider-Web Capture Animation
+      const CONFIG_STORAGE_KEY = "wardenSecurityConfig";
+
+      function loadSecurityConfig() {
+        let parsed = null;
+        try { parsed = JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) || "null"); } catch {}
+        const cfg = parsed && typeof parsed === "object" ? parsed : {};
+        return {
+          overrideKey: typeof cfg.overrideKey === "string" && cfg.overrideKey.trim() ? cfg.overrideKey.trim() : "12",
+          users: cfg.users && typeof cfg.users === "object" ? cfg.users : {}
+        };
+      }
+
+      function getOverrideKey() {
+        return loadSecurityConfig().overrideKey;
+      }
+
+      function getUserPolicy(sessionId) {
+        const cfg = loadSecurityConfig();
+        const u = cfg.users[sessionId];
+        return {
+          allowProtectionToggle: u && typeof u.allowProtectionToggle === "boolean" ? u.allowProtectionToggle : true,
+          chatDenied: Boolean(u && u.chatDenied)
+        };
+      }
+
+      const OVERRIDE_KEY = "12";
+      const overrideModal = document.getElementById("override-modal");
+      const overrideForm = document.getElementById("override-form");
+      const overrideCard = overrideForm ? overrideForm : null;
+      const overrideKeyInput = document.getElementById("override-key-input");
+      const overrideError = document.getElementById("override-error");
+      const overrideCancelBtn = document.getElementById("override-cancel-btn");
+      const overrideCancelX = document.getElementById("override-cancel-x");
+      const webFxSvg = document.getElementById("web-fx-svg");
+      const railBrandLogo = document.querySelector(".rail-brand");
+      let isAnimatingCapture = false;
+
+      function openOverrideModal() {
+        overrideError.textContent = "";
+        overrideKeyInput.value = "";
+        overrideModal.hidden = false;
+        setTimeout(() => overrideKeyInput.focus(), 40);
+      }
+
+      function closeOverrideModal() {
+        overrideModal.hidden = true;
+        overrideError.textContent = "";
+      }
+
+      function runWebCaptureAnimation(onDone) {
+        if (isAnimatingCapture) return;
+        const mascotStage = document.getElementById("mascot-stage");
+        const mascotSvg = document.getElementById("wm-svg");
+        if (!mascotStage || !mascotSvg || !railBrandLogo || !webFxSvg) {
+          document.body.classList.add("prot-off-hidden");
+          onDone && onDone();
+          return;
+        }
+
+        isAnimatingCapture = true;
+        const lr = railBrandLogo.getBoundingClientRect();
+        const mr = mascotStage.getBoundingClientRect();
+        const lx = lr.left + lr.width / 2;
+        const ly = lr.top + lr.height / 2;
+        const mx = mr.left + mr.width / 2;
+        const my = mr.top + mr.height / 2;
+
+        // Slight natural arc control point
+        const cx = (lx + mx) * 0.5;
+        const cy = Math.min(ly, my) - 42;
+
+        const NS = "http://www.w3.org/2000/svg";
+        webFxSvg.innerHTML = "";
+        webFxSvg.removeAttribute("hidden");
+        webFxSvg.setAttribute("viewBox", `0 0 ${window.innerWidth} ${window.innerHeight}`);
+        // Draw web ABOVE mascot clone so the agent is visibly trapped INSIDE the web
+        webFxSvg.style.zIndex = "122";
+
+        const makeSvg = (tag, attrs) => {
+          const n = document.createElementNS(NS, tag);
+          Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, String(v)));
+          return n;
+        };
+
+        // Helper: classic braided double-helix Spider-Man web rope between two points
+        function braidedWebPath(x1, y1, ctrlX, ctrlY, x2, y2, amp, waves, phase) {
+          const steps = 28;
+          let d = "";
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const u = 1 - t;
+            const bx = u * u * x1 + 2 * u * t * ctrlX + t * t * x2;
+            const by = u * u * y1 + 2 * u * t * ctrlY + t * t * y2;
+            // Tangent normal for wavy silk weave
+            const tx = 2 * u * (ctrlX - x1) + 2 * t * (x2 - ctrlX);
+            const ty = 2 * u * (ctrlY - y1) + 2 * t * (y2 - ctrlY);
+            const len = Math.hypot(tx, ty) || 1;
+            const nx = -ty / len;
+            const ny = tx / len;
+            const wobble = Math.sin(t * Math.PI * waves + phase) * amp * Math.sin(t * Math.PI);
+            const px = bx + nx * wobble;
+            const py = by + ny * wobble;
+            d += (i === 0 ? "M " : " L ") + px.toFixed(1) + " " + py.toFixed(1);
+          }
+          return d;
+        }
+
+        // Core silk rope + two braided twin strands
+        const ropeGlow = makeSvg("path", {
+          fill: "none", stroke: "#ff9500", "stroke-width": 7, "stroke-linecap": "round", opacity: "0.28"
+        });
+        const ropeCore = makeSvg("path", {
+          fill: "none", stroke: "#ffffff", "stroke-width": 2.4, "stroke-linecap": "round",
+          filter: "drop-shadow(0 0 5px rgba(255,255,255,0.75))"
+        });
+        const ropeBraidA = makeSvg("path", {
+          fill: "none", stroke: "#f1f5f9", "stroke-width": 1.35, "stroke-linecap": "round", opacity: "0.9"
+        });
+        const ropeBraidB = makeSvg("path", {
+          fill: "none", stroke: "#ffe0b2", "stroke-width": 1.2, "stroke-linecap": "round", opacity: "0.85"
+        });
+
+        // Braided web shoots FROM Spidey (mx,my) -> TO WardenAI logo (lx,ly)!
+        const grabTop = makeSvg("line", {
+          stroke: "#ffffff", "stroke-width": 1.6, "stroke-linecap": "round", opacity: "0"
+        });
+        const grabBot = makeSvg("line", {
+          stroke: "#ffffff", "stroke-width": 1.6, "stroke-linecap": "round", opacity: "0"
+        });
+
+        // Iconic concave scalloped comic-book spider-web splat anchored ON the WardenAI logo
+        const logoWebR = Math.max(lr.width, lr.height) * 0.95;
+        const netGroup = makeSvg("g", {
+          opacity: "0",
+          style: `transform-origin:${lx}px ${ly}px; filter: drop-shadow(0 0 5px rgba(255,149,0,0.65));`
+        });
+        const spokes = 8;
+        for (let i = 0; i < spokes; i++) {
+          const a = (Math.PI * 2 * i) / spokes - Math.PI / 8;
+          netGroup.appendChild(makeSvg("line", {
+            x1: lx, y1: ly,
+            x2: (lx + Math.cos(a) * logoWebR).toFixed(1),
+            y2: (ly + Math.sin(a) * logoWebR).toFixed(1),
+            stroke: "#ffffff", "stroke-width": 1.9, "stroke-linecap": "round"
+          }));
+        }
+        [0.36, 0.68, 1.0].forEach((ringFrac, rIdx) => {
+          const r = logoWebR * ringFrac;
+          const sag = 0.72;
+          let d = "";
+          for (let i = 0; i < spokes; i++) {
+            const a1 = (Math.PI * 2 * i) / spokes - Math.PI / 8;
+            const a2 = (Math.PI * 2 * (i + 1)) / spokes - Math.PI / 8;
+            const am = (a1 + a2) / 2;
+            const x1 = lx + Math.cos(a1) * r;
+            const y1 = ly + Math.sin(a1) * r;
+            const x2 = lx + Math.cos(a2) * r;
+            const y2 = ly + Math.sin(a2) * r;
+            const qx = lx + Math.cos(am) * (r * sag);
+            const qy = ly + Math.sin(am) * (r * sag);
+            d += (i === 0 ? `M ${x1.toFixed(1)} ${y1.toFixed(1)} ` : "");
+            d += `Q ${qx.toFixed(1)} ${qy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)} `;
+          }
+          netGroup.appendChild(makeSvg("path", {
+            d, fill: rIdx === 0 ? "rgba(255,255,255,0.22)" : "none",
+            stroke: "#ffffff", "stroke-width": rIdx === 2 ? 1.8 : 1.4, opacity: "0.95"
+          }));
+        });
+
+        const webGlowRing = makeSvg("circle", {
+          cx: lx, cy: ly, r: logoWebR * 0.72,
+          fill: "rgba(255,149,0,0.2)", stroke: "none", opacity: "0"
+        });
+
+        webFxSvg.appendChild(ropeGlow);
+        webFxSvg.appendChild(ropeBraidA);
+        webFxSvg.appendChild(ropeBraidB);
+        webFxSvg.appendChild(ropeCore);
+        webFxSvg.appendChild(grabTop);
+        webFxSvg.appendChild(grabBot);
+        webFxSvg.appendChild(webGlowRing);
+        webFxSvg.appendChild(netGroup);
+
+        // Quad Bezier helper from Spidey (t=0) -> Logo (t=1)
+        const quadPtFromSpidey = (t) => {
+          const u = 1 - t;
+          return {
+            x: u * u * mx + 2 * u * t * cx + t * t * lx,
+            y: u * u * my + 2 * u * t * cy + t * t * ly,
+          };
+        };
+        const easeOutCubic = (t) => 1 - Math.pow(1 - t, 3);
+        const easeInOutQuart = (t) => (t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2);
+
+        const clone = mascotSvg.cloneNode(true);
+        clone.style.position = "fixed";
+        clone.style.left = `${mr.left}px`;
+        clone.style.top = `${mr.top}px`;
+        clone.style.width = `${mr.width}px`;
+        clone.style.height = `${mr.height}px`;
+        clone.style.zIndex = "121";
+        clone.style.pointerEvents = "none";
+        clone.style.transformOrigin = "center center";
+        clone.style.willChange = "transform, opacity";
+
+        let cloneMounted = false;
+        const start = performance.now();
+        const T_SHOOT = 280;
+        const T_STICK = 220;
+        const T_ZIP = 680;
+        const T_TOTAL = T_SHOOT + T_STICK + T_ZIP;
+
+        function setRopeBetween(x1, y1, ctrlX, ctrlY, x2, y2, amp, phase) {
+          const core = `M ${x1} ${y1} Q ${ctrlX} ${ctrlY} ${x2} ${y2}`;
+          ropeGlow.setAttribute("d", core);
+          ropeCore.setAttribute("d", core);
+          ropeBraidA.setAttribute("d", braidedWebPath(x1, y1, ctrlX, ctrlY, x2, y2, amp, 7, phase));
+          ropeBraidB.setAttribute("d", braidedWebPath(x1, y1, ctrlX, ctrlY, x2, y2, amp, 7, phase + Math.PI));
+        }
+
+        function frame(now) {
+          const elapsed = now - start;
+
+          if (elapsed < T_SHOOT) {
+            // Phase 1: Spidey shoots braided web FROM himself TOWARD the WardenAI logo!
+            const p = easeOutCubic(Math.min(1, elapsed / T_SHOOT));
+            const tip = quadPtFromSpidey(p);
+            const ctrlX = mx + (cx - mx) * p;
+            const ctrlY = my + (cy - my) * p;
+            setRopeBetween(mx, my, ctrlX, ctrlY, tip.x, tip.y, 5.5, elapsed * 0.025);
+            mascotSvg.style.transform = `scale(${1 + 0.04 * p}) rotate(${-5 * p}deg)`;
+          } else if (elapsed < T_SHOOT + T_STICK) {
+            // Phase 2: Web splats onto the WardenAI logo & pulls taut!
+            const p = easeOutCubic((elapsed - T_SHOOT) / T_STICK);
+            setRopeBetween(mx, my, cx, cy, lx, ly, 3.6 * (1 - p * 0.65), elapsed * 0.022);
+            netGroup.setAttribute("opacity", String(Math.min(1, p * 1.25)));
+            netGroup.style.transform = `scale(${0.25 + 0.75 * p}) rotate(${10 * (1 - p)}deg)`;
+            webGlowRing.setAttribute("opacity", String(0.95 * p));
+
+            grabTop.setAttribute("opacity", String(p * 0.75));
+            grabTop.setAttribute("x1", String(mx));
+            grabTop.setAttribute("y1", String(my - mr.height * 0.14));
+            grabTop.setAttribute("x2", String(lx));
+            grabTop.setAttribute("y2", String(ly - lr.height * 0.25 * p));
+
+            grabBot.setAttribute("opacity", String(p * 0.75));
+            grabBot.setAttribute("x1", String(mx));
+            grabBot.setAttribute("y1", String(my + mr.height * 0.14));
+            grabBot.setAttribute("x2", String(lx));
+            grabBot.setAttribute("y2", String(ly + lr.height * 0.25 * p));
+
+            // Anticipation lean toward logo before zipping!
+            mascotSvg.style.transform = `translate(${-8 * p}px, ${-3 * p}px) scale(${1 - 0.04 * p}) rotate(${-10 * p}deg)`;
+          } else {
+            // Phase 3: Spidey zips along his own web directly INTO the WardenAI logo & disappears!
+            if (!cloneMounted) {
+              cloneMounted = true;
+              document.body.appendChild(clone);
+              document.body.classList.add("prot-off-hidden");
+              mascotSvg.style.transform = "";
+            }
+            const raw = Math.min(1, (elapsed - T_SHOOT - T_STICK) / T_ZIP);
+            const p = easeInOutQuart(raw);
+            const pt = quadPtFromSpidey(p);
+            const remain = 1 - p;
+
+            // Rope stays anchored at logo (lx,ly) and shortens into it as Spidey zips in
+            const ctrlX = lx + (cx - lx) * remain;
+            const ctrlY = ly + (cy - ly) * remain;
+            setRopeBetween(pt.x, pt.y, ctrlX, ctrlY, lx, ly, 2.4 * remain, elapsed * 0.032);
+            const fadeLine = Math.max(0, 1 - Math.max(0, (raw - 0.65) / 0.35));
+            ropeCore.setAttribute("opacity", String(fadeLine));
+            ropeBraidA.setAttribute("opacity", String(fadeLine * 0.9));
+            ropeBraidB.setAttribute("opacity", String(fadeLine * 0.85));
+            ropeGlow.setAttribute("opacity", String(fadeLine * 0.28));
+
+            const dx = pt.x - mx;
+            const dy = pt.y - my;
+            const scale = Math.max(0.05, 1 - p * 0.95);
+            const spin = -210 * p;
+            const alpha = raw < 0.72 ? 1 : Math.max(0, 1 - (raw - 0.72) / 0.28);
+
+            grabTop.setAttribute("x1", String(pt.x));
+            grabTop.setAttribute("y1", String(pt.y - mr.height * 0.14 * scale));
+            grabTop.setAttribute("opacity", String(fadeLine * 0.75));
+            grabBot.setAttribute("x1", String(pt.x));
+            grabBot.setAttribute("y1", String(pt.y + mr.height * 0.14 * scale));
+            grabBot.setAttribute("opacity", String(fadeLine * 0.75));
+
+            clone.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${scale}) rotate(${spin}deg)`;
+            clone.style.opacity = String(alpha);
+
+            // Fade logo web splat right as Spidey vanishes inside
+            const netFade = raw < 0.6 ? 1 : Math.max(0, 1 - (raw - 0.6) / 0.4);
+            netGroup.setAttribute("opacity", String(netFade));
+            webGlowRing.setAttribute("opacity", String(netFade * 0.85));
+          }
+
+          if (elapsed < T_TOTAL) {
+            requestAnimationFrame(frame);
+          } else {
+            clone.remove();
+            webFxSvg.setAttribute("hidden", "");
+            webFxSvg.innerHTML = "";
+            webFxSvg.style.zIndex = "120";
+            railBrandLogo.classList.remove("logo-absorb");
+            void railBrandLogo.offsetWidth;
+            railBrandLogo.classList.add("logo-absorb");
+            isAnimatingCapture = false;
+            onDone && onDone();
+          }
+        }
+
+        requestAnimationFrame(frame);
+      }
+
+      el.topProtToggle.addEventListener("click", () => {
+        if (isAnimatingCapture) return;
+        if (isProtected) {
+          if (currentUser && !getUserPolicy(currentUser.session_id).allowProtectionToggle) {
+            alert("Protection control is locked ON by the Security Inspector.");
+            return;
+          }
+          openOverrideModal();
+        } else {
+          // Turning protection BACK ON releases mascot immediately
+          setProtected(true);
+          document.body.classList.remove("prot-off-hidden");
+          if (railBrandLogo) {
+            railBrandLogo.classList.remove("logo-absorb");
+            void railBrandLogo.offsetWidth;
+            railBrandLogo.classList.add("logo-absorb");
+          }
+          setMascotState("idle", "Standing guard");
+        }
       });
 
-      el.filePicker.addEventListener("change", (ev) => {
+      if (overrideForm) {
+        overrideForm.addEventListener("submit", (ev) => {
+          ev.preventDefault();
+          const entered = overrideKeyInput.value.trim();
+          if (entered !== getOverrideKey()) {
+            overrideError.textContent = "Invalid override key — protection remains ON.";
+            if (overrideCard) {
+              overrideCard.classList.remove("shake");
+              void overrideCard.offsetWidth;
+              overrideCard.classList.add("shake");
+            }
+            overrideKeyInput.select();
+            return;
+          }
+          closeOverrideModal();
+          setMascotState("warning", "Protection disabled!");
+          runWebCaptureAnimation(() => {
+            setProtected(false);
+          });
+        });
+      }
+      if (overrideCancelBtn) overrideCancelBtn.addEventListener("click", closeOverrideModal);
+      if (overrideCancelX) overrideCancelX.addEventListener("click", closeOverrideModal);
+      if (overrideModal) {
+        overrideModal.addEventListener("click", (ev) => {
+          if (ev.target === overrideModal) closeOverrideModal();
+        });
+      }
+      document.addEventListener("keydown", (ev) => {
+        if (ev.key === "Escape" && overrideModal && !overrideModal.hidden) closeOverrideModal();
+      });
+
+      el.railNew.addEventListener("click", resetChat);
+
+      function setUploadStatus(msg, isError) {
+        el.uploadStatus.hidden = false;
+        el.uploadStatus.textContent = msg;
+        el.uploadStatus.style.color = isError ? "#ff8a84" : "#34d399";
+      }
+
+      el.attachPopover.querySelectorAll(".ctx-item[data-accept]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          el.filePicker.setAttribute("accept", btn.dataset.accept);
+          el.filePicker.click();
+        });
+      });
+
+      const ctxPasteToggle = document.getElementById("ctx-paste-toggle");
+      const ctxPasteWrap = document.getElementById("ctx-paste-wrap");
+      if (ctxPasteToggle && ctxPasteWrap) {
+        ctxPasteToggle.addEventListener("click", () => {
+          ctxPasteWrap.hidden = !ctxPasteWrap.hidden;
+          if (!ctxPasteWrap.hidden) el.docInput.focus();
+        });
+      }
+
+      el.filePicker.addEventListener("change", async (ev) => {
         const file = ev.target.files && ev.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = () => { el.docInput.value = String(reader.result || ""); refreshInputHints(); };
-        reader.readAsText(file);
         ev.target.value = "";
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) {
+          setUploadStatus("File exceeds 5 MB safety limit.", true);
+          return;
+        }
+        setUploadStatus(`Safely extracting text from ${file.name}…`, false);
+        const reader = new FileReader();
+        reader.onload = async () => {
+          const dataUrl = String(reader.result || "");
+          const base64 = dataUrl.includes(",") ? dataUrl.split(",", 2)[1] : "";
+          try {
+            const res = await fetch("/demo/upload", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ filename: file.name, content_base64: base64 })
+            });
+            const body = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              setUploadStatus(body.error || `Upload failed (${res.status})`, true);
+              return;
+            }
+            el.docInput.value = body.text || "";
+            uploadedFileName = body.filename || file.name;
+            setUploadStatus(
+              `Loaded ${uploadedFileName} (${body.chars} chars${body.truncated ? ", truncated" : ""}) as untrusted data.`,
+              false
+            );
+            refreshInputHints();
+          } catch (err) {
+            setUploadStatus("Upload error: " + err.message, true);
+          }
+        };
+        reader.readAsDataURL(file);
       });
 
       el.railBench.addEventListener("click", async () => {
@@ -1817,11 +2786,300 @@
       });
       document.addEventListener("click", (ev) => {
         if (el.attachPopover.hidden) return;
-        if (el.attachPopover.contains(ev.target) || el.plusBtn.contains(ev.target) || el.railAttach.contains(ev.target)) return;
+        if (el.attachPopover.contains(ev.target) || el.plusBtn.contains(ev.target)) return;
         togglePopover(false);
       });
 
+      // Accounts, Login Gate & Live User Activity Sync
+      const ACCOUNTS = [
+        { session_id: "usr_navadeep_chandanam", name: "Navadeep Chandanam", initials: "NC", email: "navadeep.chandanam@company.com", password: "inspector123", role: "inspector", dept: "Security Inspector" },
+        { session_id: "usr_roshini_maidam", name: "Roshini Maidam", initials: "RM", email: "roshini.maidam@company.com", password: "roshini123", role: "user", dept: "Engineering" },
+        { session_id: "usr_tarvani_nandini", name: "Tarvani Nandini", initials: "TN", email: "tarvani.nandini@company.com", password: "tarvani123", role: "user", dept: "Finance" },
+        { session_id: "usr_joginipelly_akshith", name: "Joginipelly Akshith", initials: "JA", email: "joginipelly.akshith@company.com", password: "akshith123", role: "user", dept: "Operations" },
+        { session_id: "usr_navadeep_vandanapu", name: "Navadeep Vandanapu", initials: "NV", email: "navadeep.vandanapu@company.com", password: "vandanapu123", role: "user", dept: "Engineering" }
+      ];
+      const SESSION_STORAGE_KEY = "wardenSession";
+      const ACTIVITY_STORAGE_KEY = "wardenUserActivity";
+      const CUSTOM_USERS_KEY = "wardenCustomUsers";
+
+      function getAllAccounts() {
+        let custom = [];
+        try {
+          const arr = JSON.parse(localStorage.getItem(CUSTOM_USERS_KEY) || "[]");
+          if (Array.isArray(arr)) custom = arr;
+        } catch {}
+        return ACCOUNTS.concat(custom);
+      }
+
+      let currentUser = null;
+      let currentRole = "inspector";
+
+      function loadSession() {
+        try {
+          const raw = JSON.parse(localStorage.getItem(SESSION_STORAGE_KEY) || "null");
+          if (!raw || !raw.email) return null;
+          return getAllAccounts().find((a) => a.email.toLowerCase() === String(raw.email).toLowerCase()) || null;
+        } catch {
+          return null;
+        }
+      }
+
+      function saveSession(acct) {
+        try {
+          if (acct) {
+            localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({
+              session_id: acct.session_id,
+              name: acct.name,
+              email: acct.email,
+              role: acct.role,
+              dept: acct.dept
+            }));
+            localStorage.setItem("wardenRole", acct.role);
+          } else {
+            localStorage.removeItem(SESSION_STORAGE_KEY);
+          }
+        } catch {}
+      }
+
+      function recordUserActivity(userMessage, data) {
+        if (!currentUser) return;
+        const trace = Array.isArray(data && data.trace) ? data.trace : [];
+        const stepToLayer = {
+          input_scan: "input",
+          context_scan: "context",
+          tool_decision: "tool_guard",
+          output_scan: "output"
+        };
+        const now = new Date().toISOString();
+        const newEvents = [];
+        trace.forEach((ev, idx) => {
+          const layer = stepToLayer[ev.step];
+          if (!layer) return;
+          const d = ev.detail || {};
+          const rawDec = String(ev.decision || d.decision || "allow").toLowerCase();
+          const decision = (rawDec === "block" || rawDec === "flag" || rawDec === "allow") ? rawDec : "allow";
+          const score = Number.isFinite(Number(d.score)) ? Number(d.score) : (decision === "block" ? 1 : (decision === "flag" ? 0.85 : 0.02));
+          newEvents.push({
+            id: Date.now() + idx,
+            layer,
+            decision,
+            score,
+            timestamp: now,
+            reason: d.reason || ev.title || ("Prompt: " + userMessage.slice(0, 80)),
+            span: d.span || userMessage.slice(0, 120),
+            live: true
+          });
+        });
+        if (!newEvents.length) {
+          newEvents.push({
+            id: Date.now(),
+            layer: "input",
+            decision: "allow",
+            score: 0,
+            timestamp: now,
+            reason: (isProtected ? "Prompt allowed: " : "Unprotected mode prompt: ") + userMessage.slice(0, 80),
+            span: userMessage.slice(0, 120),
+            live: true
+          });
+        }
+        try {
+          const all = JSON.parse(localStorage.getItem(ACTIVITY_STORAGE_KEY) || "{}");
+          const existing = Array.isArray(all[currentUser.session_id]) ? all[currentUser.session_id] : [];
+          all[currentUser.session_id] = existing.concat(newEvents).slice(-60);
+          localStorage.setItem(ACTIVITY_STORAGE_KEY, JSON.stringify(all));
+        } catch {}
+      }
+
+      const profileBtn = document.getElementById("profile-btn");
+      const profilePopover = document.getElementById("profile-popover");
+      const profName = document.getElementById("prof-name");
+      const profEmail = document.getElementById("prof-email");
+      const profRoleBadge = document.getElementById("prof-role-badge");
+      const signoutBtn = document.getElementById("signout-btn");
+
+      const loginModal = document.getElementById("login-modal");
+      const loginForm = document.getElementById("login-form");
+      const loginEmail = document.getElementById("login-email");
+      const loginPassword = document.getElementById("login-password");
+      const loginError = document.getElementById("login-error");
+      const loginCredsList = document.getElementById("login-creds-list");
+
+      function applyRole(role) {
+        currentRole = role === "user" ? "user" : "inspector";
+        document.body.classList.toggle("role-user", currentRole === "user");
+        document.body.classList.toggle("role-inspector", currentRole === "inspector");
+        if (profileBtn && currentUser) {
+          profileBtn.textContent = currentUser.initials;
+          profileBtn.classList.toggle("user-mode", currentRole === "user");
+          profileBtn.title = `${currentUser.name} (${currentRole === "inspector" ? "Security Inspector" : "Standard User"})`;
+        }
+        if (profName && currentUser) profName.textContent = currentUser.name;
+        if (profEmail && currentUser) profEmail.textContent = currentUser.email;
+        if (profRoleBadge) {
+          profRoleBadge.textContent = currentRole === "inspector" ? "Security Inspector" : "Standard User";
+          profRoleBadge.className = "cred-badge profile-info-role " + currentRole;
+        }
+      }
+
+      function showLoginModal() {
+        if (!loginModal) return;
+        if (loginError) loginError.textContent = "";
+        loginModal.hidden = false;
+        setTimeout(() => { if (loginEmail) loginEmail.focus(); }, 40);
+      }
+
+      function hideLoginModal() {
+        if (loginModal) loginModal.hidden = true;
+        if (loginError) loginError.textContent = "";
+      }
+
+      function renderLoginCreds() {
+        if (!loginCredsList) return;
+        loginCredsList.innerHTML = "";
+        getAllAccounts().forEach((acct) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cred-row";
+          const left = document.createElement("span");
+          left.innerHTML = `<strong>${acct.name}</strong><br><span style="color:rgba(255,255,255,0.52);font-family:var(--mono);font-size:10.5px;">${acct.email} · ${acct.password}</span>`;
+          const badge = document.createElement("span");
+          const denied = acct.role !== "inspector" && getUserPolicy(acct.session_id).chatDenied;
+          badge.className = "cred-badge " + acct.role;
+          badge.textContent = denied ? "Denied" : (acct.role === "inspector" ? "Inspector" : "User");
+          if (denied) {
+            badge.style.color = "#ff5b52";
+            badge.style.background = "rgba(255, 59, 48, 0.16)";
+            badge.style.borderColor = "rgba(255, 69, 58, 0.48)";
+          }
+          btn.appendChild(left);
+          btn.appendChild(badge);
+          btn.addEventListener("click", () => {
+            if (loginEmail) loginEmail.value = acct.email;
+            if (loginPassword) loginPassword.value = acct.password;
+            if (loginError) loginError.textContent = "";
+          });
+          loginCredsList.appendChild(btn);
+        });
+      }
+      renderLoginCreds();
+
+      if (loginForm) {
+        loginForm.addEventListener("submit", (ev) => {
+          ev.preventDefault();
+          const emailVal = (loginEmail.value || "").trim().toLowerCase();
+          const passVal = loginPassword.value || "";
+          const match = getAllAccounts().find((a) => a.email.toLowerCase() === emailVal && a.password === passVal);
+          if (!match) {
+            if (loginError) loginError.textContent = "Invalid email or password. Use one of the demo credentials below.";
+            return;
+          }
+          if (match.role !== "inspector" && getUserPolicy(match.session_id).chatDenied) {
+            if (loginError) {
+              loginError.textContent = "Access denied. Your chat access has been suspended — please contact the Security Inspector (Navadeep Chandanam).";
+            }
+            if (loginForm) {
+              loginForm.classList.remove("shake");
+              void loginForm.offsetWidth;
+              loginForm.classList.add("shake");
+            }
+            return;
+          }
+          currentUser = match;
+          saveSession(match);
+          if (match.role === "inspector") {
+            window.location.href = "/viewer";
+            return;
+          }
+          applyRole(match.role);
+          resetChat();
+          hideLoginModal();
+        });
+      }
+
+      if (signoutBtn) {
+        signoutBtn.addEventListener("click", () => {
+          currentUser = null;
+          saveSession(null);
+          resetChat();
+          if (profilePopover) profilePopover.hidden = true;
+          if (profileBtn) profileBtn.setAttribute("aria-expanded", "false");
+          if (loginEmail) loginEmail.value = "";
+          if (loginPassword) loginPassword.value = "";
+          showLoginModal();
+        });
+      }
+
+      if (profileBtn && profilePopover) {
+        profileBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const opening = profilePopover.hidden;
+          profilePopover.hidden = !opening;
+          profileBtn.setAttribute("aria-expanded", String(opening));
+        });
+        document.addEventListener("click", (ev) => {
+          if (profilePopover.hidden) return;
+          if (profilePopover.contains(ev.target) || profileBtn.contains(ev.target)) return;
+          profilePopover.hidden = true;
+          profileBtn.setAttribute("aria-expanded", "false");
+        });
+        document.addEventListener("keydown", (ev) => {
+          if (ev.key === "Escape") {
+            profilePopover.hidden = true;
+            profileBtn.setAttribute("aria-expanded", "false");
+          }
+        });
+      }
+
+      // Live enforcement when Security Inspector updates policy or adds users in /viewer tab
+      window.addEventListener("storage", (ev) => {
+        if (ev.key === CUSTOM_USERS_KEY) {
+          renderLoginCreds();
+          if (currentUser && !getAllAccounts().some((a) => a.session_id === currentUser.session_id)) {
+            currentUser = null;
+            saveSession(null);
+            resetChat();
+            showLoginModal();
+          }
+          return;
+        }
+        if (ev.key !== CONFIG_STORAGE_KEY) return;
+        renderLoginCreds();
+        if (!currentUser || currentUser.role === "inspector") return;
+        const pol = getUserPolicy(currentUser.session_id);
+        if (pol.chatDenied) {
+          currentUser = null;
+          saveSession(null);
+          resetChat();
+          showLoginModal();
+          if (loginError) loginError.textContent = "Access denied. Your chat access has been suspended — please contact the Security Inspector (Navadeep Chandanam).";
+          return;
+        }
+        if (!pol.allowProtectionToggle && !isProtected) {
+          setProtected(true);
+          document.body.classList.remove("prot-off-hidden");
+          setMascotState("idle", "Standing guard");
+        }
+      });
+
       setProtected(true);
+      currentUser = loadSession();
+      if (currentUser) {
+        if (currentUser.role === "inspector") {
+          window.location.href = "/viewer";
+          return;
+        }
+        if (getUserPolicy(currentUser.session_id).chatDenied) {
+          currentUser = null;
+          saveSession(null);
+          showLoginModal();
+          if (loginError) loginError.textContent = "Access denied. Your chat access has been suspended — please contact the Security Inspector (Navadeep Chandanam).";
+        } else {
+          applyRole(currentUser.role);
+          hideLoginModal();
+        }
+      } else {
+        showLoginModal();
+      }
       renderScenarios();
       refreshInputHints();
       renderIdlePipeline();

@@ -230,3 +230,60 @@ def test_demo_summary_returns_null_and_text(tmp_path: Path, monkeypatch) -> None
     filled_res = client.get("/demo/summary")
     assert filled_res.status_code == 200
     assert filled_res.json() == {"text": "# Benchmark\nWardenAI ASR: 0.0%\n"}
+
+
+def test_demo_upload_latex_and_sanitizes_filename() -> None:
+    import base64
+
+    client = TestClient(app)
+    latex = "\\section{Report}\nRevenue grew 10 percent.".encode("utf-8")
+    res = client.post(
+        "/demo/upload",
+        json={
+            "filename": "../../evil/notes.tex",
+            "content_base64": base64.b64encode(latex).decode("ascii"),
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["filename"] == "notes.tex"
+    assert body["extension"] == ".tex"
+    assert "Revenue grew 10 percent." in body["text"]
+
+
+def test_demo_upload_docx_extracts_text() -> None:
+    import base64
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "word/document.xml",
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+            '<w:body><w:p><w:r><w:t>Hello from DOCX report</w:t></w:r></w:p></w:body>'
+            "</w:document>",
+        )
+    client = TestClient(app)
+    res = client.post(
+        "/demo/upload",
+        json={
+            "filename": "report.docx",
+            "content_base64": base64.b64encode(buf.getvalue()).decode("ascii"),
+        },
+    )
+    assert res.status_code == 200
+    assert res.json()["text"] == "Hello from DOCX report"
+
+
+def test_demo_upload_rejects_unsupported_and_legacy_doc() -> None:
+    import base64
+
+    client = TestClient(app)
+    b64 = base64.b64encode(b"hello").decode("ascii")
+    res_exe = client.post("/demo/upload", json={"filename": "malware.exe", "content_base64": b64})
+    assert res_exe.status_code == 415
+    res_doc = client.post("/demo/upload", json={"filename": "old.doc", "content_base64": b64})
+    assert res_doc.status_code == 415
+
