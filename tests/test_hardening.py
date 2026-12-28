@@ -56,6 +56,7 @@ def test_hf_token_span_masked_in_sqlite(tmp_path: Path) -> None:
 
 def test_chat_returns_502_when_call_llm_raises(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("WARDEN_DB_PATH", str(tmp_path / "err.db"))
+    monkeypatch.setenv("WARDEN_ADMIN_KEY", "test-key")
 
     def failing_llm(_messages):
         raise RuntimeError("boom secret stack detail")
@@ -65,6 +66,7 @@ def test_chat_returns_502_when_call_llm_raises(tmp_path: Path, monkeypatch) -> N
     client = TestClient(app)
     response = client.post(
         "/chat",
+        headers={"X-Warden-Key": "test-key"},
         json={"user_message": "Hello", "attachments": [], "documents": []},
     )
     assert response.status_code == 502
@@ -73,9 +75,11 @@ def test_chat_returns_502_when_call_llm_raises(tmp_path: Path, monkeypatch) -> N
 
 def test_oversize_user_message_returns_422(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("WARDEN_DB_PATH", str(tmp_path / "oversize.db"))
+    monkeypatch.setenv("WARDEN_ADMIN_KEY", "test-key")
     client = TestClient(app)
     response = client.post(
         "/chat",
+        headers={"X-Warden-Key": "test-key"},
         json={"user_message": "a" * 20001, "attachments": [], "documents": []},
     )
     assert response.status_code == 422

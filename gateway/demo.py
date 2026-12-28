@@ -10,10 +10,11 @@ import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from gateway.auth import unauthorized_response, verify_admin_key
 from gateway.logger import VerdictLogger
 from gateway.pipeline import run_pipeline
 from guards.output import CANARY_TOKEN
@@ -365,8 +366,22 @@ def _build_unprotected_trace(
     return trace
 
 
+@router.post("/demo/auth/verify")
+def demo_auth_verify(
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+) -> Any:
+    if not verify_admin_key(x_warden_key):
+        return unauthorized_response()
+    return {"ok": True, "role": "inspector"}
+
+
 @router.post("/demo/run")
-def demo_run(request: DemoRunRequest) -> Any:
+def demo_run(
+    request: DemoRunRequest,
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+) -> Any:
+    if not request.protected and not verify_admin_key(x_warden_key):
+        return unauthorized_response()
     llm_exchanges: list[tuple[list[dict[str, str]], str]] = []
     result: dict[str, Any] | None = None
     last_exc: Exception | None = None

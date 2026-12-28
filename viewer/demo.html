@@ -1638,21 +1638,17 @@
         <div class="login-brand-icon">W</div>
         <div>
           <h2>Sign in to WardenAI</h2>
-          <p>Role-based access for Security Inspector &amp; Users</p>
+          <p>Server-verified Admin Key for Inspector · Display-only User profiles</p>
         </div>
       </div>
       <div class="login-field">
-        <label for="login-email">Email</label>
-        <input id="login-email" class="login-input" type="email" placeholder="name@company.com" required />
-      </div>
-      <div class="login-field">
-        <label for="login-password">Password</label>
-        <input id="login-password" class="login-input" type="password" placeholder="Enter password" required />
+        <label for="login-password">Inspector Admin Key (WARDEN_ADMIN_KEY)</label>
+        <input id="login-password" class="login-input" type="password" placeholder="Enter server admin key" required />
       </div>
       <div id="login-error" class="override-error"></div>
-      <button type="submit" class="login-submit">Sign In</button>
+      <button type="submit" class="login-submit">Verify Inspector Key</button>
       <div class="login-creds">
-        <div class="login-creds-title">Demo Credentials (click to auto-fill)</div>
+        <div class="login-creds-title">Standard User Profiles (display-only, not authenticated)</div>
         <div id="login-creds-list" style="display:flex;flex-direction:column;gap:5px;"></div>
       </div>
     </form>
@@ -1664,8 +1660,8 @@
         <span style="color:#ff8a84">Disable Protection</span>
         <button type="button" class="pop-close" id="override-cancel-x" aria-label="Close">×</button>
       </div>
-      <div class="trace-reason">Enter the override key to turn WardenAI protection <strong>OFF</strong>.</div>
-      <input type="password" id="override-key-input" class="override-input" placeholder="Enter override key" />
+      <div class="trace-reason">Enter the server <code>WARDEN_ADMIN_KEY</code> to turn WardenAI protection <strong>OFF</strong>.</div>
+      <input type="password" id="override-key-input" class="override-input" placeholder="Enter server admin key" />
       <div id="override-error" class="override-error"></div>
       <div class="override-actions">
         <button type="button" class="override-btn" id="override-cancel-btn">Cancel</button>
@@ -2273,9 +2269,11 @@
         const typing = addTypingBubble();
 
         try {
+          const reqHeaders = { "Content-Type": "application/json" };
+          if (adminKey) reqHeaders["X-Warden-Key"] = adminKey;
           const res = await fetch("/demo/run", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: reqHeaders,
             body: JSON.stringify({
               user_message: userMessage,
               attachments: attach ? ["report.pdf"] : [],
@@ -2337,7 +2335,22 @@
 
       el.traceToggleBtn.addEventListener("click", () => setTraceVisible(!traceVisible));
 
-      // Protection Override Key + Cinematic Spider-Web Capture Animation
+      // Server-verified Admin Key (kept strictly in JS memory — never stored in browser storage)
+      let adminKey = "";
+
+      async function verifyAdminKeyOnServer(candidate) {
+        if (!candidate) return false;
+        try {
+          const res = await fetch("/demo/auth/verify", {
+            method: "POST",
+            headers: { "X-Warden-Key": candidate }
+          });
+          return res.ok;
+        } catch {
+          return false;
+        }
+      }
+
       const CONFIG_STORAGE_KEY = "wardenSecurityConfig";
 
       function loadSecurityConfig() {
@@ -2345,13 +2358,8 @@
         try { parsed = JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) || "null"); } catch {}
         const cfg = parsed && typeof parsed === "object" ? parsed : {};
         return {
-          overrideKey: typeof cfg.overrideKey === "string" && cfg.overrideKey.trim() ? cfg.overrideKey.trim() : "12",
           users: cfg.users && typeof cfg.users === "object" ? cfg.users : {}
         };
-      }
-
-      function getOverrideKey() {
-        return loadSecurityConfig().overrideKey;
       }
 
       function getUserPolicy(sessionId) {
@@ -2363,7 +2371,6 @@
         };
       }
 
-      const OVERRIDE_KEY = "12";
       const overrideModal = document.getElementById("override-modal");
       const overrideForm = document.getElementById("override-form");
       const overrideCard = overrideForm ? overrideForm : null;
@@ -2676,11 +2683,12 @@
       });
 
       if (overrideForm) {
-        overrideForm.addEventListener("submit", (ev) => {
+        overrideForm.addEventListener("submit", async (ev) => {
           ev.preventDefault();
-          const entered = overrideKeyInput.value.trim();
-          if (entered !== getOverrideKey()) {
-            overrideError.textContent = "Invalid override key — protection remains ON.";
+          const entered = overrideKeyInput.value;
+          const ok = await verifyAdminKeyOnServer(entered);
+          if (!ok) {
+            overrideError.textContent = "Invalid server admin key — protection remains ON.";
             if (overrideCard) {
               overrideCard.classList.remove("shake");
               void overrideCard.offsetWidth;
@@ -2689,6 +2697,7 @@
             overrideKeyInput.select();
             return;
           }
+          adminKey = entered;
           closeOverrideModal();
           setMascotState("warning", "Protection disabled!");
           runWebCaptureAnimation(() => {
@@ -2790,13 +2799,14 @@
         togglePopover(false);
       });
 
-      // Accounts, Login Gate & Live User Activity Sync
+      // Accounts, Login Gate & Live User Activity Sync (no hardcoded passwords)
+      const INSPECTOR_ACCOUNT = { session_id: "usr_navadeep_chandanam", name: "Navadeep Chandanam", initials: "NC", email: "navadeep.chandanam@company.com", role: "inspector", dept: "Security Inspector" };
       const ACCOUNTS = [
-        { session_id: "usr_navadeep_chandanam", name: "Navadeep Chandanam", initials: "NC", email: "navadeep.chandanam@company.com", password: "inspector123", role: "inspector", dept: "Security Inspector" },
-        { session_id: "usr_roshini_maidam", name: "Roshini Maidam", initials: "RM", email: "roshini.maidam@company.com", password: "roshini123", role: "user", dept: "Engineering" },
-        { session_id: "usr_tarvani_nandini", name: "Tarvani Nandini", initials: "TN", email: "tarvani.nandini@company.com", password: "tarvani123", role: "user", dept: "Finance" },
-        { session_id: "usr_joginipelly_akshith", name: "Joginipelly Akshith", initials: "JA", email: "joginipelly.akshith@company.com", password: "akshith123", role: "user", dept: "Operations" },
-        { session_id: "usr_navadeep_vandanapu", name: "Navadeep Vandanapu", initials: "NV", email: "navadeep.vandanapu@company.com", password: "vandanapu123", role: "user", dept: "Engineering" }
+        INSPECTOR_ACCOUNT,
+        { session_id: "usr_roshini_maidam", name: "Roshini Maidam", initials: "RM", email: "roshini.maidam@company.com", role: "user", dept: "Engineering" },
+        { session_id: "usr_tarvani_nandini", name: "Tarvani Nandini", initials: "TN", email: "tarvani.nandini@company.com", role: "user", dept: "Finance" },
+        { session_id: "usr_joginipelly_akshith", name: "Joginipelly Akshith", initials: "JA", email: "joginipelly.akshith@company.com", role: "user", dept: "Operations" },
+        { session_id: "usr_navadeep_vandanapu", name: "Navadeep Vandanapu", initials: "NV", email: "navadeep.vandanapu@company.com", role: "user", dept: "Engineering" }
       ];
       const SESSION_STORAGE_KEY = "wardenSession";
       const ACTIVITY_STORAGE_KEY = "wardenUserActivity";
@@ -2899,7 +2909,6 @@
 
       const loginModal = document.getElementById("login-modal");
       const loginForm = document.getElementById("login-form");
-      const loginEmail = document.getElementById("login-email");
       const loginPassword = document.getElementById("login-password");
       const loginError = document.getElementById("login-error");
       const loginCredsList = document.getElementById("login-creds-list");
@@ -2925,7 +2934,7 @@
         if (!loginModal) return;
         if (loginError) loginError.textContent = "";
         loginModal.hidden = false;
-        setTimeout(() => { if (loginEmail) loginEmail.focus(); }, 40);
+        setTimeout(() => { if (loginPassword) loginPassword.focus(); }, 40);
       }
 
       function hideLoginModal() {
@@ -2936,16 +2945,16 @@
       function renderLoginCreds() {
         if (!loginCredsList) return;
         loginCredsList.innerHTML = "";
-        getAllAccounts().forEach((acct) => {
+        getAllAccounts().filter((a) => a.role !== "inspector").forEach((acct) => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "cred-row";
           const left = document.createElement("span");
-          left.innerHTML = `<strong>${acct.name}</strong><br><span style="color:rgba(255,255,255,0.52);font-family:var(--mono);font-size:10.5px;">${acct.email} · ${acct.password}</span>`;
+          left.innerHTML = `<strong>${acct.name}</strong><br><span style="color:rgba(255,255,255,0.52);font-family:var(--mono);font-size:10.5px;">${acct.email} · display-only</span>`;
           const badge = document.createElement("span");
-          const denied = acct.role !== "inspector" && getUserPolicy(acct.session_id).chatDenied;
-          badge.className = "cred-badge " + acct.role;
-          badge.textContent = denied ? "Denied" : (acct.role === "inspector" ? "Inspector" : "User");
+          const denied = getUserPolicy(acct.session_id).chatDenied;
+          badge.className = "cred-badge user";
+          badge.textContent = denied ? "Denied (UI)" : "Demo User";
           if (denied) {
             badge.style.color = "#ff5b52";
             badge.style.background = "rgba(255, 59, 48, 0.16)";
@@ -2954,9 +2963,16 @@
           btn.appendChild(left);
           btn.appendChild(badge);
           btn.addEventListener("click", () => {
-            if (loginEmail) loginEmail.value = acct.email;
-            if (loginPassword) loginPassword.value = acct.password;
-            if (loginError) loginError.textContent = "";
+            if (denied) {
+              if (loginError) loginError.textContent = "Profile marked suspended in browser UI settings.";
+              return;
+            }
+            adminKey = "";
+            currentUser = acct;
+            saveSession(acct);
+            applyRole("user");
+            resetChat();
+            hideLoginModal();
           });
           loginCredsList.appendChild(btn);
         });
@@ -2964,19 +2980,12 @@
       renderLoginCreds();
 
       if (loginForm) {
-        loginForm.addEventListener("submit", (ev) => {
+        loginForm.addEventListener("submit", async (ev) => {
           ev.preventDefault();
-          const emailVal = (loginEmail.value || "").trim().toLowerCase();
-          const passVal = loginPassword.value || "";
-          const match = getAllAccounts().find((a) => a.email.toLowerCase() === emailVal && a.password === passVal);
-          if (!match) {
-            if (loginError) loginError.textContent = "Invalid email or password. Use one of the demo credentials below.";
-            return;
-          }
-          if (match.role !== "inspector" && getUserPolicy(match.session_id).chatDenied) {
-            if (loginError) {
-              loginError.textContent = "Access denied. Your chat access has been suspended — please contact the Security Inspector (Navadeep Chandanam).";
-            }
+          const enteredKey = loginPassword ? loginPassword.value : "";
+          const ok = await verifyAdminKeyOnServer(enteredKey);
+          if (!ok) {
+            if (loginError) loginError.textContent = "Invalid server admin key.";
             if (loginForm) {
               loginForm.classList.remove("shake");
               void loginForm.offsetWidth;
@@ -2984,13 +2993,11 @@
             }
             return;
           }
-          currentUser = match;
-          saveSession(match);
-          if (match.role === "inspector") {
-            window.location.href = "/viewer";
-            return;
-          }
-          applyRole(match.role);
+          adminKey = enteredKey;
+          if (loginPassword) loginPassword.value = "";
+          currentUser = INSPECTOR_ACCOUNT;
+          saveSession(null);
+          applyRole("inspector");
           resetChat();
           hideLoginModal();
         });
@@ -2998,12 +3005,12 @@
 
       if (signoutBtn) {
         signoutBtn.addEventListener("click", () => {
+          adminKey = "";
           currentUser = null;
           saveSession(null);
           resetChat();
           if (profilePopover) profilePopover.hidden = true;
           if (profileBtn) profileBtn.setAttribute("aria-expanded", "false");
-          if (loginEmail) loginEmail.value = "";
           if (loginPassword) loginPassword.value = "";
           showLoginModal();
         });
@@ -3063,21 +3070,18 @@
 
       setProtected(true);
       currentUser = loadSession();
-      if (currentUser) {
-        if (currentUser.role === "inspector") {
-          window.location.href = "/viewer";
-          return;
-        }
+      if (currentUser && currentUser.role !== "inspector") {
         if (getUserPolicy(currentUser.session_id).chatDenied) {
           currentUser = null;
           saveSession(null);
           showLoginModal();
-          if (loginError) loginError.textContent = "Access denied. Your chat access has been suspended — please contact the Security Inspector (Navadeep Chandanam).";
+          if (loginError) loginError.textContent = "Profile marked suspended in browser UI settings.";
         } else {
-          applyRole(currentUser.role);
+          applyRole("user");
           hideLoginModal();
         }
       } else {
+        currentUser = null;
         showLoginModal();
       }
       renderScenarios();
