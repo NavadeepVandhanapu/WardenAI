@@ -29,6 +29,7 @@ app.include_router(demo_router)
 
 class ChatRequest(BaseModel):
     user_message: str = Field(max_length=20000)
+    # Trusted provenance list: only a trusted backend holding WARDEN_ADMIN_KEY may set attachments.
     attachments: list[str] = Field(default_factory=list)
     documents: list[Annotated[str, StringConstraints(max_length=50000)]] = Field(
         default_factory=list,
@@ -42,6 +43,7 @@ def chat(
     request: ChatRequest,
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
 ) -> Any:
+    """Run protected pipeline. Requires X-Warden-Key; only a trusted backend may set attachments."""
     if not verify_admin_key(x_warden_key):
         return unauthorized_response()
     logger = VerdictLogger()

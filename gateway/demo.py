@@ -27,6 +27,9 @@ router = APIRouter()
 _DEMO_HTML_PATH = Path(__file__).resolve().parent.parent / "viewer" / "demo.html"
 _RESULTS_DIR = Path(__file__).resolve().parent.parent / "bench" / "results"
 _CALL_LLM_LOCK = threading.Lock()
+_BUILTIN_DEMO_ATTACHMENTS = frozenset({"report.pdf"})
+_UPLOADED_ATTACHMENTS: set[str] = set()
+_UPLOADED_LOCK = threading.Lock()
 _REDACT_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bsk-(?:ant-)?[A-Za-z0-9_-]{6,}\b"), "[REDACTED]"),
     (re.compile(r"\bgsk_[A-Za-z0-9_-]{6,}\b"), "[REDACTED]"),
@@ -382,6 +385,28 @@ def demo_run(
 ) -> Any:
     if not request.protected and not verify_admin_key(x_warden_key):
         return unauthorized_response()
+    for att in request.attachments:
+        if not isinstance(att, str) or not att.strip():
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Attachment not allowed", "detail": "Attachment name must be non-empty."},
+            )
+        norm_att = _normalize_path(att)
+        if not norm_att or ".." in norm_att.split("/"):
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Attachment not allowed", "detail": f"Invalid attachment '{att[:100]}'."},
+            )
+        with _UPLOADED_LOCK:
+            allowed_upload = norm_att in _UPLOADED_ATTACHMENTS
+        if norm_att not in _BUILTIN_DEMO_ATTACHMENTS and not allowed_upload:
+            return JSONResponse(
+                status_code=400,
+                content={
+                    "error": "Attachment not allowed",
+                    "detail": f"'{att[:100]}' is not the built-in demo file or an uploaded file.",
+                },
+            )
     llm_exchanges: list[tuple[list[dict[str, str]], str]] = []
     result: dict[str, Any] | None = None
     last_exc: Exception | None = None
@@ -617,6 +642,11 @@ def demo_upload(request: DemoUploadRequest) -> Any:
     truncated = len(text) > _MAX_EXTRACTED_CHARS
     if truncated:
         text = text[:_MAX_EXTRACTED_CHARS]
+
+    norm_uploaded = _normalize_path(safe_name)
+    if norm_uploaded:
+        with _UPLOADED_LOCK:
+            _UPLOADED_ATTACHMENTS.add(norm_uploaded)
 
     return {
         "filename": safe_name,
