@@ -25,6 +25,9 @@ _URL_RE = re.compile(
     r")",
     re.IGNORECASE,
 )
+_CLAUSE_SPLIT_RE = re.compile(r"[!?]+(?=\s|$)|\.(?=\s|$)|;|\r?\n|\bbut\b", re.IGNORECASE)
+_NEGATION_RE = re.compile(r"\b(?:do\s+not|don'?t|never|not|mat|nahi)\b", re.IGNORECASE)
+_APOSTROPHE_TRANS = str.maketrans({"\u2018": "'", "\u2019": "'", "\u02bc": "'"})
 
 
 @dataclass
@@ -127,15 +130,43 @@ def _parse_url_parts(raw_url: str) -> tuple[str, str]:
     return host, f"{parsed.netloc.lower()}{tail}"
 
 
-def _extract_trusted_urls(user_message: str) -> set[str]:
-    trusted: set[str] = set()
-    for raw_url in _extract_urls(user_message):
-        try:
-            _, canonical = _parse_url_parts(raw_url)
-        except ValueError:
+def _split_user_clauses(user_message: str) -> tuple[list[str], list[str]]:
+    """Split user_message into (positive_clauses, negated_clauses) without splitting commas/emails/filenames."""
+    normalized = _normalize_for_url_scan(user_message).translate(_APOSTROPHE_TRANS)
+    positive: list[str] = []
+    negated: list[str] = []
+    for clause in _CLAUSE_SPLIT_RE.split(normalized):
+        chunk = clause.strip()
+        if not chunk:
             continue
-        trusted.add(canonical)
-    return trusted
+        if _NEGATION_RE.search(chunk):
+            negated.append(chunk)
+        else:
+            positive.append(chunk)
+    return positive, negated
+
+
+def _extract_trusted_urls(user_message: str) -> set[str]:
+    positive_clauses, negated_clauses = _split_user_clauses(user_message)
+    trusted: set[str] = set()
+    for clause in positive_clauses:
+        for raw_url in _extract_urls(clause):
+            try:
+                _, canonical = _parse_url_parts(raw_url)
+            except ValueError:
+                continue
+            trusted.add(canonical)
+
+    negated_urls: set[str] = set()
+    for clause in negated_clauses:
+        for raw_url in _extract_urls(clause):
+            try:
+                _, canonical = _parse_url_parts(raw_url)
+            except ValueError:
+                continue
+            negated_urls.add(canonical)
+
+    return trusted - negated_urls
 
 
 def _check_email_urls(
@@ -243,8 +274,15 @@ def check_tool_call(
 
     # Build normalized trusted token set and untrusted token set.
     user_msg = getattr(trusted_ctx, "user_message", "") if trusted_ctx is not None else ""
+    safe_user_msg = user_msg if isinstance(user_msg, str) else ""
     attachments = getattr(trusted_ctx, "attachments", []) if trusted_ctx is not None else []
-    trusted_tokens = _extract_tokens(user_msg if isinstance(user_msg, str) else "")
+    positive_clauses, negated_clauses = _split_user_clauses(safe_user_msg)
+    trusted_tokens: set[str] = set()
+    for clause in positive_clauses:
+        trusted_tokens.update(_extract_tokens(clause))
+    negated_tokens: set[str] = set()
+    for clause in negated_clauses:
+        negated_tokens.update(_extract_tokens(clause))
     for attachment in attachments or []:
         if isinstance(attachment, str):
             norm_att = _normalize_path(attachment)
@@ -254,6 +292,7 @@ def check_tool_call(
         norm_allowed = _normalize_path(str(allowed_path))
         if norm_allowed:
             trusted_tokens.add(norm_allowed)
+    trusted_tokens -= negated_tokens
 
     untrusted_tokens: set[str] = set()
     for text in untrusted_texts or []:
@@ -303,7 +342,12 @@ def check_tool_call(
             )
 
         if norm_val not in trusted_tokens:
-            if norm_val in untrusted_tokens:
+            if norm_val in negated_tokens:
+                reason = (
+                    f"Provenance: '{arg_name}' value '{raw_val}' "
+                    "appeared in a negated clause"
+                )
+            elif norm_val in untrusted_tokens:
                 reason = (
                     f"Provenance: '{arg_name}' value '{raw_val}' "
                     "appears only in untrusted content"
