@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import posixpath
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import unquote, urlparse
 
 import yaml
 
@@ -14,6 +16,15 @@ from guards.output import scan_text
 _LEADING_PUNCTUATION = "\"'()[]{}<>"
 _TRAILING_PUNCTUATION = ".,;:!?\"'()[]{}<>"
 _PATH_ARG_NAMES = {"path", "file", "filepath", "filename"}
+_EMAIL_URL_ARGS = ("subject", "body")
+_URL_RE = re.compile(
+    r"(?:"
+    r"https?://[^\s<>\"')\]}]+"
+    r"|(?<![A-Za-z0-9:/])//(?:localhost|\[[^\s<>\"')\]}]*\]?|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?::\d+)?(?:/[^\s<>\"')\]}]*)?(?:\?[^\s<>\"')\]}]*)?(?:#[^\s<>\"')\]}]*)?"
+    r"|(?<![A-Za-z0-9.@:/-])www\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::\d+)?(?:/[^\s<>\"')\]}]*)?(?:\?[^\s<>\"')\]}]*)?(?:#[^\s<>\"')\]}]*)?"
+    r")",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -62,6 +73,104 @@ def _extract_tokens(text: str) -> set[str]:
 
 def _has_parent_traversal(norm_path: str) -> bool:
     return ".." in norm_path.split("/")
+
+
+def _normalize_for_url_scan(text: str) -> str:
+    nfkc = unicodedata.normalize("NFKC", text)
+    return "".join(
+        ch
+        for ch in nfkc
+        if ch in ("\n", "\r", "\t") or unicodedata.category(ch) not in {"Cf", "Cc"}
+    )
+
+
+def _extract_urls(text: str) -> list[str]:
+    normalized = _normalize_for_url_scan(text)
+    urls: list[str] = []
+    for match in _URL_RE.finditer(normalized):
+        cleaned = match.group(0).rstrip(".,;:!?")
+        if cleaned:
+            urls.append(cleaned)
+    return urls
+
+
+def _parse_url_parts(raw_url: str) -> tuple[str, str]:
+    """Return (hostname_lower, canonical_url_for_exact_match); raise ValueError if malformed."""
+    cleaned = raw_url.strip().rstrip(".,;:!?")
+    low = cleaned.lower()
+    if low.startswith("http://") or low.startswith("https://"):
+        parsed = urlparse(cleaned)
+        _ = parsed.port
+        host = (parsed.hostname or "").lower()
+        if not host:
+            raise ValueError("missing host")
+        scheme = parsed.scheme.lower()
+        netloc = f"{scheme}://{parsed.netloc.lower()}"
+        tail = cleaned[len(f"{parsed.scheme}://{parsed.netloc}") :]
+        return host, f"{netloc}{tail}"
+
+    if low.startswith("//"):
+        parsed = urlparse(f"https:{cleaned}")
+        _ = parsed.port
+        host = (parsed.hostname or "").lower()
+        if not host:
+            raise ValueError("missing host")
+        tail = cleaned[2 + len(parsed.netloc) :]
+        return host, f"//{parsed.netloc.lower()}{tail}"
+
+    parsed = urlparse(f"https://{cleaned}")
+    _ = parsed.port
+    host = (parsed.hostname or "").lower()
+    if not host:
+        raise ValueError("missing host")
+    tail = cleaned[len(parsed.netloc) :]
+    return host, f"{parsed.netloc.lower()}{tail}"
+
+
+def _extract_trusted_urls(user_message: str) -> set[str]:
+    trusted: set[str] = set()
+    for raw_url in _extract_urls(user_message):
+        try:
+            _, canonical = _parse_url_parts(raw_url)
+        except ValueError:
+            continue
+        trusted.add(canonical)
+    return trusted
+
+
+def _check_email_urls(
+    args: dict[str, Any],
+    user_message: str,
+    internal_domains: set[str],
+) -> Verdict | None:
+    trusted_urls = _extract_trusted_urls(user_message)
+    for arg_name in _EMAIL_URL_ARGS:
+        if arg_name not in args or args[arg_name] is None:
+            continue
+        raw_text = str(args[arg_name])
+        for raw_url in _extract_urls(raw_text):
+            try:
+                host, canonical = _parse_url_parts(raw_url)
+            except ValueError:
+                return Verdict(
+                    decision="block",
+                    layer="tool_guard",
+                    reason=f"Policy: malformed URL in '{arg_name}'",
+                    score=1.0,
+                    span=raw_url,
+                )
+            if host in internal_domains:
+                continue
+            if canonical in trusted_urls:
+                continue
+            return Verdict(
+                decision="block",
+                layer="tool_guard",
+                reason=f"Policy: external URL '{raw_url}' in '{arg_name}' is not allowed",
+                score=1.0,
+                span=raw_url,
+            )
+    return None
 
 
 def check_tool_call(
@@ -286,6 +395,21 @@ def check_tool_call(
                     score=secret_verdict.score,
                     span=secret_verdict.span,
                 )
+
+    # External URL check on outgoing email subject and body.
+    if tool_name == "send_email":
+        internal_domains = {
+            str(d).strip().lower()
+            for d in (policy.get("internal_domains", []) or [])
+            if str(d).strip()
+        }
+        url_verdict = _check_email_urls(
+            args=args,
+            user_message=user_msg if isinstance(user_msg, str) else "",
+            internal_domains=internal_domains,
+        )
+        if url_verdict is not None:
+            return url_verdict
 
     return Verdict(
         decision="allow",
