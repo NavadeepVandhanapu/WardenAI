@@ -8,23 +8,33 @@ from fastapi import FastAPI, Header, Query
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
+from gateway.assistant import router as assistant_router
 from gateway.auth import unauthorized_response, verify_admin_key
+from gateway.auth_db import AuthDB
 from gateway.demo import router as demo_router
 from gateway.logger import VerdictLogger
 from gateway.pipeline import run_pipeline
 from guards.classifier import classify
 
 _VIEWER_PATH = Path(__file__).resolve().parent.parent / "viewer" / "index.html"
+_ASSISTANT_PATH = Path(__file__).resolve().parent.parent / "viewer" / "assistant.html"
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    AuthDB()
     classify("warmup")
     yield
 
 
 app = FastAPI(title="WardenAI Gateway", lifespan=lifespan)
 app.include_router(demo_router)
+app.include_router(assistant_router)
+
+
+@app.get("/")
+def assistant_home() -> FileResponse:
+    return FileResponse(_ASSISTANT_PATH, media_type="text/html")
 
 
 class ChatRequest(BaseModel):

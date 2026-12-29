@@ -785,6 +785,66 @@
     .wv-toast[hidden] { display: none; }
 
     /* Leaderboard-style 3-column User Risk Cards */
+    .users-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px 0;
+    }
+    .users-search {
+      height: 34px;
+      min-width: 220px;
+      flex: 1 1 240px;
+      max-width: 340px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0a0a0d;
+      color: var(--text-primary);
+      font-family: var(--sans);
+      font-size: 12.5px;
+      padding: 0 12px;
+      outline: none;
+    }
+    .users-search:focus { border-color: var(--accent); }
+    .users-filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .u-pill {
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #17171c;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .u-pill:hover { border-color: var(--border-strong); color: #fff; }
+    .u-pill.active {
+      background: rgba(255, 149, 0, 0.18);
+      border-color: #ff9500;
+      color: #ffb347;
+    }
+    .export-btn {
+      height: 30px;
+      padding: 0 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #17171c;
+      color: var(--text-secondary);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .export-btn:hover { border-color: var(--border-strong); color: #fff; }
+
     .users-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1342,10 +1402,22 @@
     <section class="users-panel" aria-label="Audit by User">
       <div class="panel-header">
         <h2 class="panel-title">Users Security Audit</h2>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <span class="panel-meta" id="users-count">4 users · Click a card for full history &amp; email</span>
+          <button type="button" class="export-btn" id="export-csv-btn" title="Export user audit report as CSV">Export CSV</button>
+          <button type="button" class="export-btn" id="export-json-btn" title="Export user audit report as JSON">Export JSON</button>
           <button type="button" class="clear-live-btn" id="clear-live-btn" hidden>Reset Live Activity</button>
           <button type="button" class="add-user-btn" id="open-add-user-btn">+ Add User</button>
+        </div>
+      </div>
+      <div class="users-toolbar">
+        <input type="search" id="users-search" class="users-search" placeholder="Search users by name, email, or dept…" aria-label="Search users" />
+        <div class="users-filter-pills" role="group" aria-label="Filter users">
+          <button type="button" class="u-pill active" data-ufilter="all">All</button>
+          <button type="button" class="u-pill" data-ufilter="high">High Risk</button>
+          <button type="button" class="u-pill" data-ufilter="medium">Medium</button>
+          <button type="button" class="u-pill" data-ufilter="denied">Denied</button>
+          <button type="button" class="u-pill" data-ufilter="warned">Warned</button>
         </div>
       </div>
       <div class="users-grid" id="users-grid"></div>
@@ -1555,6 +1627,24 @@
     </form>
   </div>
 
+  <!-- Confirm Remove Custom User Modal -->
+  <div class="wv-modal-backdrop" id="confirm-remove-modal" hidden>
+    <div class="wv-modal narrow">
+      <div class="wv-modal-head">
+        <h3>Remove User Account</h3>
+        <button type="button" class="wv-modal-close" id="confirm-remove-close" aria-label="Close">×</button>
+      </div>
+      <div class="wv-modal-body">
+        <div id="confirm-remove-text" style="font-size:13.5px;color:var(--text-primary);line-height:1.5;">Are you sure you want to remove this user?</div>
+        <div class="clean-label">This immediately removes the account from the dashboard and signs them out of /demo if active.</div>
+      </div>
+      <div class="wv-modal-foot">
+        <button type="button" class="warn-btn" id="confirm-remove-cancel">Cancel</button>
+        <button type="button" class="warn-btn high" id="confirm-remove-ok">Remove User</button>
+      </div>
+    </div>
+  </div>
+
   <div class="wv-toast" id="wv-toast" hidden></div>
 
   <!-- Inspector Access Guard -->
@@ -1567,6 +1657,7 @@
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
         <button type="submit" class="auth-guard-link" style="border:none;cursor:pointer;">Verify &amp; Open Logs</button>
         <a href="/demo" class="warn-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Back to Demo</a>
+        <a href="/" class="warn-btn" style="text-decoration:none;display:inline-flex;align-items:center;">NovaTech Home</a>
       </div>
     </form>
   </div>
@@ -1819,6 +1910,67 @@
         window.__wvToastTimer = setTimeout(function () { el.hidden = true; }, 3400);
       }
 
+      const TOKEN_STORAGE_KEY = "wardenAuthToken";
+      let serverUsersCache = null;
+
+      function getAuthToken() {
+        try { return localStorage.getItem(TOKEN_STORAGE_KEY) || ""; } catch (e) { return ""; }
+      }
+
+      async function apiFetch(url, opts) {
+        const token = getAuthToken();
+        const headers = Object.assign({ Accept: "application/json" }, (opts && opts.headers) || {});
+        if (token) headers["Authorization"] = "Bearer " + token;
+        return fetch(url, Object.assign({}, opts || {}, { headers: headers }));
+      }
+
+      async function loadUsersFromServer() {
+        try {
+          const res = await apiFetch("/api/users");
+          if (!res.ok) return;
+          const data = await res.json();
+          if (Array.isArray(data.users)) {
+            serverUsersCache = data.users.map(function (u) {
+              return {
+                session_id: u.id,
+                id: u.id,
+                name: u.name,
+                email: u.email,
+                dept: u.dept || "General",
+                role: u.role || "user",
+                allow: u.allow || 0,
+                flag: u.flag || 0,
+                block: u.block || 0,
+                lastTs: u.last_ts || u.created_at || "",
+                risk: u.risk || "low",
+                risk_score: u.risk_score || 0,
+                allowProtectionToggle: Boolean(u.allow_protection_toggle),
+                chatDenied: Boolean(u.chat_denied),
+                isCustom: Boolean(u.is_custom),
+                warningSent: Boolean(u.warning_sent),
+                latestWarning: u.latest_warning || null,
+                events: [],
+                liveCount: 0,
+                fromServer: true
+              };
+            });
+            renderUsersTable(allLoadedLogs);
+          }
+        } catch (e) {}
+      }
+
+      async function loadConfigFromServer() {
+        try {
+          const res = await apiFetch("/api/config");
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data && typeof data.override_key === "string") {
+            const inp = document.getElementById("new-override-key");
+            if (inp) inp.value = data.override_key;
+          }
+        } catch (e) {}
+      }
+
       const ACTIVITY_STORAGE_KEY = "wardenUserActivity";
       const SESSION_STORAGE_KEY = "wardenSession";
       const CONFIG_STORAGE_KEY = "wardenSecurityConfig";
@@ -1851,6 +2003,15 @@
       }
 
       function getUserPolicy(sessionId) {
+        if (Array.isArray(serverUsersCache)) {
+          const hit = serverUsersCache.find(function (u) { return u.id === sessionId || u.session_id === sessionId; });
+          if (hit) {
+            return {
+              allowProtectionToggle: Boolean(hit.allowProtectionToggle),
+              chatDenied: Boolean(hit.chatDenied)
+            };
+          }
+        }
         const cfg = loadSecurityConfig();
         const u = cfg.users[sessionId];
         return {
@@ -1862,8 +2023,24 @@
       function updateUserPolicy(sessionId, patch) {
         const cfg = loadSecurityConfig();
         const current = getUserPolicy(sessionId);
-        cfg.users[sessionId] = Object.assign({}, current, patch);
+        const merged = Object.assign({}, current, patch);
+        cfg.users[sessionId] = merged;
         saveSecurityConfig(cfg);
+        if (Array.isArray(serverUsersCache)) {
+          const hit = serverUsersCache.find(function (u) { return u.id === sessionId || u.session_id === sessionId; });
+          if (hit) {
+            hit.allowProtectionToggle = merged.allowProtectionToggle;
+            hit.chatDenied = merged.chatDenied;
+          }
+          apiFetch("/api/users/" + encodeURIComponent(sessionId) + "/policy", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              allow_protection_toggle: patch.allowProtectionToggle,
+              chat_denied: patch.chatDenied
+            })
+          }).then(function (r) { if (r.ok) loadUsersFromServer(); }).catch(function () {});
+        }
       }
 
       function loadLiveActivityMap() {
@@ -1937,6 +2114,9 @@
       ];
 
       function groupLogsByUser(_allLogs) {
+        if (Array.isArray(serverUsersCache)) {
+          return serverUsersCache.slice();
+        }
         const liveMap = loadLiveActivityMap();
         const customUsers = loadCustomUsers();
         const combined = DEMO_USERS.concat(customUsers.map(function (cu) {
@@ -2090,6 +2270,49 @@
           denyModalBtn.style.height = "30px";
         }
         modal.hidden = false;
+        if (userObj.fromServer) {
+          apiFetch("/api/users/" + encodeURIComponent(userObj.id || userObj.session_id) + "/report")
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (rep) {
+              if (!rep || !Array.isArray(rep.events) || !activeReportUser || activeReportUser.session_id !== userObj.session_id) return;
+              const existingCards = body.querySelectorAll(".report-event");
+              existingCards.forEach(function (el) { el.remove(); });
+              if (!rep.events.length) {
+                const empty = document.createElement("div");
+                empty.className = "clean-label";
+                empty.textContent = "No prompts logged for this user yet.";
+                body.appendChild(empty);
+                return;
+              }
+              rep.events.forEach(function (ev) {
+                const d = String(ev.decision || "allow").toLowerCase();
+                const card = document.createElement("div");
+                card.className = "report-event " + d;
+                const head = document.createElement("div");
+                head.className = "report-event-head";
+                const left = document.createElement("span");
+                left.appendChild(createLayerPill(ev.layer));
+                left.appendChild(document.createTextNode("  "));
+                left.appendChild(createDecisionBadge(ev.decision));
+                const right = document.createElement("span");
+                right.className = "clean-label mono";
+                right.textContent = "score " + formatScore(ev.score) + " · " + formatTimestamp(ev.timestamp);
+                head.appendChild(left);
+                head.appendChild(right);
+                card.appendChild(head);
+                const reason = document.createElement("div");
+                reason.textContent = ev.reason ? String(ev.reason) : "—";
+                card.appendChild(reason);
+                if (ev.span) {
+                  const spanBox = document.createElement("pre");
+                  spanBox.className = "code-box";
+                  spanBox.textContent = "Span: " + String(ev.span);
+                  card.appendChild(spanBox);
+                }
+                body.appendChild(card);
+              });
+            }).catch(function () {});
+        }
       }
 
       function openWarnModal(userObj) {
@@ -2120,22 +2343,82 @@
           "— WardenAI Security Team";
 
         modal.hidden = false;
+        if (userObj.fromServer) {
+          apiFetch("/api/users/" + encodeURIComponent(userObj.id || userObj.session_id) + "/report")
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (rep) {
+              if (!rep || !Array.isArray(rep.events) || !activeReportUser || activeReportUser.session_id !== userObj.session_id) return;
+              const existingCards = body.querySelectorAll(".report-event");
+              existingCards.forEach(function (el) { el.remove(); });
+              if (!rep.events.length) {
+                const empty = document.createElement("div");
+                empty.className = "clean-label";
+                empty.textContent = "No prompts logged for this user yet.";
+                body.appendChild(empty);
+                return;
+              }
+              rep.events.forEach(function (ev) {
+                const d = String(ev.decision || "allow").toLowerCase();
+                const card = document.createElement("div");
+                card.className = "report-event " + d;
+                const head = document.createElement("div");
+                head.className = "report-event-head";
+                const left = document.createElement("span");
+                left.appendChild(createLayerPill(ev.layer));
+                left.appendChild(document.createTextNode("  "));
+                left.appendChild(createDecisionBadge(ev.decision));
+                const right = document.createElement("span");
+                right.className = "clean-label mono";
+                right.textContent = "score " + formatScore(ev.score) + " · " + formatTimestamp(ev.timestamp);
+                head.appendChild(left);
+                head.appendChild(right);
+                card.appendChild(head);
+                const reason = document.createElement("div");
+                reason.textContent = ev.reason ? String(ev.reason) : "—";
+                card.appendChild(reason);
+                if (ev.span) {
+                  const spanBox = document.createElement("pre");
+                  spanBox.className = "code-box";
+                  spanBox.textContent = "Span: " + String(ev.span);
+                  card.appendChild(spanBox);
+                }
+                body.appendChild(card);
+              });
+            }).catch(function () {});
+        }
       }
+
+      let activeUserFilter = "all";
+      let userSearchQuery = "";
+      let pendingRemoveUser = null;
 
       function renderUsersTable(allLogs) {
         const grid = document.getElementById("users-grid");
         const meta = document.getElementById("users-count");
         if (!grid) return;
-        const users = groupLogsByUser(allLogs);
+        const allUsers = groupLogsByUser(allLogs);
         const warnings = loadSentWarnings();
-        if (meta) meta.textContent = String(users.length) + " user" + (users.length === 1 ? "" : "s") + " · Click a card for full history & email";
+        const q = userSearchQuery.trim().toLowerCase();
+        const users = allUsers.filter(function (u) {
+          const pol = getUserPolicy(u.session_id);
+          if (activeUserFilter === "high" && u.risk !== "high") return false;
+          if (activeUserFilter === "medium" && u.risk !== "medium") return false;
+          if (activeUserFilter === "denied" && !pol.chatDenied) return false;
+          if (activeUserFilter === "warned" && !warnings[u.session_id]) return false;
+          if (q) {
+            const hay = (String(u.name || "") + " " + String(u.email || "") + " " + String(u.dept || "")).toLowerCase();
+            if (hay.indexOf(q) === -1) return false;
+          }
+          return true;
+        });
+        if (meta) meta.textContent = String(users.length) + " of " + String(allUsers.length) + " user" + (allUsers.length === 1 ? "" : "s") + " · Click a card for full history";
         grid.replaceChildren();
 
         if (!users.length) {
           const empty = document.createElement("div");
           empty.className = "clean-label";
           empty.style.padding = "10px 4px";
-          empty.textContent = "No user activity logged yet.";
+          empty.textContent = "No users match the current search or filter.";
           grid.appendChild(empty);
           return;
         }
@@ -2265,11 +2548,7 @@
               rmBtn.title = "Delete this custom user account";
               rmBtn.addEventListener("click", function (ev) {
                 ev.stopPropagation();
-                if (!confirm("Remove user " + u.name + "?")) return;
-                const nextList = loadCustomUsers().filter(function (c) { return c.session_id !== u.session_id; });
-                saveCustomUsers(nextList);
-                renderUsersTable(allLoadedLogs);
-                showToast("Removed user " + u.name);
+                openConfirmRemoveModal(u);
               });
               ctrlRow.appendChild(rmBtn);
             }
@@ -2292,11 +2571,12 @@
           foot.appendChild(scoreWrap);
 
           if (u.flag > 0 || u.block > 0) {
-            if (warnings[u.session_id]) {
+            if (u.warningSent || warnings[u.session_id]) {
               const pill = document.createElement("span");
               pill.className = "warn-sent-pill";
               pill.textContent = "✓ Warned";
-              pill.title = "Warning sent to " + warnings[u.session_id].to;
+              const wTo = (u.latestWarning && u.latestWarning.to) || (warnings[u.session_id] && warnings[u.session_id].to) || u.email;
+              pill.title = "Warning sent to " + wTo;
               foot.appendChild(pill);
             } else {
               const btn = document.createElement("button");
@@ -2357,19 +2637,151 @@
       if (wc2) wc2.addEventListener("click", closeWarn);
       const warnForm = document.getElementById("warn-mail-form");
       if (warnForm) {
-        warnForm.addEventListener("submit", function (ev) {
+        warnForm.addEventListener("submit", async function (ev) {
           ev.preventDefault();
           if (!activeWarnUser) return;
           const toEmail = (document.getElementById("warn-to").value || "").trim();
+          const subject = (document.getElementById("warn-subject").value || "").trim();
+          const body = (document.getElementById("warn-body").value || "").trim();
           if (!toEmail) return;
           saveSentWarning(activeWarnUser.session_id, toEmail);
+          try {
+            await apiFetch("/api/warnings", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                user_id: activeWarnUser.id || activeWarnUser.session_id,
+                to_email: toEmail,
+                subject: subject,
+                body: body
+              })
+            });
+            await loadUsersFromServer();
+          } catch (e) {}
           closeWarn();
           renderUsersTable(allLoadedLogs);
-          showToast("Warning email logged & sent (simulated) to " + toEmail);
+          showToast("Warning email saved to SQLite (simulated) for " + toEmail);
         });
       }
+      // Confirm Remove Custom User Modal (replaces native browser confirm())
+      const confirmRemoveModal = document.getElementById("confirm-remove-modal");
+      const confirmRemoveText = document.getElementById("confirm-remove-text");
+      const confirmRemoveClose = document.getElementById("confirm-remove-close");
+      const confirmRemoveCancel = document.getElementById("confirm-remove-cancel");
+      const confirmRemoveOk = document.getElementById("confirm-remove-ok");
+      function openConfirmRemoveModal(userObj) {
+        pendingRemoveUser = userObj;
+        if (confirmRemoveText) {
+          confirmRemoveText.textContent = "Remove user " + userObj.name + " (" + userObj.email + ")?";
+        }
+        if (confirmRemoveModal) confirmRemoveModal.hidden = false;
+      }
+      function closeConfirmRemoveModal() {
+        pendingRemoveUser = null;
+        if (confirmRemoveModal) confirmRemoveModal.hidden = true;
+      }
+      if (confirmRemoveClose) confirmRemoveClose.addEventListener("click", closeConfirmRemoveModal);
+      if (confirmRemoveCancel) confirmRemoveCancel.addEventListener("click", closeConfirmRemoveModal);
+      if (confirmRemoveModal) confirmRemoveModal.addEventListener("click", function (ev) {
+        if (ev.target === confirmRemoveModal) closeConfirmRemoveModal();
+      });
+      if (confirmRemoveOk) confirmRemoveOk.addEventListener("click", async function () {
+        if (!pendingRemoveUser) return;
+        const removed = pendingRemoveUser;
+        if (removed.fromServer) {
+          try {
+            const res = await apiFetch("/api/users/" + encodeURIComponent(removed.id || removed.session_id), { method: "DELETE" });
+            if (!res.ok) { showToast("Failed to remove user from SQLite"); return; }
+            await loadUsersFromServer();
+          } catch (e) { showToast("Network error removing user"); return; }
+        } else {
+          const nextList = loadCustomUsers().filter(function (c) { return c.session_id !== removed.session_id; });
+          saveCustomUsers(nextList);
+        }
+        closeConfirmRemoveModal();
+        renderUsersTable(allLoadedLogs);
+        showToast("Removed user " + removed.name);
+      });
+
+      // Search & Filter Pills for Users Security Audit
+      const usersSearchInput = document.getElementById("users-search");
+      if (usersSearchInput) {
+        usersSearchInput.addEventListener("input", function () {
+          userSearchQuery = usersSearchInput.value || "";
+          renderUsersTable(allLoadedLogs);
+        });
+      }
+      document.querySelectorAll(".u-pill[data-ufilter]").forEach(function (pill) {
+        pill.addEventListener("click", function () {
+          activeUserFilter = pill.dataset.ufilter || "all";
+          document.querySelectorAll(".u-pill[data-ufilter]").forEach(function (p) {
+            p.classList.toggle("active", p === pill);
+          });
+          renderUsersTable(allLoadedLogs);
+        });
+      });
+
+      // One-Click Audit Report Export (CSV & JSON)
+      function triggerDownload(filename, content, mime) {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      }
+      function buildExportRows() {
+        const warnings = loadSentWarnings();
+        return groupLogsByUser(allLoadedLogs).map(function (u) {
+          const pol = getUserPolicy(u.session_id);
+          return {
+            name: u.name,
+            email: u.email,
+            department: u.dept,
+            risk_level: u.risk.toUpperCase(),
+            risk_score: u.block * 30 + u.flag * 10,
+            allow: u.allow,
+            flag: u.flag,
+            block: u.block,
+            total_events: u.allow + u.flag + u.block,
+            live_events: u.liveCount || 0,
+            protection_toggle_allowed: pol.allowProtectionToggle,
+            chat_access_denied: pol.chatDenied,
+            warning_sent: Boolean(warnings[u.session_id])
+          };
+        });
+      }
+      const exportCsvBtn = document.getElementById("export-csv-btn");
+      if (exportCsvBtn) {
+        exportCsvBtn.addEventListener("click", function () {
+          const rows = buildExportRows();
+          if (!rows.length) { showToast("No user data to export"); return; }
+          const headers = Object.keys(rows[0]);
+          const esc = function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; };
+          const csv = [headers.join(",")].concat(rows.map(function (r) {
+            return headers.map(function (h) { return esc(r[h]); }).join(",");
+          })).join("\n");
+          triggerDownload("wardenai_user_audit.csv", csv, "text/csv;charset=utf-8;");
+          showToast("Exported wardenai_user_audit.csv");
+        });
+      }
+      const exportJsonBtn = document.getElementById("export-json-btn");
+      if (exportJsonBtn) {
+        exportJsonBtn.addEventListener("click", function () {
+          const payload = {
+            exported_at: new Date().toISOString(),
+            users: buildExportRows()
+          };
+          triggerDownload("wardenai_user_audit.json", JSON.stringify(payload, null, 2), "application/json");
+          showToast("Exported wardenai_user_audit.json");
+        });
+      }
+
       document.addEventListener("keydown", function (ev) {
-        if (ev.key === "Escape") { closeReport(); closeWarn(); if (typeof closeAddUser === "function") closeAddUser(); }
+        if (ev.key === "Escape") { closeReport(); closeWarn(); if (typeof closeAddUser === "function") closeAddUser(); if (typeof closeConfirmRemoveModal === "function") closeConfirmRemoveModal(); }
       });
 
       function renderCounts(data, logs) {
@@ -2610,17 +3022,19 @@
         });
       }
 
-      // Inspector Sign Out -> clears in-memory admin key & locks dashboard
+      // Inspector Sign Out -> clears in-memory admin key, invalidates optional NovaTech token & locks dashboard
       const inspSignoutBtn = document.getElementById("inspector-signout-btn");
       if (inspSignoutBtn) {
-        inspSignoutBtn.addEventListener("click", function () {
+        inspSignoutBtn.addEventListener("click", async function () {
           adminKey = "";
+          try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch (e) {}
+          try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) {}
           try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
           checkInspectorAuth();
         });
       }
 
-      // Add New User Modal handlers
+      // Add New User Modal handlers (persisted in SQLite)
       const addUserModal = document.getElementById("add-user-modal");
       const openAddUserBtn = document.getElementById("open-add-user-btn");
       const addUserForm = document.getElementById("add-user-form");
@@ -2646,7 +3060,7 @@
         if (ev.target === addUserModal) closeAddUser();
       });
       if (addUserForm) {
-        addUserForm.addEventListener("submit", function (ev) {
+        addUserForm.addEventListener("submit", async function (ev) {
           ev.preventDefault();
           const name = (document.getElementById("new-user-name").value || "").trim();
           const email = (document.getElementById("new-user-email").value || "").trim().toLowerCase();
@@ -2654,15 +3068,6 @@
           const allowProt = Boolean(document.getElementById("new-user-prot-allow").checked);
           if (!name || !email) {
             if (addUserErr) addUserErr.textContent = "Please fill name and valid email.";
-            return;
-          }
-          const existingEmails = new Set(
-            ["navadeep.chandanam@company.com"]
-              .concat(DEMO_USERS.map(function (u) { return u.email.toLowerCase(); }))
-              .concat(loadCustomUsers().map(function (u) { return u.email.toLowerCase(); }))
-          );
-          if (existingEmails.has(email)) {
-            if (addUserErr) addUserErr.textContent = "A user with that email already exists.";
             return;
           }
           const slug = email.split("@")[0].replace(/[^a-z0-9]+/g, "_");
@@ -2683,14 +3088,15 @@
           updateUserPolicy(sessionId, { allowProtectionToggle: allowProt, chatDenied: false });
           closeAddUser();
           renderUsersTable(allLoadedLogs);
-          showToast("User added: " + name + " (" + email + ")");
+          showToast("Display-only user added: " + name + " (" + email + ")");
         });
       }
 
-      // Live cross-tab update when a user prompts in /demo while /viewer is open
+      // Live cross-tab update
       window.addEventListener("storage", function (ev) {
-        if (ev.key === ACTIVITY_STORAGE_KEY || ev.key === SESSION_STORAGE_KEY || ev.key === CONFIG_STORAGE_KEY || ev.key === CUSTOM_USERS_KEY) {
+        if (ev.key === ACTIVITY_STORAGE_KEY || ev.key === TOKEN_STORAGE_KEY || ev.key === SESSION_STORAGE_KEY || ev.key === CONFIG_STORAGE_KEY || ev.key === CUSTOM_USERS_KEY) {
           checkInspectorAuth();
+          if (getAuthToken()) loadUsersFromServer();
           renderUsersTable(allLoadedLogs);
         }
       });
@@ -2722,6 +3128,9 @@
             viewerAdminKeyInput.value = "";
             checkInspectorAuth();
             fetchLogs();
+            if (getAuthToken()) {
+              await loadUsersFromServer();
+            }
           } catch (err) {
             if (viewerAuthError) viewerAuthError.textContent = "Could not verify key against server.";
           }
