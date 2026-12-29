@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import base64
 import io
+import hmac
+import os
 from pathlib import Path
 import re
 import threading
@@ -15,6 +17,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from gateway.auth import unauthorized_response, verify_admin_key
+from gateway.auth_db import AuthDB, DEFAULT_OVERRIDE_KEY
 from gateway.logger import VerdictLogger
 from gateway.pipeline import run_pipeline
 from gateway.verdict import Verdict
@@ -396,12 +399,29 @@ def demo_auth_verify(
     return {"ok": True, "role": "inspector"}
 
 
+def _verify_override_or_admin_key(provided_key: str | None) -> bool:
+    if verify_admin_key(provided_key):
+        return True
+    if not isinstance(provided_key, str) or not provided_key.strip():
+        return False
+    expected = AuthDB().get_override_key().strip()
+    env_override = os.getenv("WARDEN_OVERRIDE_KEY", "").strip()
+    if not expected or (expected == DEFAULT_OVERRIDE_KEY and env_override != DEFAULT_OVERRIDE_KEY):
+        return False
+    if len(expected) < 8 and not env_override:
+        return False
+    return hmac.compare_digest(
+        provided_key.strip().encode("utf-8"),
+        expected.encode("utf-8"),
+    )
+
+
 @router.post("/demo/run")
 def demo_run(
     request: DemoRunRequest,
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
 ) -> Any:
-    if not request.protected and not verify_admin_key(x_warden_key):
+    if not request.protected and not _verify_override_or_admin_key(x_warden_key):
         return unauthorized_response()
     for att in request.attachments:
         if not isinstance(att, str) or not att.strip():
