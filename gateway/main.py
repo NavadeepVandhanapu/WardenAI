@@ -16,6 +16,7 @@ from gateway.logger import VerdictLogger
 from gateway.pipeline import _RBAC_POLICY_PATH, run_pipeline
 from guards.access import UserIdentity
 from guards.classifier import classify
+from gateway.approvals import router as approvals_router
 from guards.rag import prepare_endpoint_retrieved_documents
 from guards.session import SessionStore, resolve_or_create_conversation
 from victim.fake_tools import FILES as _FAKE_FILES
@@ -35,6 +36,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="WardenAI Gateway", lifespan=lifespan)
 app.include_router(demo_router)
 app.include_router(assistant_router)
+app.include_router(approvals_router)
 
 
 @app.get("/")
