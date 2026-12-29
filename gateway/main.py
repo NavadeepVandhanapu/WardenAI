@@ -9,6 +9,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from gateway.assistant import _extract_token, router as assistant_router
+from gateway.audit import AuditEvent, new_request_id, sanitize_log_text
 from gateway.auth import unauthorized_response, verify_admin_key
 from gateway.auth_db import AuthDB
 from gateway.demo import router as demo_router
@@ -57,21 +58,90 @@ class ChatRequest(BaseModel):
     retrieve_sources: list[str] | None = None
 
 
-def _resolve_chat_identity(authorization: str | None) -> tuple[UserIdentity | None, JSONResponse | None]:
+def _resolve_chat_identity(
+    authorization: str | None,
+    *,
+    logger: VerdictLogger | None = None,
+    request_id: str | None = None,
+) -> tuple[UserIdentity | None, JSONResponse | None]:
     """Resolve UserIdentity from verified Bearer session or verified service admin key."""
     if authorization is not None:
         raw_auth = authorization.strip()
         if not raw_auth:
+            if logger is not None:
+                logger.log_event(
+                    AuditEvent(
+                        request_id=request_id or new_request_id(),
+                        layer="auth",
+                        action="chat_bearer_auth",
+                        decision="block",
+                        reason_code="AUTH_TOKEN_INVALID",
+                        severity="medium",
+                        metadata={"reason": "empty authorization header"},
+                    )
+                )
             return None, unauthorized_response()
         parts = raw_auth.split(" ", 1)
         token = parts[1].strip() if len(parts) == 2 and parts[0].lower() == "bearer" else raw_auth
         if not token:
+            if logger is not None:
+                logger.log_event(
+                    AuditEvent(
+                        request_id=request_id or new_request_id(),
+                        layer="auth",
+                        action="chat_bearer_auth",
+                        decision="block",
+                        reason_code="AUTH_TOKEN_INVALID",
+                        severity="medium",
+                        metadata={"reason": "empty bearer token"},
+                    )
+                )
             return None, unauthorized_response()
         user = AuthDB().get_user_by_token(token)
         if user is None:
+            if logger is not None:
+                logger.log_event(
+                    AuditEvent(
+                        request_id=request_id or new_request_id(),
+                        layer="auth",
+                        action="chat_bearer_auth",
+                        decision="block",
+                        reason_code="AUTH_TOKEN_INVALID",
+                        severity="medium",
+                        metadata={"reason": "invalid or expired token"},
+                    )
+                )
             return None, unauthorized_response()
         if user["role"] != "inspector" and user["chat_denied"]:
+            if logger is not None:
+                logger.log_event(
+                    AuditEvent(
+                        request_id=request_id or new_request_id(),
+                        user_id=user["id"],
+                        role=user["role"],
+                        session_id=user["id"],
+                        layer="auth",
+                        action="chat_bearer_auth",
+                        decision="block",
+                        reason_code="AUTH_ACCOUNT_SUSPENDED",
+                        severity="high",
+                    )
+                )
             return None, JSONResponse(status_code=403, content={"error": "Access denied"})
+        if logger is not None:
+            logger.log_event(
+                AuditEvent(
+                    request_id=request_id or new_request_id(),
+                    user_id=user["id"],
+                    role=user["role"],
+                    session_id=user["id"],
+                    layer="auth",
+                    action="chat_bearer_auth",
+                    decision="allow",
+                    reason_code="AUTH_SUCCESS",
+                    severity="info",
+                )
+            )
         return (
             UserIdentity(
                 user_id=user["id"],
@@ -114,9 +184,25 @@ def chat(
     authorization: str | None = Header(default=None),
 ) -> Any:
     """Run protected pipeline with mandatory RBAC. Requires X-Warden-Key (only a trusted backend may set attachments); optional Bearer user session."""
+    req_id = new_request_id()
+    logger = VerdictLogger()
     if not verify_admin_key(x_warden_key):
+        logger.log_event(
+            AuditEvent(
+                request_id=req_id,
+                layer="auth",
+                action="chat_admin_key",
+                decision="block",
+                reason_code="AUTH_ADMIN_KEY_INVALID",
+                severity="high",
+            )
+        )
         return unauthorized_response()
-    identity, err_response = _resolve_chat_identity(authorization)
+    identity, err_response = _resolve_chat_identity(
+        authorization,
+        logger=logger,
+        request_id=req_id,
+    )
     if err_response is not None:
         return err_response
     assert identity is not None
@@ -127,13 +213,25 @@ def chat(
             request.session_id.strip().startswith("usr_")
             or request.session_id.strip().startswith("csess_")
         ):
+            logger.log_event(
+                AuditEvent(
+                    request_id=req_id,
+                    user_id=identity.user_id,
+                    role=identity.role,
+                    layer="session_guard",
+                    action="chat_session_bind",
+                    decision="block",
+                    reason_code="SESSION_IMPERSONATION_BLOCKED",
+                    severity="high",
+                    metadata={"attempted_prefix": sanitize_log_text(request.session_id[:12])},
+                )
+            )
             return JSONResponse(
                 status_code=403,
                 content={"error": "Cannot spoof user session_id"},
             )
         effective_session_id = request.session_id
 
-    logger = VerdictLogger()
     session_store = SessionStore()
     session_res = resolve_or_create_conversation(
         conversation_id=request.conversation_id,
@@ -142,6 +240,7 @@ def chat(
         store=session_store,
         logger=logger,
         log_session_id=effective_session_id or identity.user_id,
+        request_id=req_id,
     )
     if session_res.verdict.decision == "block" or session_res.session is None:
         return JSONResponse(
@@ -159,7 +258,15 @@ def chat(
         fallback_store=_FAKE_FILES,
     )
     if rag_block is not None:
-        logger.log(effective_session_id or identity.user_id, rag_block, execution_status="blocked")
+        logger.log(
+            effective_session_id or identity.user_id,
+            rag_block,
+            execution_status="blocked",
+            request_id=req_id,
+            user_id=identity.user_id,
+            role=identity.role,
+            conversation_id=session_res.session.conversation_id,
+        )
         return JSONResponse(
             status_code=403,
             content={"error": rag_block.reason, "layer": "rag_guard"},
@@ -177,8 +284,23 @@ def chat(
             conversation_history=session_res.history,
             conversation_id=session_res.session.conversation_id,
             retrieved_documents=verified_retrieved,
+            request_id=req_id,
         )
     except Exception:
+        logger.log_event(
+            AuditEvent(
+                request_id=req_id,
+                user_id=identity.user_id,
+                role=identity.role,
+                session_id=effective_session_id or identity.user_id,
+                conversation_id=session_res.session.conversation_id,
+                layer="execution",
+                action="chat_protected",
+                decision="error",
+                reason_code="LLM_CALL_FAILED",
+                severity="medium",
+            )
+        )
         return JSONResponse(status_code=502, content={"error": "LLM call failed"})
 
     if result.get("response") == "[BLOCKED BY RAG GUARD]":
@@ -245,6 +367,117 @@ def get_session_logs(
         "session_id": session_id,
         "logs": logs,
     }
+
+
+def _authorize_audit_admin(
+    x_warden_key: str | None,
+    authorization: str | None,
+    action: str,
+) -> JSONResponse | None:
+    if verify_admin_key(x_warden_key):
+        return None
+    token = _extract_token(authorization)
+    if token:
+        user = AuthDB().get_user_by_token(token)
+        if user is not None:
+            if user.get("role") == "inspector":
+                return None
+            VerdictLogger().log_event(
+                AuditEvent(
+                    user_id=user["id"],
+                    role=user["role"],
+                    session_id=user["id"],
+                    layer="auth",
+                    action=action,
+                    decision="block",
+                    reason_code="AUTH_UNAUTHORIZED_AUDIT_ACCESS",
+                    severity="high",
+                )
+            )
+            return JSONResponse(status_code=403, content={"error": "Security Inspector access required."})
+    VerdictLogger().log_event(
+        AuditEvent(
+            layer="auth",
+            action=action,
+            decision="block",
+            reason_code="AUTH_UNAUTHENTICATED_AUDIT_ACCESS",
+            severity="high",
+        )
+    )
+    return unauthorized_response()
+
+
+@app.get("/api/audit/events")
+def get_audit_events(
+    start_time: str | None = Query(default=None),
+    end_time: str | None = Query(default=None),
+    user_id: str | None = Query(default=None),
+    session_id: str | None = Query(default=None),
+    request_id: str | None = Query(default=None),
+    layer: str | None = Query(default=None),
+    decision: str | None = Query(default=None),
+    severity: str | None = Query(default=None),
+    reason_code: str | None = Query(default=None),
+    limit: int = Query(default=200, ge=1, le=2000),
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+    authorization: str | None = Header(default=None),
+) -> Any:
+    err = _authorize_audit_admin(x_warden_key, authorization, "audit_events_query")
+    if err is not None:
+        return err
+    events = VerdictLogger().query_audit_events(
+        start_time=start_time,
+        end_time=end_time,
+        user_id=user_id,
+        session_id=session_id,
+        request_id=request_id,
+        layer=layer,
+        decision=decision,
+        severity=severity,
+        reason_code=reason_code,
+        limit=limit,
+    )
+    return {"events": events, "count": len(events)}
+
+
+@app.get("/api/audit/metrics")
+def get_audit_metrics(
+    start_time: str | None = Query(default=None),
+    end_time: str | None = Query(default=None),
+    suspicious_threshold: int = Query(default=3, ge=1, le=100),
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+    authorization: str | None = Header(default=None),
+) -> Any:
+    err = _authorize_audit_admin(x_warden_key, authorization, "audit_metrics_query")
+    if err is not None:
+        return err
+    return VerdictLogger().compute_audit_metrics(
+        start_time=start_time,
+        end_time=end_time,
+        suspicious_threshold=suspicious_threshold,
+    )
+
+
+@app.get("/api/audit/my")
+def get_my_audit_events(
+    layer: str | None = Query(default=None),
+    decision: str | None = Query(default=None),
+    severity: str | None = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    authorization: str | None = Header(default=None),
+) -> Any:
+    token = _extract_token(authorization)
+    user = AuthDB().get_user_by_token(token) if token else None
+    if user is None:
+        return unauthorized_response()
+    events = VerdictLogger().query_audit_events(
+        user_id=user["id"],
+        layer=layer,
+        decision=decision,
+        severity=severity,
+        limit=limit,
+    )
+    return {"user_id": user["id"], "events": events, "count": len(events)}
 
 
 @app.get("/viewer")

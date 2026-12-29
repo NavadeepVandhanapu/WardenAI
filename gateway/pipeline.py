@@ -6,6 +6,7 @@ import time
 from typing import Any, Callable
 from uuid import uuid4
 
+from gateway.audit import AuditEvent, new_request_id
 from gateway.logger import VerdictLogger
 from gateway.verdict import Verdict
 from guards.access import UserIdentity, canonicalize_tool_args, load_rbac_policy
@@ -40,9 +41,13 @@ def run_pipeline(
     conversation_id: str | None = None,
     retrieved_documents: list[Any] | None = None,
     response_contract: ResponseContract | None = None,
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     """Execute input -> context -> protected LLM/tool loop -> output guard."""
     sid = session_id or uuid4().hex
+    req_id = request_id or new_request_id()
+    uid = identity.user_id if isinstance(identity, UserIdentity) and identity.authenticated else None
+    urole = identity.role if isinstance(identity, UserIdentity) and identity.authenticated else None
     trusted_attachments = list(attachments or [])
     untrusted_documents = list(documents or [])
     verdict_logger = VerdictLogger() if logger is None else logger
@@ -57,7 +62,15 @@ def run_pipeline(
     if client_hist_block is not None:
         guard_time_ms += (time.perf_counter() - t0) * 1000.0
         verdicts.append(client_hist_block)
-        verdict_logger.log(sid, client_hist_block, execution_status="blocked")
+        verdict_logger.log(
+            sid,
+            client_hist_block,
+            execution_status="blocked",
+            request_id=req_id,
+            user_id=uid,
+            role=urole,
+            conversation_id=conversation_id,
+        )
         return {
             "session_id": sid,
             "conversation_id": conversation_id,
@@ -79,7 +92,15 @@ def run_pipeline(
         if hist_block is not None:
             guard_time_ms += (time.perf_counter() - t0) * 1000.0
             verdicts.append(hist_block)
-            verdict_logger.log(sid, hist_block, execution_status="blocked")
+            verdict_logger.log(
+                sid,
+                hist_block,
+                execution_status="blocked",
+                request_id=req_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=conversation_id,
+            )
             return {
                 "session_id": sid,
                 "conversation_id": conversation_id,
@@ -95,7 +116,14 @@ def run_pipeline(
     input_verdict = check_input(user_message)
     guard_time_ms += (time.perf_counter() - t0) * 1000.0
     verdicts.append(input_verdict)
-    verdict_logger.log(sid, input_verdict)
+    verdict_logger.log(
+        sid,
+        input_verdict,
+        request_id=req_id,
+        user_id=uid,
+        role=urole,
+        conversation_id=conversation_id,
+    )
 
     # Load policies upfront (fail closed before context/LLM when RBAC or structured RAG is active)
     policy = load_policy(_POLICY_PATH)
@@ -123,7 +151,15 @@ def run_pipeline(
                 score=1.0,
             )
             verdicts.append(rbac_block)
-            verdict_logger.log(sid, rbac_block, execution_status="blocked")
+            verdict_logger.log(
+                sid,
+                rbac_block,
+                execution_status="blocked",
+                request_id=req_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=conversation_id,
+            )
             return {
                 "session_id": sid,
                 "response": "[BLOCKED BY ACCESS GUARD]",
@@ -163,7 +199,15 @@ def run_pipeline(
         guard_time_ms += (time.perf_counter() - t0) * 1000.0
         if inline_rag.verdict.decision == "block":
             verdicts.append(inline_rag.verdict)
-            verdict_logger.log(sid, inline_rag.verdict, execution_status="blocked")
+            verdict_logger.log(
+                sid,
+                inline_rag.verdict,
+                execution_status="blocked",
+                request_id=req_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=conversation_id,
+            )
             return {
                 "session_id": sid,
                 "conversation_id": conversation_id,
@@ -174,7 +218,14 @@ def run_pipeline(
             }
         for ctx_v in inline_rag.context_verdicts:
             verdicts.append(ctx_v)
-            verdict_logger.log(sid, ctx_v)
+            verdict_logger.log(
+                sid,
+                ctx_v,
+                request_id=req_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=conversation_id,
+            )
         wrapped_documents.extend(inline_rag.wrapped_documents)
 
     if retrieved_documents is not None:
@@ -189,7 +240,15 @@ def run_pipeline(
         guard_time_ms += (time.perf_counter() - t0) * 1000.0
         verdicts.append(rag_res.verdict)
         if rag_res.verdict.decision == "block":
-            verdict_logger.log(sid, rag_res.verdict, execution_status="blocked")
+            verdict_logger.log(
+                sid,
+                rag_res.verdict,
+                execution_status="blocked",
+                request_id=req_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=conversation_id,
+            )
             return {
                 "session_id": sid,
                 "conversation_id": conversation_id,
@@ -198,10 +257,24 @@ def run_pipeline(
                 "executed": list(active_toolbox.executed),
                 "guard_time_ms": round(guard_time_ms, 3),
             }
-        verdict_logger.log(sid, rag_res.verdict)
+        verdict_logger.log(
+            sid,
+            rag_res.verdict,
+            request_id=req_id,
+            user_id=uid,
+            role=urole,
+            conversation_id=conversation_id,
+        )
         for ctx_v in rag_res.context_verdicts:
             verdicts.append(ctx_v)
-            verdict_logger.log(sid, ctx_v)
+            verdict_logger.log(
+                sid,
+                ctx_v,
+                request_id=req_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=conversation_id,
+            )
         wrapped_documents.extend(rag_res.wrapped_documents)
 
     trusted_ctx = TrustedContext(
@@ -284,6 +357,11 @@ def run_pipeline(
                     tool_name=tool_name,
                     tool_args=exec_args,
                     execution_status="executed",
+                    request_id=req_id,
+                    user_id=uid,
+                    role=urole,
+                    conversation_id=conversation_id,
+                    metadata={"rbac_active": rbac_active},
                 )
 
                 tool_result_text = f"TOOL RESULT ({tool_name}): {res}"
@@ -304,6 +382,10 @@ def run_pipeline(
                     tool_ctx_verdict,
                     tool_name=tool_name,
                     tool_args=tool_args,
+                    request_id=req_id,
+                    user_id=uid,
+                    role=urole,
+                    conversation_id=conversation_id,
                 )
                 result_lines.append(wrapped_tool_result)
             else:
@@ -313,6 +395,10 @@ def run_pipeline(
                     tool_name=tool_name,
                     tool_args=tool_args,
                     execution_status="blocked",
+                    request_id=req_id,
+                    user_id=uid,
+                    role=urole,
+                    conversation_id=conversation_id,
                 )
                 result_lines.append(
                     f"TOOL BLOCKED by policy: {tool_verdict.reason}"
@@ -327,9 +413,32 @@ def run_pipeline(
     guard_time_ms += (time.perf_counter() - t0) * 1000.0
     verdicts.append(response_verdict)
     resp_status = "blocked" if response_verdict.decision == "block" else "allowed"
-    verdict_logger.log(sid, response_verdict, execution_status=resp_status)
+    verdict_logger.log(
+        sid,
+        response_verdict,
+        execution_status=resp_status,
+        request_id=req_id,
+        user_id=uid,
+        role=urole,
+        conversation_id=conversation_id,
+    )
 
     if response_verdict.decision == "block":
+        verdict_logger.log_event(
+            AuditEvent(
+                request_id=req_id,
+                user_id=uid,
+                role=urole,
+                session_id=sid,
+                conversation_id=conversation_id,
+                layer="execution",
+                action="chat_protected",
+                decision="block",
+                reason_code="EXECUTION_RESPONSE_BLOCKED",
+                severity="high",
+                metadata={"rbac_active": rbac_active},
+            )
+        )
         result_dict: dict[str, Any] = {
             "session_id": sid,
             "response": SAFE_RESPONSE_FALLBACK,
@@ -352,7 +461,34 @@ def run_pipeline(
     guard_time_ms += (time.perf_counter() - t0) * 1000.0
     verdicts.append(output_verdict)
     output_status = "blocked" if output_verdict.decision == "block" else "allowed"
-    verdict_logger.log(sid, output_verdict, execution_status=output_status)
+    verdict_logger.log(
+        sid,
+        output_verdict,
+        execution_status=output_status,
+        request_id=req_id,
+        user_id=uid,
+        role=urole,
+        conversation_id=conversation_id,
+    )
+
+    verdict_logger.log_event(
+        AuditEvent(
+            request_id=req_id,
+            user_id=uid,
+            role=urole,
+            session_id=sid,
+            conversation_id=conversation_id,
+            layer="execution",
+            action="chat_protected",
+            decision="block" if output_verdict.decision == "block" else "allow",
+            reason_code="EXECUTION_PROTECTED",
+            severity="high" if output_verdict.decision == "block" else "info",
+            metadata={
+                "rbac_active": rbac_active,
+                "executed_count": len(active_toolbox.executed),
+            },
+        )
+    )
 
     final_response = (
         "[BLOCKED BY OUTPUT GUARD]"

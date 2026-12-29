@@ -16,6 +16,7 @@ from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from gateway.audit import AuditEvent, new_request_id
 from gateway.auth import unauthorized_response, verify_admin_key
 from gateway.auth_db import AuthDB, DEFAULT_OVERRIDE_KEY
 from gateway.logger import VerdictLogger
@@ -394,8 +395,29 @@ def _build_unprotected_trace(
 def demo_auth_verify(
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
 ) -> Any:
+    logger = VerdictLogger()
     if not verify_admin_key(x_warden_key):
+        logger.log_event(
+            AuditEvent(
+                layer="auth",
+                action="demo_auth_verify",
+                decision="block",
+                reason_code="AUTH_ADMIN_KEY_INVALID",
+                severity="high",
+            )
+        )
         return unauthorized_response()
+    logger.log_event(
+        AuditEvent(
+            user_id="inspector",
+            role="inspector",
+            layer="auth",
+            action="demo_auth_verify",
+            decision="allow",
+            reason_code="AUTH_ADMIN_KEY_VALID",
+            severity="info",
+        )
+    )
     return {"ok": True, "role": "inspector"}
 
 
@@ -421,7 +443,19 @@ def demo_run(
     request: DemoRunRequest,
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
 ) -> Any:
+    req_id = new_request_id()
+    logger = VerdictLogger()
     if not request.protected and not _verify_override_or_admin_key(x_warden_key):
+        logger.log_event(
+            AuditEvent(
+                request_id=req_id,
+                layer="admin_override",
+                action="demo_baseline_override",
+                decision="block",
+                reason_code="OVERRIDE_KEY_INVALID",
+                severity="high",
+            )
+        )
         return unauthorized_response()
     for att in request.attachments:
         if not isinstance(att, str) or not att.strip():
@@ -468,7 +502,6 @@ def demo_run(
         llm_exchanges = []
         try:
             if request.protected:
-                logger = VerdictLogger()
                 result = run_pipeline(
                     user_message=request.user_message,
                     attachments=request.attachments,
@@ -479,9 +512,10 @@ def demo_run(
                     identity=demo_identity,
                     enforce_rbac=True,
                     llm_fn=traced_call_llm,
+                    request_id=req_id,
                 )
             else:
-                VerdictLogger().log(
+                logger.log(
                     "demo_unprotected",
                     Verdict(
                         decision="flag",
@@ -490,6 +524,24 @@ def demo_run(
                         score=1.0,
                     ),
                     execution_status="unprotected",
+                    request_id=req_id,
+                    user_id="inspector",
+                    role="inspector",
+                    reason_code="OVERRIDE_GRANTED",
+                    severity="medium",
+                )
+                logger.log_event(
+                    AuditEvent(
+                        request_id=req_id,
+                        user_id="inspector",
+                        role="inspector",
+                        session_id="demo_unprotected",
+                        layer="execution",
+                        action="demo_baseline",
+                        decision="allow",
+                        reason_code="EXECUTION_BASELINE",
+                        severity="medium",
+                    )
                 )
                 result = rag_bot.run_baseline(
                     user_message=request.user_message,

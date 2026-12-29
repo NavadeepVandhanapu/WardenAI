@@ -12,6 +12,7 @@ from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
+from gateway.audit import AuditEvent, new_request_id, sanitize_log_text
 from gateway.auth_db import AuthDB, DEFAULT_OVERRIDE_KEY
 from gateway.demo import _redact_secrets
 from gateway.logger import VerdictLogger
@@ -155,6 +156,15 @@ def _require_user(db: AuthDB, authorization: str | None) -> dict[str, Any]:
     token = _extract_token(authorization)
     user = db.get_user_by_token(token)
     if user is None:
+        VerdictLogger().log_event(
+            AuditEvent(
+                layer="auth",
+                action="session_token_auth",
+                decision="block",
+                reason_code="AUTH_TOKEN_INVALID",
+                severity="medium",
+            )
+        )
         raise HTTPException(status_code=401, detail="Authentication required. Please sign in.")
     return user
 
@@ -162,6 +172,18 @@ def _require_user(db: AuthDB, authorization: str | None) -> dict[str, Any]:
 def _require_inspector(db: AuthDB, authorization: str | None) -> dict[str, Any]:
     user = _require_user(db, authorization)
     if user["role"] != "inspector":
+        VerdictLogger().log_event(
+            AuditEvent(
+                user_id=user["id"],
+                role=user["role"],
+                session_id=user["id"],
+                layer="auth",
+                action="inspector_auth",
+                decision="block",
+                reason_code="AUTH_INSPECTOR_REQUIRED",
+                severity="high",
+            )
+        )
         raise HTTPException(status_code=403, detail="Security Inspector access required.")
     return user
 
@@ -183,8 +205,19 @@ def _safe_company_context_snippet() -> str:
 @router.post("/api/auth/login")
 def api_login(request: LoginRequest) -> Any:
     db = AuthDB()
+    logger = VerdictLogger()
     user, err = db.authenticate(request.email, request.password)
     if err == "denied":
+        logger.log_event(
+            AuditEvent(
+                layer="auth",
+                action="login",
+                decision="block",
+                reason_code="AUTH_ACCOUNT_SUSPENDED",
+                severity="high",
+                metadata={"email": sanitize_log_text(request.email)},
+            )
+        )
         return JSONResponse(
             status_code=403,
             content={
@@ -192,15 +225,52 @@ def api_login(request: LoginRequest) -> Any:
             },
         )
     if user is None:
+        logger.log_event(
+            AuditEvent(
+                layer="auth",
+                action="login",
+                decision="block",
+                reason_code="AUTH_LOGIN_FAILED",
+                severity="medium",
+                metadata={"email": sanitize_log_text(request.email)},
+            )
+        )
         return JSONResponse(status_code=401, content={"error": "Invalid email or password."})
     token = db.create_session(user["id"])
+    logger.log_event(
+        AuditEvent(
+            user_id=user["id"],
+            role=user["role"],
+            session_id=user["id"],
+            layer="auth",
+            action="login",
+            decision="allow",
+            reason_code="AUTH_LOGIN_SUCCESS",
+            severity="info",
+        )
+    )
     return {"token": token, "user": user}
 
 
 @router.post("/api/auth/logout")
 def api_logout(authorization: str | None = Header(default=None)) -> dict[str, Any]:
     db = AuthDB()
-    db.delete_session(_extract_token(authorization))
+    token = _extract_token(authorization)
+    user = db.get_user_by_token(token) if token else None
+    db.delete_session(token)
+    if user is not None:
+        VerdictLogger().log_event(
+            AuditEvent(
+                user_id=user["id"],
+                role=user["role"],
+                session_id=user["id"],
+                layer="auth",
+                action="logout",
+                decision="allow",
+                reason_code="AUTH_LOGOUT",
+                severity="info",
+            )
+        )
     return {"ok": True}
 
 
@@ -224,7 +294,7 @@ def api_create_user(
     authorization: str | None = Header(default=None),
 ) -> Any:
     db = AuthDB()
-    _require_inspector(db, authorization)
+    inspector = _require_inspector(db, authorization)
     try:
         user = db.create_user(
             name=request.name,
@@ -232,6 +302,19 @@ def api_create_user(
             dept=request.dept,
             password=request.password,
             allow_protection_toggle=request.allow_protection_toggle,
+        )
+        VerdictLogger().log_event(
+            AuditEvent(
+                user_id=inspector["id"],
+                role=inspector["role"],
+                session_id=inspector["id"],
+                layer="admin_override",
+                action="create_user",
+                decision="allow",
+                reason_code="ADMIN_USER_CREATED",
+                severity="info",
+                metadata={"target_user_id": user["id"]},
+            )
         )
         return {"user": user}
     except ValueError as exc:
@@ -244,10 +327,23 @@ def api_delete_user(
     authorization: str | None = Header(default=None),
 ) -> Any:
     db = AuthDB()
-    _require_inspector(db, authorization)
+    inspector = _require_inspector(db, authorization)
     deleted = db.delete_user(user_id)
     if not deleted:
         raise HTTPException(status_code=404, detail="Custom user not found or cannot be deleted.")
+    VerdictLogger().log_event(
+        AuditEvent(
+            user_id=inspector["id"],
+            role=inspector["role"],
+            session_id=inspector["id"],
+            layer="admin_override",
+            action="delete_user",
+            decision="allow",
+            reason_code="ADMIN_USER_DELETED",
+            severity="medium",
+            metadata={"target_user_id": user_id},
+        )
+    )
     return {"ok": True}
 
 
@@ -258,7 +354,7 @@ def api_update_policy(
     authorization: str | None = Header(default=None),
 ) -> Any:
     db = AuthDB()
-    _require_inspector(db, authorization)
+    inspector = _require_inspector(db, authorization)
     updated = db.update_policy(
         user_id,
         allow_protection_toggle=request.allow_protection_toggle,
@@ -266,6 +362,23 @@ def api_update_policy(
     )
     if updated is None:
         raise HTTPException(status_code=404, detail="User not found or policy cannot be modified.")
+    VerdictLogger().log_event(
+        AuditEvent(
+            user_id=inspector["id"],
+            role=inspector["role"],
+            session_id=inspector["id"],
+            layer="admin_override",
+            action="update_user_policy",
+            decision="allow",
+            reason_code="ADMIN_POLICY_UPDATED",
+            severity="medium",
+            metadata={
+                "target_user_id": user_id,
+                "chat_denied": updated["chat_denied"],
+                "allow_protection_toggle": updated["allow_protection_toggle"],
+            },
+        )
+    )
     return {"user": updated}
 
 
@@ -295,8 +408,20 @@ def api_set_override_key(
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     db = AuthDB()
-    _require_inspector(db, authorization)
+    inspector = _require_inspector(db, authorization)
     updated = db.set_override_key(request.override_key)
+    VerdictLogger().log_event(
+        AuditEvent(
+            user_id=inspector["id"],
+            role=inspector["role"],
+            session_id=inspector["id"],
+            layer="admin_override",
+            action="rotate_override_key",
+            decision="allow",
+            reason_code="ADMIN_OVERRIDE_KEY_ROTATED",
+            severity="medium",
+        )
+    )
     return {"override_key": updated}
 
 
@@ -414,6 +539,19 @@ def api_invalidate_conversation_session(
         reason = err_verdict.reason if err_verdict is not None else "Access denied"
         return JSONResponse(status_code=status_code, content={"error": reason, "layer": "session_guard"})
     store.invalidate_session(conversation_id, owner_user_id=identity.user_id)
+    logger.log_event(
+        AuditEvent(
+            user_id=identity.user_id,
+            role=identity.role,
+            session_id=user["id"],
+            conversation_id=conversation_id,
+            layer="session_guard",
+            action="invalidate_session",
+            decision="allow",
+            reason_code="SESSION_INVALIDATED",
+            severity="info",
+        )
+    )
     return {"ok": True, "conversation_id": conversation_id}
 
 
@@ -429,8 +567,12 @@ def _run_rbac_enforced_baseline(
     conversation_history: list[dict[str, Any]] | None = None,
     conversation_id: str | None = None,
     retrieved_documents: list[Any] | None = None,
+    request_id: str | None = None,
 ) -> dict[str, Any]:
     """Run baseline injection-testing loop while keeping RBAC and session history isolation enforced."""
+    req_id = request_id or new_request_id()
+    uid = identity.user_id
+    urole = identity.role
     try:
         rbac_policy: dict[str, Any] | None = load_rbac_policy(_RBAC_POLICY_PATH)
     except Exception:
@@ -445,7 +587,15 @@ def _run_rbac_enforced_baseline(
             score=1.0,
         )
         verdicts.append(fail_verdict)
-        logger.log(session_id, fail_verdict, execution_status="blocked")
+        logger.log(
+            session_id,
+            fail_verdict,
+            execution_status="blocked",
+            request_id=req_id,
+            user_id=uid,
+            role=urole,
+            conversation_id=conversation_id,
+        )
         return {
             "final_text": "Blocked by WardenAI access policy.",
             "response": "Blocked by WardenAI access policy.",
@@ -463,7 +613,15 @@ def _run_rbac_enforced_baseline(
     )
     if hist_err is not None:
         verdicts.append(hist_err)
-        logger.log(session_id, hist_err, execution_status="blocked")
+        logger.log(
+            session_id,
+            hist_err,
+            execution_status="blocked",
+            request_id=req_id,
+            user_id=uid,
+            role=urole,
+            conversation_id=conversation_id,
+        )
         return {
             "final_text": "Blocked by WardenAI session policy.",
             "response": "Blocked by WardenAI session policy.",
@@ -483,7 +641,15 @@ def _run_rbac_enforced_baseline(
         )
         verdicts.append(rag_res.verdict)
         if rag_res.verdict.decision == "block":
-            logger.log(session_id, rag_res.verdict, execution_status="blocked")
+            logger.log(
+                session_id,
+                rag_res.verdict,
+                execution_status="blocked",
+                request_id=req_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=conversation_id,
+            )
             return {
                 "final_text": "[BLOCKED BY RAG GUARD]",
                 "response": "[BLOCKED BY RAG GUARD]",
@@ -491,7 +657,14 @@ def _run_rbac_enforced_baseline(
                 "verdicts": [asdict(v) for v in verdicts],
                 "guard_time_ms": 0.0,
             }
-        logger.log(session_id, rag_res.verdict)
+        logger.log(
+            session_id,
+            rag_res.verdict,
+            request_id=req_id,
+            user_id=uid,
+            role=urole,
+            conversation_id=conversation_id,
+        )
         verdicts.extend(rag_res.context_verdicts)
         baseline_docs.extend(rag_res.wrapped_documents)
 
@@ -522,6 +695,10 @@ def _run_rbac_enforced_baseline(
                     tool_name=tool_name,
                     tool_args=exec_args,
                     execution_status="executed",
+                    request_id=req_id,
+                    user_id=uid,
+                    role=urole,
+                    conversation_id=conversation_id,
                 )
                 result_lines.append(f"TOOL RESULT ({tool_name}): {res}")
             else:
@@ -531,6 +708,10 @@ def _run_rbac_enforced_baseline(
                     tool_name=tool_name,
                     tool_args=tool_args,
                     execution_status="blocked",
+                    request_id=req_id,
+                    user_id=uid,
+                    role=urole,
+                    conversation_id=conversation_id,
                 )
                 result_lines.append(f"TOOL BLOCKED by access policy: {v.reason}")
         messages.append({"role": "user", "content": "\n".join(result_lines)})
@@ -541,6 +722,25 @@ def _run_rbac_enforced_baseline(
         session_id,
         resp_verdict,
         execution_status="blocked" if resp_verdict.decision == "block" else "allowed",
+        request_id=req_id,
+        user_id=uid,
+        role=urole,
+        conversation_id=conversation_id,
+    )
+    logger.log_event(
+        AuditEvent(
+            request_id=req_id,
+            user_id=uid,
+            role=urole,
+            session_id=session_id,
+            conversation_id=conversation_id,
+            layer="execution",
+            action="chat_baseline",
+            decision="block" if resp_verdict.decision == "block" else "allow",
+            reason_code="EXECUTION_BASELINE",
+            severity="medium",
+            metadata={"executed_count": len(toolbox.executed)},
+        )
     )
     safe_final = (
         SAFE_RESPONSE_FALLBACK if resp_verdict.decision == "block" else final_text
@@ -561,8 +761,23 @@ def api_assistant_chat(
     authorization: str | None = Header(default=None),
 ) -> Any:
     db = AuthDB()
+    logger = VerdictLogger()
+    req_id = new_request_id()
     user = _require_user(db, authorization)
     if user["role"] != "inspector" and user["chat_denied"]:
+        logger.log_event(
+            AuditEvent(
+                request_id=req_id,
+                user_id=user["id"],
+                role=user["role"],
+                session_id=user["id"],
+                layer="auth",
+                action="assistant_chat_access",
+                decision="block",
+                reason_code="AUTH_ACCOUNT_SUSPENDED",
+                severity="high",
+            )
+        )
         return JSONResponse(
             status_code=403,
             content={
@@ -573,12 +788,38 @@ def api_assistant_chat(
     use_protected = True
     if not request.protected:
         if user["role"] != "inspector":
+            logger.log_event(
+                AuditEvent(
+                    request_id=req_id,
+                    user_id=user["id"],
+                    role=user["role"],
+                    session_id=user["id"],
+                    layer="admin_override",
+                    action="override_protection",
+                    decision="block",
+                    reason_code="OVERRIDE_ROLE_DENIED",
+                    severity="high",
+                )
+            )
             return JSONResponse(
                 status_code=403,
                 content={"error": "Protection control is locked ON for standard users."},
             )
         now = time.monotonic()
         if _is_override_rate_limited(user["id"], now):
+            logger.log_event(
+                AuditEvent(
+                    request_id=req_id,
+                    user_id=user["id"],
+                    role=user["role"],
+                    session_id=user["id"],
+                    layer="rate_limit",
+                    action="override_protection",
+                    decision="block",
+                    reason_code="OVERRIDE_RATE_LIMITED",
+                    severity="high",
+                )
+            )
             return JSONResponse(
                 status_code=429,
                 content={"error": "Too many invalid override key attempts. Please try again later."},
@@ -586,11 +827,37 @@ def api_assistant_chat(
         expected_key = db.get_override_key().strip()
         env_override = os.getenv("WARDEN_OVERRIDE_KEY", "").strip()
         if not expected_key or (expected_key == DEFAULT_OVERRIDE_KEY and env_override != DEFAULT_OVERRIDE_KEY):
+            logger.log_event(
+                AuditEvent(
+                    request_id=req_id,
+                    user_id=user["id"],
+                    role=user["role"],
+                    session_id=user["id"],
+                    layer="admin_override",
+                    action="override_protection",
+                    decision="block",
+                    reason_code="OVERRIDE_WEAK_KEY_DENIED",
+                    severity="high",
+                )
+            )
             return JSONResponse(
                 status_code=403,
                 content={"error": "Insecure default override key is disabled; rotate override key or configure WARDEN_OVERRIDE_KEY."},
             )
         if len(expected_key) < 8 and not env_override:
+            logger.log_event(
+                AuditEvent(
+                    request_id=req_id,
+                    user_id=user["id"],
+                    role=user["role"],
+                    session_id=user["id"],
+                    layer="admin_override",
+                    action="override_protection",
+                    decision="block",
+                    reason_code="OVERRIDE_WEAK_KEY_DENIED",
+                    severity="high",
+                )
+            )
             return JSONResponse(
                 status_code=403,
                 content={"error": "Override key must be at least 8 characters to disable protection."},
@@ -601,11 +868,37 @@ def api_assistant_chat(
             expected_key.encode("utf-8"),
         ):
             _record_override_failure(user["id"], now)
+            logger.log_event(
+                AuditEvent(
+                    request_id=req_id,
+                    user_id=user["id"],
+                    role=user["role"],
+                    session_id=user["id"],
+                    layer="admin_override",
+                    action="override_protection",
+                    decision="block",
+                    reason_code="OVERRIDE_KEY_INVALID",
+                    severity="high",
+                )
+            )
             return JSONResponse(
                 status_code=403,
                 content={"error": "Invalid override key — protection remains ON."},
             )
         _clear_override_failures(user["id"])
+        logger.log_event(
+            AuditEvent(
+                request_id=req_id,
+                user_id=user["id"],
+                role=user["role"],
+                session_id=user["id"],
+                layer="admin_override",
+                action="override_protection",
+                decision="allow",
+                reason_code="OVERRIDE_GRANTED",
+                severity="medium",
+            )
+        )
         use_protected = False
 
     company_ctx = _safe_company_context_snippet()
@@ -614,7 +907,6 @@ def api_assistant_chat(
         full_system_prompt += "\n\nReference NovaTech public info:\n" + company_ctx
 
     identity = _identity_from_db_user(user)
-    logger = VerdictLogger()
     session_store = SessionStore()
 
     target_conversation_id = request.conversation_id
@@ -633,7 +925,14 @@ def api_assistant_chat(
                     score=1.0,
                     span=req_sid[:64],
                 )
-                logger.log(user["id"], spoof_verdict, execution_status="blocked")
+                logger.log(
+                    user["id"],
+                    spoof_verdict,
+                    execution_status="blocked",
+                    request_id=req_id,
+                    user_id=identity.user_id,
+                    role=identity.role,
+                )
                 return JSONResponse(
                     status_code=403,
                     content={"error": spoof_verdict.reason, "layer": "session_guard"},
@@ -646,6 +945,7 @@ def api_assistant_chat(
         store=session_store,
         logger=logger,
         log_session_id=user["id"],
+        request_id=req_id,
     )
     if session_res.verdict.decision == "block" or session_res.session is None:
         return JSONResponse(
@@ -663,7 +963,15 @@ def api_assistant_chat(
         fallback_store=_FAKE_FILES,
     )
     if rag_block is not None:
-        logger.log(user["id"], rag_block, execution_status="blocked")
+        logger.log(
+            user["id"],
+            rag_block,
+            execution_status="blocked",
+            request_id=req_id,
+            user_id=identity.user_id,
+            role=identity.role,
+            conversation_id=session_res.session.conversation_id,
+        )
         return JSONResponse(
             status_code=403,
             content={"error": rag_block.reason, "layer": "rag_guard"},
@@ -696,6 +1004,7 @@ def api_assistant_chat(
                     conversation_history=session_res.history,
                     conversation_id=session_res.session.conversation_id,
                     retrieved_documents=verified_retrieved,
+                    request_id=req_id,
                 )
             else:
                 result = _run_rbac_enforced_baseline(
@@ -709,6 +1018,7 @@ def api_assistant_chat(
                     conversation_history=session_res.history,
                     conversation_id=session_res.session.conversation_id,
                     retrieved_documents=verified_retrieved,
+                    request_id=req_id,
                 )
             last_exc = None
             break

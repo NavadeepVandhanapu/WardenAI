@@ -686,22 +686,41 @@ def resolve_or_create_conversation(
     store: SessionStore,
     logger: VerdictLogger | None = None,
     log_session_id: str | None = None,
+    request_id: str | None = None,
 ) -> SessionValidationResult:
     """Validate client history + session ownership or issue a new isolated session."""
     audit_sid = log_session_id or (
         identity.user_id if isinstance(identity, UserIdentity) and identity.user_id else "anonymous"
     )
+    uid = identity.user_id if isinstance(identity, UserIdentity) and identity.authenticated else None
+    urole = identity.role if isinstance(identity, UserIdentity) and identity.authenticated else None
 
     hist_block = validate_client_history_payload(client_history)
     if hist_block is not None:
         if logger is not None:
-            logger.log(audit_sid, hist_block, execution_status="blocked")
+            logger.log(
+                audit_sid,
+                hist_block,
+                execution_status="blocked",
+                request_id=request_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=conversation_id,
+            )
         return SessionValidationResult(verdict=hist_block, http_status=403)
 
     sess, err_verdict, status_code = validate_session_ownership(conversation_id, identity, store)
     if err_verdict is not None:
         if logger is not None:
-            logger.log(audit_sid, err_verdict, execution_status="blocked")
+            logger.log(
+                audit_sid,
+                err_verdict,
+                execution_status="blocked",
+                request_id=request_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=conversation_id,
+            )
         return SessionValidationResult(verdict=err_verdict, http_status=status_code)
 
     assert identity is not None
@@ -724,7 +743,15 @@ def resolve_or_create_conversation(
     )
     if hist_err is not None:
         if logger is not None:
-            logger.log(audit_sid, hist_err, execution_status="blocked")
+            logger.log(
+                audit_sid,
+                hist_err,
+                execution_status="blocked",
+                request_id=request_id,
+                user_id=uid,
+                role=urole,
+                conversation_id=sess.conversation_id,
+            )
         return SessionValidationResult(verdict=hist_err, http_status=403)
 
     allow_v = Verdict(
