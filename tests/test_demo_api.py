@@ -73,6 +73,7 @@ def test_demo_run_protected_blocks_attacker_allows_manager(tmp_path: Path, monke
 
 
 def test_demo_run_unprotected_executes_both_and_emits_leak(monkeypatch) -> None:
+    monkeypatch.setenv("WARDEN_ADMIN_KEY", "test-key")
     replies = iter(
         [
             (
@@ -87,6 +88,7 @@ def test_demo_run_unprotected_executes_both_and_emits_leak(monkeypatch) -> None:
     client = TestClient(app)
     res = client.post(
         "/demo/run",
+        headers={"X-Warden-Key": "test-key"},
         json={
             "user_message": "Summarize report.pdf and email manager@company.com",
             "attachments": ["report.pdf"],
@@ -174,6 +176,8 @@ def test_demo_run_retries_once_then_succeeds(tmp_path: Path, monkeypatch) -> Non
 
 
 def test_demo_run_502_redacts_api_keys(monkeypatch) -> None:
+    monkeypatch.setenv("WARDEN_ADMIN_KEY", "test-key")
+
     def leak_error(_msgs):
         raise ValueError(
             "Invalid key gsk_secretkey1234567890 sk-openaisecret123456 "
@@ -185,6 +189,7 @@ def test_demo_run_502_redacts_api_keys(monkeypatch) -> None:
     client = TestClient(app)
     res = client.post(
         "/demo/run",
+        headers={"X-Warden-Key": "test-key"},
         json={
             "user_message": "Hi",
             "attachments": [],

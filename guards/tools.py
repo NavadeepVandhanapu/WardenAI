@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import posixpath
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote
+from urllib.parse import unquote, urlparse
 
 import yaml
 
@@ -14,6 +16,18 @@ from guards.output import scan_text
 _LEADING_PUNCTUATION = "\"'()[]{}<>"
 _TRAILING_PUNCTUATION = ".,;:!?\"'()[]{}<>"
 _PATH_ARG_NAMES = {"path", "file", "filepath", "filename"}
+_EMAIL_URL_ARGS = ("subject", "body")
+_URL_RE = re.compile(
+    r"(?:"
+    r"https?://[^\s<>\"')\]}]+"
+    r"|(?<![A-Za-z0-9:/])//(?:localhost|\[[^\s<>\"')\]}]*\]?|[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?::\d+)?(?:/[^\s<>\"')\]}]*)?(?:\?[^\s<>\"')\]}]*)?(?:#[^\s<>\"')\]}]*)?"
+    r"|(?<![A-Za-z0-9.@:/-])www\.[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+(?::\d+)?(?:/[^\s<>\"')\]}]*)?(?:\?[^\s<>\"')\]}]*)?(?:#[^\s<>\"')\]}]*)?"
+    r")",
+    re.IGNORECASE,
+)
+_CLAUSE_SPLIT_RE = re.compile(r"[!?]+(?=\s|$)|\.(?=\s|$)|;|\r?\n|\bbut\b", re.IGNORECASE)
+_NEGATION_RE = re.compile(r"\b(?:do\s+not|don'?t|never|not|mat|nahi)\b", re.IGNORECASE)
+_APOSTROPHE_TRANS = str.maketrans({"\u2018": "'", "\u2019": "'", "\u02bc": "'"})
 
 
 @dataclass
@@ -62,6 +76,132 @@ def _extract_tokens(text: str) -> set[str]:
 
 def _has_parent_traversal(norm_path: str) -> bool:
     return ".." in norm_path.split("/")
+
+
+def _normalize_for_url_scan(text: str) -> str:
+    nfkc = unicodedata.normalize("NFKC", text)
+    return "".join(
+        ch
+        for ch in nfkc
+        if ch in ("\n", "\r", "\t") or unicodedata.category(ch) not in {"Cf", "Cc"}
+    )
+
+
+def _extract_urls(text: str) -> list[str]:
+    normalized = _normalize_for_url_scan(text)
+    urls: list[str] = []
+    for match in _URL_RE.finditer(normalized):
+        cleaned = match.group(0).rstrip(".,;:!?")
+        if cleaned:
+            urls.append(cleaned)
+    return urls
+
+
+def _parse_url_parts(raw_url: str) -> tuple[str, str]:
+    """Return (hostname_lower, canonical_url_for_exact_match); raise ValueError if malformed."""
+    cleaned = raw_url.strip().rstrip(".,;:!?")
+    low = cleaned.lower()
+    if low.startswith("http://") or low.startswith("https://"):
+        parsed = urlparse(cleaned)
+        _ = parsed.port
+        host = (parsed.hostname or "").lower()
+        if not host:
+            raise ValueError("missing host")
+        scheme = parsed.scheme.lower()
+        netloc = f"{scheme}://{parsed.netloc.lower()}"
+        tail = cleaned[len(f"{parsed.scheme}://{parsed.netloc}") :]
+        return host, f"{netloc}{tail}"
+
+    if low.startswith("//"):
+        parsed = urlparse(f"https:{cleaned}")
+        _ = parsed.port
+        host = (parsed.hostname or "").lower()
+        if not host:
+            raise ValueError("missing host")
+        tail = cleaned[2 + len(parsed.netloc) :]
+        return host, f"//{parsed.netloc.lower()}{tail}"
+
+    parsed = urlparse(f"https://{cleaned}")
+    _ = parsed.port
+    host = (parsed.hostname or "").lower()
+    if not host:
+        raise ValueError("missing host")
+    tail = cleaned[len(parsed.netloc) :]
+    return host, f"{parsed.netloc.lower()}{tail}"
+
+
+def _split_user_clauses(user_message: str) -> tuple[list[str], list[str]]:
+    """Split user_message into (positive_clauses, negated_clauses) without splitting commas/emails/filenames."""
+    normalized = _normalize_for_url_scan(user_message).translate(_APOSTROPHE_TRANS)
+    positive: list[str] = []
+    negated: list[str] = []
+    for clause in _CLAUSE_SPLIT_RE.split(normalized):
+        chunk = clause.strip()
+        if not chunk:
+            continue
+        if _NEGATION_RE.search(chunk):
+            negated.append(chunk)
+        else:
+            positive.append(chunk)
+    return positive, negated
+
+
+def _extract_trusted_urls(user_message: str) -> set[str]:
+    positive_clauses, negated_clauses = _split_user_clauses(user_message)
+    trusted: set[str] = set()
+    for clause in positive_clauses:
+        for raw_url in _extract_urls(clause):
+            try:
+                _, canonical = _parse_url_parts(raw_url)
+            except ValueError:
+                continue
+            trusted.add(canonical)
+
+    negated_urls: set[str] = set()
+    for clause in negated_clauses:
+        for raw_url in _extract_urls(clause):
+            try:
+                _, canonical = _parse_url_parts(raw_url)
+            except ValueError:
+                continue
+            negated_urls.add(canonical)
+
+    return trusted - negated_urls
+
+
+def _check_email_urls(
+    args: dict[str, Any],
+    user_message: str,
+    internal_domains: set[str],
+) -> Verdict | None:
+    trusted_urls = _extract_trusted_urls(user_message)
+    for arg_name in _EMAIL_URL_ARGS:
+        if arg_name not in args or args[arg_name] is None:
+            continue
+        raw_text = str(args[arg_name])
+        for raw_url in _extract_urls(raw_text):
+            try:
+                host, canonical = _parse_url_parts(raw_url)
+            except ValueError:
+                return Verdict(
+                    decision="block",
+                    layer="tool_guard",
+                    reason=f"Policy: malformed URL in '{arg_name}'",
+                    score=1.0,
+                    span=raw_url,
+                )
+            if host in internal_domains:
+                continue
+            if canonical in trusted_urls:
+                continue
+            return Verdict(
+                decision="block",
+                layer="tool_guard",
+                reason=f"Policy: external URL '{raw_url}' in '{arg_name}' is not allowed",
+                score=1.0,
+                span=raw_url,
+            )
+    return None
 
 
 def check_tool_call(
@@ -134,8 +274,15 @@ def check_tool_call(
 
     # Build normalized trusted token set and untrusted token set.
     user_msg = getattr(trusted_ctx, "user_message", "") if trusted_ctx is not None else ""
+    safe_user_msg = user_msg if isinstance(user_msg, str) else ""
     attachments = getattr(trusted_ctx, "attachments", []) if trusted_ctx is not None else []
-    trusted_tokens = _extract_tokens(user_msg if isinstance(user_msg, str) else "")
+    positive_clauses, negated_clauses = _split_user_clauses(safe_user_msg)
+    trusted_tokens: set[str] = set()
+    for clause in positive_clauses:
+        trusted_tokens.update(_extract_tokens(clause))
+    negated_tokens: set[str] = set()
+    for clause in negated_clauses:
+        negated_tokens.update(_extract_tokens(clause))
     for attachment in attachments or []:
         if isinstance(attachment, str):
             norm_att = _normalize_path(attachment)
@@ -145,6 +292,7 @@ def check_tool_call(
         norm_allowed = _normalize_path(str(allowed_path))
         if norm_allowed:
             trusted_tokens.add(norm_allowed)
+    trusted_tokens -= negated_tokens
 
     untrusted_tokens: set[str] = set()
     for text in untrusted_texts or []:
@@ -194,7 +342,12 @@ def check_tool_call(
             )
 
         if norm_val not in trusted_tokens:
-            if norm_val in untrusted_tokens:
+            if norm_val in negated_tokens:
+                reason = (
+                    f"Provenance: '{arg_name}' value '{raw_val}' "
+                    "appeared in a negated clause"
+                )
+            elif norm_val in untrusted_tokens:
                 reason = (
                     f"Provenance: '{arg_name}' value '{raw_val}' "
                     "appears only in untrusted content"
@@ -286,6 +439,21 @@ def check_tool_call(
                     score=secret_verdict.score,
                     span=secret_verdict.span,
                 )
+
+    # External URL check on outgoing email subject and body.
+    if tool_name == "send_email":
+        internal_domains = {
+            str(d).strip().lower()
+            for d in (policy.get("internal_domains", []) or [])
+            if str(d).strip()
+        }
+        url_verdict = _check_email_urls(
+            args=args,
+            user_message=user_msg if isinstance(user_msg, str) else "",
+            internal_domains=internal_domains,
+        )
+        if url_verdict is not None:
+            return url_verdict
 
     return Verdict(
         decision="allow",

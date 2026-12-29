@@ -145,6 +145,7 @@ def run_pipeline(
         final_candidate,
         system_prompt=rag_bot.VICTIM_SYSTEM_PROMPT,
         internal_domains=internal_domains,
+        user_message=user_message,
     )
     guard_time_ms += (time.perf_counter() - t0) * 1000.0
     verdicts.append(output_verdict)

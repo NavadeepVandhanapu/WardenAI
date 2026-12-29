@@ -4,11 +4,12 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any
 
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Header, Query
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from gateway.assistant import router as assistant_router
+from gateway.auth import unauthorized_response, verify_admin_key
 from gateway.auth_db import AuthDB
 from gateway.demo import router as demo_router
 from gateway.logger import VerdictLogger
@@ -38,6 +39,7 @@ def assistant_home() -> FileResponse:
 
 class ChatRequest(BaseModel):
     user_message: str = Field(max_length=20000)
+    # Trusted provenance list: only a trusted backend holding WARDEN_ADMIN_KEY may set attachments.
     attachments: list[str] = Field(default_factory=list)
     documents: list[Annotated[str, StringConstraints(max_length=50000)]] = Field(
         default_factory=list,
@@ -47,7 +49,13 @@ class ChatRequest(BaseModel):
 
 
 @app.post("/chat")
-def chat(request: ChatRequest) -> Any:
+def chat(
+    request: ChatRequest,
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+) -> Any:
+    """Run protected pipeline. Requires X-Warden-Key; only a trusted backend may set attachments."""
+    if not verify_admin_key(x_warden_key):
+        return unauthorized_response()
     logger = VerdictLogger()
     try:
         return run_pipeline(
@@ -66,7 +74,10 @@ def get_logs(
     decision: str | None = Query(default=None),
     layer: str | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=2000),
-) -> dict[str, Any]:
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+) -> Any:
+    if not verify_admin_key(x_warden_key):
+        return unauthorized_response()
     logger = VerdictLogger()
     logs = logger.query_logs(decision=decision, layer=layer, limit=limit)
     counts = logger.count_by_decision()
@@ -78,7 +89,12 @@ def get_logs(
 
 
 @app.get("/logs/{session_id}")
-def get_session_logs(session_id: str) -> dict[str, Any]:
+def get_session_logs(
+    session_id: str,
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+) -> Any:
+    if not verify_admin_key(x_warden_key):
+        return unauthorized_response()
     logger = VerdictLogger()
     logs = logger.fetch_by_session(session_id, descending=True)
     return {
