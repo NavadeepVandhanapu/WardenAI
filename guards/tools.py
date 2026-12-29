@@ -11,6 +11,7 @@ from urllib.parse import unquote, urlparse
 import yaml
 
 from gateway.verdict import Verdict
+from guards.access import UserIdentity, check_access_gate, check_resource_permission
 from guards.output import scan_text
 
 _LEADING_PUNCTUATION = "\"'()[]{}<>"
@@ -34,6 +35,7 @@ _APOSTROPHE_TRANS = str.maketrans({"\u2018": "'", "\u2019": "'", "\u02bc": "'"})
 class TrustedContext:
     user_message: str
     attachments: list[str] = field(default_factory=list)
+    identity: UserIdentity | None = None
 
 
 def load_policy(path: str | Path) -> dict[str, Any]:
@@ -210,8 +212,16 @@ def check_tool_call(
     trusted_ctx: TrustedContext | None,
     policy: dict[str, Any] | None,
     untrusted_texts: list[str] | None = None,
+    rbac_policy: dict[str, Any] | None = None,
+    enforce_rbac: bool = False,
 ) -> Verdict:
-    """Deterministically authorize a proposed tool call against policy and provenance."""
+    """Deterministically authorize a proposed tool call against policy, provenance, and optional RBAC."""
+    rbac_active = enforce_rbac or rbac_policy is not None
+    identity = getattr(trusted_ctx, "identity", None) if trusted_ctx is not None else None
+    if rbac_active:
+        gate_verdict = check_access_gate(identity, tool_name, rbac_policy)
+        if gate_verdict is not None:
+            return gate_verdict
     if not isinstance(tool_name, str) or not tool_name.strip():
         return Verdict(
             decision="block",
@@ -454,6 +464,12 @@ def check_tool_call(
         )
         if url_verdict is not None:
             return url_verdict
+
+    if rbac_active:
+        assert identity is not None and rbac_policy is not None
+        res_verdict = check_resource_permission(identity, tool_name, args, rbac_policy)
+        if res_verdict.decision != "allow":
+            return res_verdict
 
     return Verdict(
         decision="allow",

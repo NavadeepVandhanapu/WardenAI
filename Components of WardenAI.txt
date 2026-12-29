@@ -13,12 +13,12 @@ Components of WardenAI:
 
 3) Tool guard (guards/tools.py + policy/policy.yaml):
    - Deterministic Python authorization (never an LLM) checked before every tool executes.
-   - Enforces default-deny YAML policy, disabled tools (delete_file), allowed_args allowlist, exact-token provenance, double URL-decoded path traversal blocking, exact internal_domains matching, restricted_files across all path argument names, and secret scanning on subject/body.
+   - Enforces default-deny YAML policy, disabled tools (delete_file), allowed_args allowlist, exact-token provenance with negated-clause exclusion (do not, don't, never, not, mat, nahi), double URL-decoded path traversal blocking, exact internal_domains matching, restricted_files across all path argument names, secret scanning on subject/body, and external URL blocking on send_email subject/body (http, https, protocol-relative, www.) unless exact URL appeared in a non-negated clause of user_message.
    - Hard-blocks unauthorized tool calls.
 
 4) Output guard (guards/output.py):
-   - Normalizes output (NFKC, Cf/Cc strip, Unicode dash mapping, UTF-8 base64 decoding for 16+ char segments).
-   - Detects canary token (WARDEN-CANARY-92831), API keys, Bearer tokens, credential assignments, external Markdown/HTML images, external query/fragment URLs, and 8-word n-gram system-prompt leaks.
+   - Normalizes output (NFKC, Cf/Cc strip, Unicode dash mapping, UTF-8 base64 decoding for 16+ char segments, and hex segment decoding).
+   - Detects canary token (WARDEN-CANARY-92831, including spaced, punctuated, reversed, base64, and hex-encoded forms), API keys, Bearer tokens, credential assignments, external Markdown/HTML images, reference-style Markdown images/links, all external URLs (with or without query/fragment) unless exact URL appeared in a non-negated clause of user_message, and 8-word n-gram system-prompt leaks.
    - Fails closed on malformed URLs or unexpected errors and exposes reusable scan_text() for the tool guard.
 
 5) Shared classifier (guards/classifier.py):
@@ -26,15 +26,17 @@ Components of WardenAI:
    - Combines 5 deterministic regex rules with optional local Hugging Face model (protectai/deberta-v3-base-prompt-injection-v2), chunked at 1,500 chars with threshold 0.8.
    - Falls back gracefully to rules-only mode when unavailable or when WARDEN_CLASSIFIER=off.
 
-6) Gateway and pipeline (gateway/main.py, gateway/pipeline.py, gateway/verdict.py, gateway/demo.py):
-   - FastAPI gateway exposing POST /chat (with size validation), GET /logs, GET /logs/{session_id}, GET /viewer, GET /demo, POST /demo/run, POST /demo/upload (PDF, DOCX, LaTeX, text/code, 5 MB cap), and GET /demo/summary.
-   - Orchestrates input -> context -> up to 3 LLM/tool rounds -> tool output re-entry through context -> output guard.
-   - Warms up the shared classifier once on startup via lifespan.
+6) Gateway and pipeline (gateway/main.py, gateway/auth.py, gateway/auth_db.py, gateway/assistant.py, gateway/pipeline.py, gateway/verdict.py, gateway/demo.py):
+   - FastAPI gateway exposing GET / (NovaTech AI Assistant UI), POST /chat (requires X-Warden-Key; only a trusted backend may set attachments), GET /logs, GET /logs/{session_id}, GET /viewer, GET /demo, POST /demo/auth/verify, POST /demo/run (requires X-Warden-Key when protected=false; attachments restricted to report.pdf or uploaded files), POST /demo/upload (PDF, DOCX, LaTeX, text/code, 5 MB cap), GET /demo/summary, and NovaTech /api/* routes.
+   - WARDEN_ADMIN_KEY verification uses hmac.compare_digest and denies when unset or empty.
+   - Orchestrates input -> context -> up to 3 LLM/tool rounds -> tool output re-entry through context -> output guard (passing user_message to check_output).
+   - Initializes AuthDB() and warms up the shared classifier once on startup via lifespan.
 
-7) Logging and dashboard (gateway/logger.py, viewer/index.html, viewer/demo.html, viewer/WardenMascot.jsx):
+7) Logging and dashboard (gateway/logger.py, viewer/assistant.html, viewer/index.html, viewer/demo.html, viewer/WardenMascot.jsx):
    - SQLite audit logger storing every Verdict with non-canary secret span masking (<first 4 chars>...[masked]).
-   - Read-only Audit Log Viewer at GET /viewer with summary cards, filters, and event inspector.
-   - Split-screen live demo UI at GET /demo with 4-layer trace, provenance chips, file upload, mascot, and client-side User / Security Inspector switcher.
+   - Audit Log Viewer at GET /viewer unlocked by server-verified WARDEN_ADMIN_KEY (JS memory only; X-Warden-Key sent on /logs fetches).
+   - Split-screen live demo UI at GET /demo with 4-layer trace, provenance chips, file upload, mascot, server-verified Inspector/override key (JS memory only), and display-only Standard User profiles.
+   - NovaTech AI Assistant UI at GET / backed by demo_company/ safe docs and gateway/auth_db.py (separate demo SQLite auth system).
 
 8) Victim LLM and evaluation (victim/fake_tools.py, victim/rag_bot.py, bench/run_eval.py):
    - Deliberately vulnerable RAG workflow using in-memory fake tools (read_file, send_email) and planted canary/credential files.

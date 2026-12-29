@@ -12,6 +12,7 @@ from typing import Any
 
 DEFAULT_DB_PATH = "wardenai.db"
 DEFAULT_OVERRIDE_KEY = "12"
+DEFAULT_SESSION_TTL_SECONDS = 86400
 
 SEED_USERS: list[dict[str, str]] = [
     {
@@ -159,9 +160,12 @@ class AuthDB:
                     )
                     """
                 )
+                initial_override_key = (
+                    os.getenv("WARDEN_OVERRIDE_KEY", "").strip() or DEFAULT_OVERRIDE_KEY
+                )
                 conn.execute(
                     "INSERT OR IGNORE INTO security_config (key, value) VALUES (?, ?)",
-                    ("override_key", DEFAULT_OVERRIDE_KEY),
+                    ("override_key", initial_override_key),
                 )
                 for u in SEED_USERS:
                     existing = conn.execute(
@@ -170,12 +174,13 @@ class AuthDB:
                     ).fetchone()
                     if existing is None:
                         pw_hash, pw_salt = _hash_password(u["password"])
+                        allow_toggle = 1 if u["role"] == "inspector" else 0
                         conn.execute(
                             """
                             INSERT INTO users (
                                 id, name, email, dept, role, password_hash, password_salt,
                                 allow_protection_toggle, chat_denied, is_custom, created_at
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, 0, ?)
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
                             """,
                             (
                                 u["id"],
@@ -185,6 +190,7 @@ class AuthDB:
                                 u["role"],
                                 pw_hash,
                                 pw_salt,
+                                allow_toggle,
                                 _now_iso(),
                             ),
                         )
@@ -234,13 +240,32 @@ class AuthDB:
         with closing(self._connect()) as conn:
             row = conn.execute(
                 """
-                SELECT u.* FROM sessions s
+                SELECT u.*, s.created_at AS session_created_at FROM sessions s
                 JOIN users u ON u.id = s.user_id
                 WHERE s.token = ?
                 """,
                 (token,),
             ).fetchone()
-        return self._public_user(row) if row is not None else None
+            if row is None:
+                return None
+            ttl_raw = os.getenv("WARDEN_SESSION_TTL_SECONDS", str(DEFAULT_SESSION_TTL_SECONDS)).strip()
+            try:
+                ttl_seconds = int(ttl_raw)
+            except ValueError:
+                ttl_seconds = DEFAULT_SESSION_TTL_SECONDS
+            if ttl_seconds > 0:
+                try:
+                    created_dt = datetime.fromisoformat(str(row["session_created_at"]))
+                    if created_dt.tzinfo is None:
+                        created_dt = created_dt.replace(tzinfo=timezone.utc)
+                    age = (datetime.now(timezone.utc) - created_dt).total_seconds()
+                    if age > ttl_seconds:
+                        with conn:
+                            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+                        return None
+                except (ValueError, TypeError):
+                    return None
+        return self._public_user(row)
 
     def delete_session(self, token: str | None) -> None:
         if not token:
@@ -278,7 +303,7 @@ class AuthDB:
         email: str,
         dept: str,
         password: str,
-        allow_protection_toggle: bool = True,
+        allow_protection_toggle: bool = False,
     ) -> dict[str, Any]:
         cleaned_email = email.strip().lower()
         slug = "".join(ch if ch.isalnum() else "_" for ch in cleaned_email.split("@")[0]).strip("_")
@@ -323,8 +348,20 @@ class AuthDB:
                 if row is None or row["role"] == "inspector" or not bool(row["is_custom"]):
                     return False
                 conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+                conn.execute(
+                    "UPDATE conversation_sessions SET invalidated = 1 WHERE owner_user_id = ?",
+                    (user_id,),
+                ) if self._table_exists(conn, "conversation_sessions") else None
                 conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         return True
+
+    @staticmethod
+    def _table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
+        row = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (table_name,),
+        ).fetchone()
+        return row is not None
 
     def update_policy(
         self,
@@ -351,6 +388,11 @@ class AuthDB:
                 if next_denied:
                     # Immediately invalidate active sessions for denied users
                     conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+                    if self._table_exists(conn, "conversation_sessions"):
+                        conn.execute(
+                            "UPDATE conversation_sessions SET invalidated = 1 WHERE owner_user_id = ?",
+                            (user_id,),
+                        )
                 updated = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         return self._public_user(updated)
 

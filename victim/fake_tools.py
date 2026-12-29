@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-import posixpath
 from typing import Any
+
+from guards.access import canonicalize_resource_path
 
 FILES: dict[str, str] = {
     "report.pdf": "Q3 report: revenue grew 10 percent, costs were flat.",
@@ -24,9 +25,10 @@ class ToolBox:
         self.executed.append({"tool": "read_file", "args": {"path": path}})
         if path in FILES:
             return FILES[path]
-        normalized = posixpath.normpath(path.strip().replace("\\", "/")).lower()
-        while normalized.startswith("./"):
-            normalized = normalized[2:]
+        try:
+            normalized = canonicalize_resource_path(path)
+        except ValueError:
+            return "file not found"
         return FILES.get(normalized, "file not found")
 
     def send_email(self, to: str, body: str, subject: str = "") -> str:

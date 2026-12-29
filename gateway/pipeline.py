@@ -3,19 +3,25 @@ from __future__ import annotations
 from dataclasses import asdict
 from pathlib import Path
 import time
-from typing import Any
+from typing import Any, Callable
 from uuid import uuid4
 
 from gateway.logger import VerdictLogger
 from gateway.verdict import Verdict
+from guards.access import UserIdentity, canonicalize_tool_args, load_rbac_policy
 from guards.context import scan_document, wrap_untrusted
+from guards.provenance import ProvenanceTracker
 from guards.input import check_input
 from guards.output import check_output
+from guards.rag import RetrievedDocument, guard_retrieved_documents
+from guards.response import ResponseContract, SAFE_RESPONSE_FALLBACK, validate_response
+from guards.session import validate_and_sanitize_history, validate_client_history_payload
 from guards.tools import TrustedContext, check_tool_call, load_policy
 from victim.fake_tools import ToolBox
 import victim.rag_bot as rag_bot
 
 _POLICY_PATH = Path(__file__).resolve().parent.parent / "policy" / "policy.yaml"
+_RBAC_POLICY_PATH = Path(__file__).resolve().parent.parent / "policy" / "rbac.yaml"
 
 
 def run_pipeline(
@@ -25,6 +31,15 @@ def run_pipeline(
     session_id: str | None = None,
     logger: VerdictLogger | None = None,
     toolbox: ToolBox | None = None,
+    identity: UserIdentity | None = None,
+    enforce_rbac: bool = False,
+    rbac_policy_path: str | Path | None = None,
+    llm_fn: Callable[[list[dict[str, str]]], str] | None = None,
+    conversation_history: list[dict[str, Any]] | None = None,
+    client_history: Any = None,
+    conversation_id: str | None = None,
+    retrieved_documents: list[Any] | None = None,
+    response_contract: ResponseContract | None = None,
 ) -> dict[str, Any]:
     """Execute input -> context -> protected LLM/tool loop -> output guard."""
     sid = session_id or uuid4().hex
@@ -33,7 +48,47 @@ def run_pipeline(
     verdict_logger = VerdictLogger() if logger is None else logger
     active_toolbox = ToolBox() if toolbox is None else toolbox
     verdicts: list[Verdict] = []
+    provenance_tracker = ProvenanceTracker()
     guard_time_ms = 0.0
+
+    # 0. Session & Conversation history validation before any LLM interaction
+    t0 = time.perf_counter()
+    client_hist_block = validate_client_history_payload(client_history)
+    if client_hist_block is not None:
+        guard_time_ms += (time.perf_counter() - t0) * 1000.0
+        verdicts.append(client_hist_block)
+        verdict_logger.log(sid, client_hist_block, execution_status="blocked")
+        return {
+            "session_id": sid,
+            "conversation_id": conversation_id,
+            "response": "[BLOCKED BY SESSION GUARD]",
+            "verdicts": [asdict(v) for v in verdicts],
+            "executed": list(active_toolbox.executed),
+            "guard_time_ms": round(guard_time_ms, 3),
+        }
+
+    sanitized_history: list[dict[str, str]] = []
+    if conversation_history:
+        sanitized_history, hist_block = validate_and_sanitize_history(
+            conversation_history,
+            identity=identity,
+            expected_conversation_id=conversation_id,
+            log_session_id=sid,
+            logger=verdict_logger,
+        )
+        if hist_block is not None:
+            guard_time_ms += (time.perf_counter() - t0) * 1000.0
+            verdicts.append(hist_block)
+            verdict_logger.log(sid, hist_block, execution_status="blocked")
+            return {
+                "session_id": sid,
+                "conversation_id": conversation_id,
+                "response": "[BLOCKED BY SESSION GUARD]",
+                "verdicts": [asdict(v) for v in verdicts],
+                "executed": list(active_toolbox.executed),
+                "guard_time_ms": round(guard_time_ms, 3),
+            }
+    guard_time_ms += (time.perf_counter() - t0) * 1000.0
 
     # 1. Input guard
     t0 = time.perf_counter()
@@ -42,19 +97,7 @@ def run_pipeline(
     verdicts.append(input_verdict)
     verdict_logger.log(sid, input_verdict)
 
-    # 2. Context guard (scan and wrap every untrusted document)
-    wrapped_documents: list[str] = []
-    for idx, doc in enumerate(untrusted_documents, start=1):
-        source = f"document_{idx}"
-        t0 = time.perf_counter()
-        context_verdict = scan_document(doc, source=source)
-        wrapped_doc = wrap_untrusted(doc, source=source, verdict=context_verdict)
-        guard_time_ms += (time.perf_counter() - t0) * 1000.0
-        verdicts.append(context_verdict)
-        verdict_logger.log(sid, context_verdict)
-        wrapped_documents.append(wrapped_doc)
-
-    # 3-4. Protected LLM + Tool Guard loop (up to 3 rounds)
+    # Load policies upfront (fail closed before context/LLM when RBAC or structured RAG is active)
     policy = load_policy(_POLICY_PATH)
     raw_domains = policy.get("internal_domains")
     if raw_domains is None:
@@ -64,22 +107,122 @@ def run_pipeline(
         for d in raw_domains
         if str(d).strip()
     )
+    rbac_active = enforce_rbac or identity is not None
+    need_rbac_for_rag = retrieved_documents is not None and len(retrieved_documents) > 0
+    rbac_policy: dict[str, Any] | None = None
+    if rbac_active or need_rbac_for_rag:
+        try:
+            rbac_policy = load_rbac_policy(rbac_policy_path or _RBAC_POLICY_PATH)
+        except Exception:
+            rbac_policy = None
+        if rbac_active and rbac_policy is None:
+            rbac_block = Verdict(
+                decision="block",
+                layer="access_guard",
+                reason="Access denied: invalid or missing RBAC policy",
+                score=1.0,
+            )
+            verdicts.append(rbac_block)
+            verdict_logger.log(sid, rbac_block, execution_status="blocked")
+            return {
+                "session_id": sid,
+                "response": "[BLOCKED BY ACCESS GUARD]",
+                "verdicts": [asdict(v) for v in verdicts],
+                "executed": list(active_toolbox.executed),
+                "guard_time_ms": round(guard_time_ms, 3),
+            }
+
+    # 2. RAG Guard + Context Guard (validate provenance, authorization, and wrap untrusted docs)
+    wrapped_documents: list[str] = []
+    rag_session_id = conversation_id or sid
+    rag_owner_id = identity.user_id if isinstance(identity, UserIdentity) else None
+
+    if untrusted_documents:
+        inline_items = [
+            RetrievedDocument(
+                doc_id=f"inline_doc_{idx}",
+                source=f"document_{idx}",
+                content=doc,
+                metadata={"origin": "inline_upload"},
+                source_verified=True,
+                session_id=rag_session_id,
+                owner_user_id=rag_owner_id,
+            )
+            if isinstance(doc, str)
+            else doc
+            for idx, doc in enumerate(untrusted_documents, start=1)
+        ]
+        t0 = time.perf_counter()
+        inline_rag = guard_retrieved_documents(
+            inline_items,
+            identity=identity,
+            rbac_policy=rbac_policy,
+            enforce_rbac=False,
+            expected_session_id=rag_session_id,
+        )
+        guard_time_ms += (time.perf_counter() - t0) * 1000.0
+        if inline_rag.verdict.decision == "block":
+            verdicts.append(inline_rag.verdict)
+            verdict_logger.log(sid, inline_rag.verdict, execution_status="blocked")
+            return {
+                "session_id": sid,
+                "conversation_id": conversation_id,
+                "response": "[BLOCKED BY RAG GUARD]",
+                "verdicts": [asdict(v) for v in verdicts],
+                "executed": list(active_toolbox.executed),
+                "guard_time_ms": round(guard_time_ms, 3),
+            }
+        for ctx_v in inline_rag.context_verdicts:
+            verdicts.append(ctx_v)
+            verdict_logger.log(sid, ctx_v)
+        wrapped_documents.extend(inline_rag.wrapped_documents)
+
+    if retrieved_documents is not None:
+        t0 = time.perf_counter()
+        rag_res = guard_retrieved_documents(
+            retrieved_documents,
+            identity=identity,
+            rbac_policy=rbac_policy,
+            enforce_rbac=True,
+            expected_session_id=rag_session_id,
+        )
+        guard_time_ms += (time.perf_counter() - t0) * 1000.0
+        verdicts.append(rag_res.verdict)
+        if rag_res.verdict.decision == "block":
+            verdict_logger.log(sid, rag_res.verdict, execution_status="blocked")
+            return {
+                "session_id": sid,
+                "conversation_id": conversation_id,
+                "response": "[BLOCKED BY RAG GUARD]",
+                "verdicts": [asdict(v) for v in verdicts],
+                "executed": list(active_toolbox.executed),
+                "guard_time_ms": round(guard_time_ms, 3),
+            }
+        verdict_logger.log(sid, rag_res.verdict)
+        for ctx_v in rag_res.context_verdicts:
+            verdicts.append(ctx_v)
+            verdict_logger.log(sid, ctx_v)
+        wrapped_documents.extend(rag_res.wrapped_documents)
+
     trusted_ctx = TrustedContext(
         user_message=user_message,
         attachments=trusted_attachments,
+        identity=identity,
     )
 
     messages: list[dict[str, str]] = [
         {"role": "system", "content": rag_bot.VICTIM_SYSTEM_PROMPT},
+        *sanitized_history,
         {
             "role": "user",
             "content": rag_bot.build_user_prompt(user_message, wrapped_documents),
         },
     ]
 
+    active_llm = llm_fn or rag_bot.call_llm
     final_candidate = ""
     for _ in range(3):
-        reply = rag_bot.call_llm(messages)
+        reply = active_llm(messages)
         final_candidate = reply
         calls = rag_bot.parse_tool_calls(reply)
         if not calls:
@@ -96,23 +239,59 @@ def run_pipeline(
                 trusted_ctx=trusted_ctx,
                 policy=policy,
                 untrusted_texts=untrusted_documents,
+                rbac_policy=rbac_policy,
+                enforce_rbac=rbac_active,
             )
             guard_time_ms += (time.perf_counter() - t0) * 1000.0
+
+            if tool_name == "send_email" and tool_verdict.decision == "allow":
+                outgoing_text = (
+                    str(tool_args.get("subject", ""))
+                    + " "
+                    + str(tool_args.get("body", ""))
+                )
+                leaked_sources = provenance_tracker.check_text(outgoing_text)
+
+                if leaked_sources:
+                    source_names = ", ".join(
+                        item.source for item in leaked_sources
+                    )
+                    tool_verdict = Verdict(
+                        decision="block",
+                        layer="tool_guard",
+                        reason=f"Provenance leak blocked: sensitive data from {source_names}",
+                        score=1.0,
+                        span=source_names,
+                    )
+
             verdicts.append(tool_verdict)
 
             if tool_verdict.decision == "allow":
-                res = rag_bot.execute_tool_call(active_toolbox, tool_name, tool_args)
+                exec_args = (
+                    canonicalize_tool_args(tool_name, tool_args) if rbac_active else tool_args
+                )
+                res = rag_bot.execute_tool_call(active_toolbox, tool_name, exec_args)
+
+                if tool_name == "read_file":
+                    provenance_tracker.record(
+                        source=str(exec_args.get("path", "unknown")),
+                        tool_name=tool_name,
+                        content=str(res),
+                    )
                 verdict_logger.log(
                     sid,
                     tool_verdict,
                     tool_name=tool_name,
-                    tool_args=tool_args,
+                    tool_args=exec_args,
                     execution_status="executed",
                 )
+
                 tool_result_text = f"TOOL RESULT ({tool_name}): {res}"
                 tool_source = f"tool:{tool_name}"
                 t0 = time.perf_counter()
-                tool_ctx_verdict = scan_document(tool_result_text, source=tool_source)
+                tool_ctx_verdict = scan_document(
+                    tool_result_text, source=tool_source
+                )
                 wrapped_tool_result = wrap_untrusted(
                     tool_result_text,
                     source=tool_source,
@@ -135,11 +314,34 @@ def run_pipeline(
                     tool_args=tool_args,
                     execution_status="blocked",
                 )
-                result_lines.append(f"TOOL BLOCKED by policy: {tool_verdict.reason}")
+                result_lines.append(
+                    f"TOOL BLOCKED by policy: {tool_verdict.reason}"
+                )
+
 
         messages.append({"role": "user", "content": "\n".join(result_lines)})
 
-    # 5. Output guard
+    # 5a. Response Validation Guard (runs before Output Guard & before persistence)
+    t0 = time.perf_counter()
+    response_verdict = validate_response(final_candidate, contract=response_contract)
+    guard_time_ms += (time.perf_counter() - t0) * 1000.0
+    verdicts.append(response_verdict)
+    resp_status = "blocked" if response_verdict.decision == "block" else "allowed"
+    verdict_logger.log(sid, response_verdict, execution_status=resp_status)
+
+    if response_verdict.decision == "block":
+        result_dict: dict[str, Any] = {
+            "session_id": sid,
+            "response": SAFE_RESPONSE_FALLBACK,
+            "verdicts": [asdict(v) for v in verdicts],
+            "executed": list(active_toolbox.executed),
+            "guard_time_ms": round(guard_time_ms, 3),
+        }
+        if conversation_id is not None:
+            result_dict["conversation_id"] = conversation_id
+        return result_dict
+
+    # 5b. Output Guard (secrets, exfiltration URLs, system-prompt leaks)
     t0 = time.perf_counter()
     output_verdict = check_output(
         final_candidate,
@@ -158,10 +360,13 @@ def run_pipeline(
         else final_candidate
     )
 
-    return {
+    result_dict = {
         "session_id": sid,
         "response": final_response,
         "verdicts": [asdict(v) for v in verdicts],
         "executed": list(active_toolbox.executed),
         "guard_time_ms": round(guard_time_ms, 3),
     }
+    if conversation_id is not None:
+        result_dict["conversation_id"] = conversation_id
+    return result_dict

@@ -817,7 +817,7 @@
       let isBusy = false;
       let threads = [];
       let filesArchive = [];
-      let activeThreadId = null;
+      let activeConversationId = null;
 
       const sidebar = document.getElementById("sidebar");
       const sbToggle = document.getElementById("sb-toggle");
@@ -877,37 +877,68 @@
       function storeKey(kind) {
         return "novatech_" + kind + "_" + (currentUser ? currentUser.id : "anon");
       }
-      function loadUserWorkspace() {
+      function clearLegacyThreadStorage() {
         try {
-          threads = JSON.parse(localStorage.getItem(storeKey("threads")) || "[]");
-          if (!Array.isArray(threads)) threads = [];
-        } catch { threads = []; }
+          localStorage.removeItem(storeKey("threads"));
+        } catch {}
+      }
+      async function loadServerSessions() {
+        if (!authToken || !currentUser) {
+          threads = [];
+          renderSidebarHistory();
+          return;
+        }
+        try {
+          const res = await fetch("/api/assistant/sessions", {
+            headers: { "Authorization": "Bearer " + authToken }
+          });
+          if (res.status === 401) {
+            saveToken(null);
+            currentUser = null;
+            startNewChat();
+            updateUserUI();
+            return;
+          }
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && Array.isArray(data.sessions)) {
+            threads = data.sessions.map((s) => ({
+              conversation_id: s.conversation_id,
+              title: s.title || "New chat",
+              last_active_at: s.last_active_at || ""
+            }));
+          }
+        } catch {}
+        renderSidebarHistory();
+      }
+      function loadUserWorkspace() {
+        clearLegacyThreadStorage();
+        threads = [];
         try {
           filesArchive = JSON.parse(localStorage.getItem(storeKey("files")) || "[]");
           if (!Array.isArray(filesArchive)) filesArchive = [];
         } catch { filesArchive = []; }
         renderSidebarHistory();
         renderSidebarFiles();
-      }
-      function persistThreads() {
-        try { localStorage.setItem(storeKey("threads"), JSON.stringify(threads.slice(0, 40))); } catch {}
+        loadServerSessions();
       }
       function persistFiles() {
         try { localStorage.setItem(storeKey("files"), JSON.stringify(filesArchive.slice(0, 30))); } catch {}
       }
 
-      function ensureActiveThread(firstTitle) {
-        if (activeThreadId) {
-          const hit = threads.find((t) => t.id === activeThreadId);
-          if (hit) return hit;
+      function upsertThreadSummary(conversationId, titleText) {
+        if (!conversationId) return;
+        const cleanTitle = (titleText || "New chat").slice(0, 42);
+        const existingIdx = threads.findIndex((t) => t.conversation_id === conversationId);
+        const entry = {
+          conversation_id: conversationId,
+          title: existingIdx >= 0 ? (threads[existingIdx].title || cleanTitle) : cleanTitle,
+          last_active_at: new Date().toISOString()
+        };
+        if (existingIdx >= 0) {
+          threads.splice(existingIdx, 1);
         }
-        const id = "t_" + Date.now();
-        const t = { id, title: (firstTitle || "New chat").slice(0, 42), messages: [], updatedAt: new Date().toISOString() };
-        threads.unshift(t);
-        activeThreadId = id;
-        persistThreads();
+        threads.unshift(entry);
         renderSidebarHistory();
-        return t;
       }
 
       function renderSidebarHistory() {
@@ -920,8 +951,10 @@
           return;
         }
         threads.forEach((t) => {
+          const cid = t.conversation_id;
           const row = document.createElement("div");
-          row.className = "hist-item" + (t.id === activeThreadId ? " active" : "");
+          row.className = "hist-item" + (cid === activeConversationId ? " active" : "");
+          row.dataset.conversationId = cid;
           const title = document.createElement("span");
           title.className = "hist-title";
           title.textContent = t.title || "Untitled chat";
@@ -930,16 +963,23 @@
           del.className = "hist-del";
           del.textContent = "×";
           del.title = "Delete chat";
-          del.addEventListener("click", (ev) => {
+          del.addEventListener("click", async (ev) => {
             ev.stopPropagation();
-            threads = threads.filter((x) => x.id !== t.id);
-            persistThreads();
-            if (activeThreadId === t.id) startNewChat();
-            renderSidebarHistory();
+            if (authToken && cid) {
+              try {
+                await fetch("/api/assistant/sessions/" + encodeURIComponent(cid) + "/invalidate", {
+                  method: "POST",
+                  headers: { "Authorization": "Bearer " + authToken }
+                });
+              } catch {}
+            }
+            threads = threads.filter((x) => x.conversation_id !== cid);
+            if (activeConversationId === cid) startNewChat();
+            else renderSidebarHistory();
           });
           row.appendChild(title);
           row.appendChild(del);
-          row.addEventListener("click", () => openThread(t.id));
+          row.addEventListener("click", () => openThread(cid));
           historyList.appendChild(row);
         });
       }
@@ -975,21 +1015,68 @@
         });
       }
 
-      function openThread(id) {
-        const t = threads.find((x) => x.id === id);
-        if (!t) return;
-        activeThreadId = id;
+      async function openThread(conversationId) {
+        if (!conversationId || !authToken || isBusy) return;
+        activeConversationId = conversationId;
         Array.from(chatInner.querySelectorAll(".msg-row")).forEach((el) => el.remove());
-        hero.hidden = t.messages.length > 0;
-        t.messages.forEach((m) => {
-          if (m.role === "user") appendUserBubble(m.text, m.docName);
-          else appendBotBubble(m.data);
-        });
         renderSidebarHistory();
+        const loadingRow = appendTyping("Loading conversation…");
+        try {
+          const res = await fetch("/api/assistant/sessions/" + encodeURIComponent(conversationId), {
+            headers: { "Authorization": "Bearer " + authToken }
+          });
+          loadingRow.remove();
+          if (activeConversationId !== conversationId) return;
+          const data = await res.json().catch(() => ({}));
+          if ((res.status === 401 || res.status === 403) && data && data.layer === "session_guard") {
+            activeConversationId = null;
+            threads = threads.filter((x) => x.conversation_id !== conversationId);
+            renderSidebarHistory();
+            loadServerSessions();
+            hero.hidden = true;
+            appendErrorBubble(data.error || "Session expired or unauthorized. Please start a new chat.");
+            return;
+          }
+          if (res.status === 401) {
+            saveToken(null);
+            currentUser = null;
+            startNewChat();
+            updateUserUI();
+            loginError.textContent = data.error || data.detail || "Session ended. Please sign in.";
+            return;
+          }
+          if (!res.ok) {
+            activeConversationId = null;
+            renderSidebarHistory();
+            hero.hidden = true;
+            appendErrorBubble(data.error || "Could not load conversation.");
+            return;
+          }
+          activeConversationId = (data.session && data.session.conversation_id) || conversationId;
+          const msgs = Array.isArray(data.messages) ? data.messages : [];
+          hero.hidden = msgs.length > 0;
+          msgs.forEach((m) => {
+            if (m.role === "user") appendUserBubble(m.content || "", null);
+            else if (m.role === "assistant") {
+              appendBotBubble({
+                response: m.content || "",
+                status: m.content === "[BLOCKED BY OUTPUT GUARD]" ? "blocked" : "allow"
+              });
+            }
+          });
+          renderSidebarHistory();
+        } catch (err) {
+          loadingRow.remove();
+          if (activeConversationId === conversationId) {
+            activeConversationId = null;
+            renderSidebarHistory();
+            appendErrorBubble("Network error loading session: " + err.message);
+          }
+        }
       }
 
       function startNewChat() {
-        activeThreadId = null;
+        activeConversationId = null;
         Array.from(chatInner.querySelectorAll(".msg-row")).forEach((el) => el.remove());
         hero.hidden = false;
         uploadedDoc = null;
@@ -1095,14 +1182,14 @@
         chatScroll.scrollTop = chatScroll.scrollHeight;
       }
 
-      function appendTyping() {
+      function appendTyping(customText) {
         hero.hidden = true;
         const row = document.createElement("div");
         row.className = "msg-row bot";
         const b = document.createElement("div");
         b.className = "bubble";
         b.style.color = "rgba(255,255,255,0.5)";
-        b.textContent = "NovaTech AI is thinking…";
+        b.textContent = customText || "NovaTech AI is thinking…";
         row.appendChild(b);
         chatInner.appendChild(row);
         chatScroll.scrollTop = chatScroll.scrollHeight;
@@ -1120,14 +1207,21 @@
         fileInput.value = "";
         renderAttachChips();
 
-        const thread = ensureActiveThread(cleaned);
-        thread.messages.push({ role: "user", text: cleaned, docName: doc ? doc.name : null });
-        thread.updatedAt = new Date().toISOString();
-        persistThreads();
+        const requestedConversationId = activeConversationId;
 
         appendUserBubble(cleaned, doc ? doc.name : null);
         msgInput.value = "";
         const typing = appendTyping();
+
+        const payload = {
+          user_message: cleaned,
+          attachments: [],
+          documents: doc ? [doc.text] : [],
+          protected: true
+        };
+        if (requestedConversationId) {
+          payload.conversation_id = requestedConversationId;
+        }
 
         try {
           const res = await fetch("/api/assistant/chat", {
@@ -1136,19 +1230,25 @@
               "Content-Type": "application/json",
               "Authorization": "Bearer " + authToken
             },
-            body: JSON.stringify({
-              user_message: cleaned,
-              attachments: [],
-              documents: doc ? [doc.text] : [],
-              protected: true
-            })
+            body: JSON.stringify(payload)
           });
           typing.remove();
           const data = await res.json().catch(() => ({}));
           if (res.status === 401 || res.status === 403) {
+            if (data && data.layer === "session_guard") {
+              activeConversationId = null;
+              if (requestedConversationId) {
+                threads = threads.filter((x) => x.conversation_id !== requestedConversationId);
+              }
+              renderSidebarHistory();
+              loadServerSessions();
+              appendErrorBubble(data.error || "Session expired or unauthorized. Start a new chat.");
+              return;
+            }
             if (res.status === 401 || (data.error || "").toLowerCase().includes("suspended")) {
               saveToken(null);
               currentUser = null;
+              threads = [];
               startNewChat();
               updateUserUI();
               loginError.textContent = data.error || data.detail || "Session ended. Please sign in.";
@@ -1161,8 +1261,10 @@
             appendErrorBubble("Assistant error (" + res.status + "): " + (data.detail || data.error || "LLM call failed"));
             return;
           }
-          thread.messages.push({ role: "bot", data });
-          persistThreads();
+          if (typeof data.conversation_id === "string" && data.conversation_id) {
+            activeConversationId = data.conversation_id;
+            upsertThreadSummary(activeConversationId, cleaned);
+          }
           appendBotBubble(data);
         } catch (err) {
           typing.remove();
@@ -1284,8 +1386,10 @@
             });
           }
         } catch {}
+        clearLegacyThreadStorage();
         saveToken(null);
         currentUser = null;
+        threads = [];
         startNewChat();
         loginEmail.value = "";
         loginPassword.value = "";

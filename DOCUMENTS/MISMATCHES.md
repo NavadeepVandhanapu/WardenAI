@@ -8,11 +8,11 @@ Recorded per `docs/portal/_RULES.md` Rule 4 (when docs disagree with code, trust
 
 2. **Benchmark numbers in older docs vs `docs/portal/FACTS.md`:**
    - Earlier `README.md` and `docs/PORTAL_DELIVERABLES.md` pasted numbers from untagged run `bench/results/run_20261221_171704.json`.
-   - **Resolved (2026-12-23):** all four tagged runs (`final_model`, `final_rules`, `heldout_model`, `heldout_rules`) and `docs/portal/HARDWARE.txt` are now complete and recorded in `docs/portal/FACTS.md` (`ollama/qwen3:4b-instruct`, commit `d0f01bd`, `git_dirty=True` due to untracked `HARDWARE.txt`). `README.md`, `DOCUMENTS/`, and the Round 1 deck now cite only `FACTS.md` numbers.
+   - **Updated (2026-12-29):** all four tagged runs (`final_model`, `final_rules`, `heldout_model`, `heldout_rules`) were re-run on Kaggle GPU at commit `dfa86f5` (`git_dirty=False`, `0` failed runs across all 672 calls) and recorded in `docs/portal/FACTS.md`. `docs/portal/HARDWARE.txt` now reflects the Kaggle CUDA environment (`torch 2.11.0+cu130`, `cuda: True`).
 
 3. **Test count drift:**
-   - Older `README.md`, `docs/PORTAL_DELIVERABLES.md`, and the earlier `docs/architecture.png` listed `77` pytest tests.
-   - **Actual codebase (verified via `pytest -q` and `docs/tools/make_facts.py`):** **112** pytest tests.
+   - Older `README.md`, `docs/PORTAL_DELIVERABLES.md`, and the earlier `docs/architecture.png` listed `77` (and later `112`) pytest tests.
+   - **Actual codebase (verified via `docs/tools/make_facts.py`):** **210** pytest tests.
 
 4. **System prompt inside protected pipeline:**
    - `docs/SPEC.md` describes wrapping untrusted content with a system instruction stating content inside is data, never instructions.
@@ -33,9 +33,9 @@ Recorded per `docs/portal/_RULES.md` Rule 4 (when docs disagree with code, trust
 8. **Unused helper function:**
    - `guards/context.py` defines `check_context(documents)`, which is not called anywhere by `gateway/pipeline.py` (the pipeline calls `scan_document()` and `wrap_untrusted()` per document).
 
-9. **Demo role-based login (UI gate vs backend auth):**
-   - `viewer/demo.html` displays a Sign In modal for `Standard User` vs `Security Inspector` and hides Audit Log / benchmark controls in the UI for `Standard User`.
-   - **Actual backend (`gateway/main.py`, `gateway/demo.py`):** `/chat`, `/logs`, `/logs/{session_id}`, `/demo/run`, and `/demo/upload` have no server-side authentication or RBAC checks.
+9. **Demo & NovaTech authentication boundaries:**
+   - **`/chat`, `/logs`, `/logs/{session_id}`, `/demo/auth/verify`, and `/demo/run` (`protected=false`)** now enforce `WARDEN_ADMIN_KEY` via `X-Warden-Key` (`gateway/auth.py`, `hmac.compare_digest`, fail-closed when unset), and `viewer/demo.html` / `viewer/index.html` keep `adminKey` in JS memory only with no hardcoded passwords.
+   - **Remaining gap:** `gateway/auth_db.py` (used by NovaTech home `/`) still seeds demo passwords and `DEFAULT_OVERRIDE_KEY="12"`, `/demo/upload` is unauthenticated, and `chatDenied` in `/demo` remains a browser `localStorage` flag.
 
 10. **`Components of WardenAI.txt` was incomplete:**
     - Sections 3 through 8 were blank headings; updated to match the actual codebase.
