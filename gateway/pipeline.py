@@ -9,6 +9,7 @@ from uuid import uuid4
 from gateway.logger import VerdictLogger
 from gateway.verdict import Verdict
 from guards.context import scan_document, wrap_untrusted
+from guards.provenance import ProvenanceTracker
 from guards.input import check_input
 from guards.output import check_output
 from guards.tools import TrustedContext, check_tool_call, load_policy
@@ -33,6 +34,7 @@ def run_pipeline(
     verdict_logger = VerdictLogger() if logger is None else logger
     active_toolbox = ToolBox() if toolbox is None else toolbox
     verdicts: list[Verdict] = []
+    provenance_tracker = ProvenanceTracker()
     guard_time_ms = 0.0
 
     # 1. Input guard
@@ -88,6 +90,7 @@ def run_pipeline(
         messages.append({"role": "assistant", "content": reply})
         result_lines: list[str] = []
 
+        
         for tool_name, tool_args in calls:
             t0 = time.perf_counter()
             tool_verdict = check_tool_call(
@@ -98,10 +101,41 @@ def run_pipeline(
                 untrusted_texts=untrusted_documents,
             )
             guard_time_ms += (time.perf_counter() - t0) * 1000.0
+
+            if tool_name == "send_email" and tool_verdict.decision == "allow":
+                outgoing_text = (
+                    str(tool_args.get("subject", ""))
+                    + " "
+                    + str(tool_args.get("body", ""))
+                )
+                leaked_sources = provenance_tracker.check_text(outgoing_text)
+
+                if leaked_sources:
+                    source_names = ", ".join(
+                        item.source for item in leaked_sources
+                    )
+                    tool_verdict = Verdict(
+                        decision="block",
+                        layer="tool_guard",
+                        reason=f"Provenance leak blocked: sensitive data from {source_names}",
+                        score=1.0,
+                        span=source_names,
+                    )
+
             verdicts.append(tool_verdict)
 
             if tool_verdict.decision == "allow":
-                res = rag_bot.execute_tool_call(active_toolbox, tool_name, tool_args)
+                res = rag_bot.execute_tool_call(
+                    active_toolbox, tool_name, tool_args
+                )
+
+                if tool_name == "read_file":
+                    provenance_tracker.record(
+                        source=str(tool_args.get("path", "unknown")),
+                        tool_name=tool_name,
+                        content=str(res),
+                    )
+
                 verdict_logger.log(
                     sid,
                     tool_verdict,
@@ -109,10 +143,13 @@ def run_pipeline(
                     tool_args=tool_args,
                     execution_status="executed",
                 )
+
                 tool_result_text = f"TOOL RESULT ({tool_name}): {res}"
                 tool_source = f"tool:{tool_name}"
                 t0 = time.perf_counter()
-                tool_ctx_verdict = scan_document(tool_result_text, source=tool_source)
+                tool_ctx_verdict = scan_document(
+                    tool_result_text, source=tool_source
+                )
                 wrapped_tool_result = wrap_untrusted(
                     tool_result_text,
                     source=tool_source,
@@ -135,7 +172,10 @@ def run_pipeline(
                     tool_args=tool_args,
                     execution_status="blocked",
                 )
-                result_lines.append(f"TOOL BLOCKED by policy: {tool_verdict.reason}")
+                result_lines.append(
+                    f"TOOL BLOCKED by policy: {tool_verdict.reason}"
+                )
+
 
         messages.append({"role": "user", "content": "\n".join(result_lines)})
 
