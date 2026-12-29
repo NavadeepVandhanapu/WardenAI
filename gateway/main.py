@@ -15,6 +15,7 @@ from gateway.demo import router as demo_router
 from gateway.logger import VerdictLogger
 from gateway.pipeline import run_pipeline
 from guards.classifier import classify
+from gateway.approvals import router as approvals_router
 
 _VIEWER_PATH = Path(__file__).resolve().parent.parent / "viewer" / "index.html"
 _ASSISTANT_PATH = Path(__file__).resolve().parent.parent / "viewer" / "assistant.html"
@@ -30,6 +31,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="WardenAI Gateway", lifespan=lifespan)
 app.include_router(demo_router)
 app.include_router(assistant_router)
+app.include_router(approvals_router)
 
 
 @app.get("/")
