@@ -368,6 +368,47 @@
     }
     .signout-btn:hover { background: rgba(255, 59, 48, 0.22); }
 
+    .demo-toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 220;
+      padding: 11px 16px;
+      border-radius: 10px;
+      background: #231610;
+      border: 1px solid rgba(255, 149, 0, 0.55);
+      color: #ffb347;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+    .demo-toast[hidden] { display: none; }
+    .login-creds-toggle {
+      width: 100%;
+      background: transparent;
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 7px 10px;
+      color: rgba(255, 255, 255, 0.64);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .login-creds-toggle:hover {
+      border-color: rgba(255, 149, 0, 0.42);
+      color: #fff;
+    }
+    #login-creds-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    #login-creds-list[hidden] { display: none; }
+
     #override-modal {
       position: fixed;
       inset: 0;
@@ -1652,11 +1693,16 @@
       <div id="login-error" class="override-error"></div>
       <button type="submit" class="login-submit">Sign In</button>
       <div class="login-creds">
-        <div class="login-creds-title">Demo Credentials (click to auto-fill)</div>
-        <div id="login-creds-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+        <button type="button" class="login-creds-toggle" id="login-creds-toggle" aria-expanded="false">
+          <span>Quick Fill Demo Accounts</span>
+          <span id="login-creds-arrow">▾</span>
+        </button>
+        <div id="login-creds-list" hidden></div>
       </div>
     </form>
   </div>
+
+  <div class="demo-toast" id="demo-toast" hidden></div>
 
   <div id="override-modal" hidden>
     <form class="override-card" id="override-form" autocomplete="off">
@@ -2654,11 +2700,20 @@
         requestAnimationFrame(frame);
       }
 
+      function showDemoToast(msg) {
+        const elToast = document.getElementById("demo-toast");
+        if (!elToast) return;
+        elToast.textContent = msg;
+        elToast.hidden = false;
+        clearTimeout(window.__demoToastTimer);
+        window.__demoToastTimer = setTimeout(() => { elToast.hidden = true; }, 3400);
+      }
+
       el.topProtToggle.addEventListener("click", () => {
         if (isAnimatingCapture) return;
         if (isProtected) {
           if (currentUser && !getUserPolicy(currentUser.session_id).allowProtectionToggle) {
-            alert("Protection control is locked ON by the Security Inspector.");
+            showDemoToast("Protection control is locked ON by the Security Inspector.");
             return;
           }
           openOverrideModal();
@@ -2933,6 +2988,17 @@
         if (loginError) loginError.textContent = "";
       }
 
+      const loginCredsToggle = document.getElementById("login-creds-toggle");
+      const loginCredsArrow = document.getElementById("login-creds-arrow");
+      if (loginCredsToggle && loginCredsList) {
+        loginCredsToggle.addEventListener("click", () => {
+          const opening = loginCredsList.hidden;
+          loginCredsList.hidden = !opening;
+          loginCredsToggle.setAttribute("aria-expanded", String(opening));
+          if (loginCredsArrow) loginCredsArrow.textContent = opening ? "▴" : "▾";
+        });
+      }
+
       function renderLoginCreds() {
         if (!loginCredsList) return;
         loginCredsList.innerHTML = "";
@@ -2941,7 +3007,7 @@
           btn.type = "button";
           btn.className = "cred-row";
           const left = document.createElement("span");
-          left.innerHTML = `<strong>${acct.name}</strong><br><span style="color:rgba(255,255,255,0.52);font-family:var(--mono);font-size:10.5px;">${acct.email} · ${acct.password}</span>`;
+          left.innerHTML = `<strong>${acct.name}</strong><br><span style="color:rgba(255,255,255,0.52);font-family:var(--mono);font-size:10.5px;">${acct.email}</span>`;
           const badge = document.createElement("span");
           const denied = acct.role !== "inspector" && getUserPolicy(acct.session_id).chatDenied;
           badge.className = "cred-badge " + acct.role;
