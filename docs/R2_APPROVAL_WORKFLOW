@@ -17,3 +17,10 @@ Allow the reviewer to revise the proposed details.
 
 ## User Feedback
 Display the review status and confirmation.
+
+Example Workflow:
+1. A request is submitted.
+2. The reviewer receives the request.
+3. The reviewer examines the details.
+4. The reviewer approves or rejects it.
+5. The decision is recorded.
