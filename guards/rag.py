@@ -73,6 +73,7 @@ class RagGuardResult:
     wrapped_documents: list[str] = field(default_factory=list)
     context_verdicts: list[Verdict] = field(default_factory=list)
     accepted_doc_ids: list[str] = field(default_factory=list)
+    accepted_docs: list[RetrievedDocument] = field(default_factory=list)
 
 
 def _rag_block(reason: str, span: str | None = None) -> Verdict:
@@ -367,6 +368,7 @@ def guard_retrieved_documents(
             wrapped_documents=wrapped_docs,
             context_verdicts=context_verdicts,
             accepted_doc_ids=accepted_ids,
+            accepted_docs=validated_docs,
         )
 
     return RagGuardResult(
@@ -379,6 +381,7 @@ def guard_retrieved_documents(
         wrapped_documents=wrapped_docs,
         context_verdicts=context_verdicts,
         accepted_doc_ids=accepted_ids,
+        accepted_docs=validated_docs,
     )
 
 

@@ -786,9 +786,9 @@
       </div>
       <div class="login-err" id="login-error"></div>
       <button type="submit" class="login-btn">Sign In</button>
-      <div>
+      <div id="creds-wrap" hidden>
         <button type="button" class="creds-toggle" id="creds-toggle" aria-expanded="false">
-          <span>Quick Fill Demo Accounts</span>
+          <span>Quick Fill Demo Email</span>
           <span id="creds-arrow">▾</span>
         </button>
         <div class="creds-list" id="creds-list" hidden></div>
@@ -803,13 +803,6 @@
       "use strict";
 
       const TOKEN_KEY = "wardenAuthToken";
-      const DEMO_QUICK_ACCOUNTS = [
-        { name: "Navadeep Chandanam", email: "navadeep.chandanam@company.com", password: "inspector123", role: "inspector" },
-        { name: "Roshini Maidam", email: "roshini.maidam@company.com", password: "roshini123", role: "user" },
-        { name: "Tarvani Nandini", email: "tarvani.nandini@company.com", password: "tarvani123", role: "user" },
-        { name: "Joginipelly Akshith", email: "joginipelly.akshith@company.com", password: "akshith123", role: "user" },
-        { name: "Navadeep Vandanapu", email: "navadeep.vandanapu@company.com", password: "vandanapu123", role: "user" }
-      ];
 
       let authToken = null;
       let currentUser = null;
@@ -834,6 +827,7 @@
       const loginEmail = document.getElementById("login-email");
       const loginPassword = document.getElementById("login-password");
       const loginError = document.getElementById("login-error");
+      const credsWrap = document.getElementById("creds-wrap");
       const credsToggle = document.getElementById("creds-toggle");
       const credsArrow = document.getElementById("creds-arrow");
       const credsList = document.getElementById("creds-list");
@@ -866,20 +860,30 @@
       function saveToken(token) {
         authToken = token;
         try {
-          if (token) localStorage.setItem(TOKEN_KEY, token);
-          else localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(TOKEN_KEY);
+          if (token) sessionStorage.setItem(TOKEN_KEY, token);
+          else sessionStorage.removeItem(TOKEN_KEY);
         } catch {}
       }
       function loadToken() {
-        try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+        try {
+          localStorage.removeItem(TOKEN_KEY);
+          return sessionStorage.getItem(TOKEN_KEY);
+        } catch {
+          return null;
+        }
       }
 
-      function storeKey(kind) {
-        return "novatech_" + kind + "_" + (currentUser ? currentUser.id : "anon");
-      }
-      function clearLegacyThreadStorage() {
+      function clearLegacyClientStorage() {
         try {
-          localStorage.removeItem(storeKey("threads"));
+          const toRemove = [];
+          for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            if (k && (k.startsWith("novatech_threads_") || k.startsWith("novatech_files_") || k === TOKEN_KEY)) {
+              toRemove.push(k);
+            }
+          }
+          toRemove.forEach((k) => localStorage.removeItem(k));
         } catch {}
       }
       async function loadServerSessions() {
@@ -893,8 +897,12 @@
             headers: { "Authorization": "Bearer " + authToken }
           });
           if (res.status === 401) {
+            clearLegacyClientStorage();
             saveToken(null);
             currentUser = null;
+            threads = [];
+            filesArchive = [];
+            renderSidebarFiles();
             startNewChat();
             updateUserUI();
             return;
@@ -911,18 +919,12 @@
         renderSidebarHistory();
       }
       function loadUserWorkspace() {
-        clearLegacyThreadStorage();
+        clearLegacyClientStorage();
         threads = [];
-        try {
-          filesArchive = JSON.parse(localStorage.getItem(storeKey("files")) || "[]");
-          if (!Array.isArray(filesArchive)) filesArchive = [];
-        } catch { filesArchive = []; }
+        filesArchive = [];
         renderSidebarHistory();
         renderSidebarFiles();
         loadServerSessions();
-      }
-      function persistFiles() {
-        try { localStorage.setItem(storeKey("files"), JSON.stringify(filesArchive.slice(0, 30))); } catch {}
       }
 
       function upsertThreadSummary(conversationId, titleText) {
@@ -942,7 +944,7 @@
       }
 
       function renderSidebarHistory() {
-        historyList.innerHTML = "";
+        historyList.replaceChildren();
         if (!threads.length) {
           const empty = document.createElement("div");
           empty.className = "sb-empty";
@@ -985,7 +987,7 @@
       }
 
       function renderSidebarFiles() {
-        filesList.innerHTML = "";
+        filesList.replaceChildren();
         if (!filesArchive.length) {
           const empty = document.createElement("div");
           empty.className = "sb-empty";
@@ -1038,8 +1040,12 @@
             return;
           }
           if (res.status === 401) {
+            clearLegacyClientStorage();
             saveToken(null);
             currentUser = null;
+            threads = [];
+            filesArchive = [];
+            renderSidebarFiles();
             startNewChat();
             updateUserUI();
             loginError.textContent = data.error || data.detail || "Session ended. Please sign in.";
@@ -1101,7 +1107,7 @@
       }
 
       function renderAttachChips() {
-        attachChips.innerHTML = "";
+        attachChips.replaceChildren();
         if (!uploadedDoc) { attachChips.hidden = true; return; }
         attachChips.hidden = false;
         const chip = document.createElement("span");
@@ -1246,9 +1252,12 @@
               return;
             }
             if (res.status === 401 || (data.error || "").toLowerCase().includes("suspended")) {
+              clearLegacyClientStorage();
               saveToken(null);
               currentUser = null;
               threads = [];
+              filesArchive = [];
+              renderSidebarFiles();
               startNewChat();
               updateUserUI();
               loginError.textContent = data.error || data.detail || "Session ended. Please sign in.";
@@ -1303,18 +1312,21 @@
         reader.onload = async () => {
           const b64 = String(reader.result || "").split(",")[1] || "";
           try {
-            const res = await fetch("/demo/upload", {
+            const res = await fetch("/api/assistant/upload", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer " + (authToken || "")
+              },
               body: JSON.stringify({ filename: f.name, content_base64: b64 })
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok) { showToast(data.detail || "Upload failed"); return; }
+            if (!res.ok) { showToast(data.error || data.detail || "Upload failed"); return; }
             const name = data.filename || f.name;
             const text = data.text || "";
             uploadedDoc = { name, text };
             filesArchive.unshift({ name, text: text.slice(0, 20000), chars: text.length, ts: new Date().toISOString() });
-            persistFiles();
+            if (filesArchive.length > 30) filesArchive.length = 30;
             renderSidebarFiles();
             renderAttachChips();
             showToast("Attached " + name);
@@ -1325,18 +1337,58 @@
         reader.readAsDataURL(f);
       });
 
-      DEMO_QUICK_ACCOUNTS.forEach((acct) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "cred-row";
-        btn.innerHTML = `<span><strong>${acct.name}</strong><br><span style="color:rgba(255,255,255,0.52);font-family:var(--mono);font-size:10.5px;">${acct.email}</span></span><span class="cred-badge ${acct.role}">${acct.role === "inspector" ? "Inspector" : "User"}</span>`;
-        btn.addEventListener("click", () => {
-          loginEmail.value = acct.email;
-          loginPassword.value = acct.password;
-          loginError.textContent = "";
+      function renderDemoAccountHints(accounts) {
+        credsList.replaceChildren();
+        if (!Array.isArray(accounts) || !accounts.length) {
+          credsWrap.hidden = true;
+          return;
+        }
+        credsWrap.hidden = false;
+        accounts.forEach((acct) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cred-row";
+
+          const info = document.createElement("span");
+          const strongName = document.createElement("strong");
+          strongName.textContent = String(acct.name || "");
+          const br = document.createElement("br");
+          const emailSub = document.createElement("span");
+          emailSub.style.color = "rgba(255,255,255,0.52)";
+          emailSub.style.fontFamily = "var(--mono)";
+          emailSub.style.fontSize = "10.5px";
+          emailSub.textContent = String(acct.email || "");
+          info.appendChild(strongName);
+          info.appendChild(br);
+          info.appendChild(emailSub);
+
+          const badge = document.createElement("span");
+          badge.className = "cred-badge user";
+          badge.textContent = "User";
+
+          btn.appendChild(info);
+          btn.appendChild(badge);
+          btn.addEventListener("click", () => {
+            loginEmail.value = String(acct.email || "");
+            loginPassword.value = "";
+            loginPassword.focus();
+            loginError.textContent = "";
+          });
+          credsList.appendChild(btn);
         });
-        credsList.appendChild(btn);
-      });
+      }
+
+      async function loadDemoAccountHints() {
+        try {
+          const res = await fetch("/api/auth/demo-accounts");
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data && data.enabled && Array.isArray(data.accounts)) {
+            renderDemoAccountHints(data.accounts);
+            return;
+          }
+        } catch {}
+        renderDemoAccountHints([]);
+      }
       credsToggle.addEventListener("click", () => {
         const opening = credsList.hidden;
         credsList.hidden = !opening;
@@ -1386,10 +1438,13 @@
             });
           }
         } catch {}
-        clearLegacyThreadStorage();
+        clearLegacyClientStorage();
         saveToken(null);
         currentUser = null;
         threads = [];
+        filesArchive = [];
+        uploadedDoc = null;
+        renderSidebarFiles();
         startNewChat();
         loginEmail.value = "";
         loginPassword.value = "";
@@ -1398,6 +1453,8 @@
       });
 
       async function boot() {
+        clearLegacyClientStorage();
+        loadDemoAccountHints();
         const saved = loadToken();
         if (!saved) { updateUserUI(); return; }
         authToken = saved;

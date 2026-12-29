@@ -36,11 +36,25 @@ class VerdictLogger:
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=10.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 10000")
         return conn
+
+    def _configure_journal_mode(self, conn: sqlite3.Connection) -> None:
+        if self.db_path == ":memory:":
+            return
+        try:
+            row = conn.execute("PRAGMA journal_mode").fetchone()
+            current_mode = str(row[0]).lower() if row and row[0] is not None else ""
+            if current_mode != "wal":
+                conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = NORMAL")
+        except sqlite3.OperationalError:
+            pass
 
     def _init_db(self) -> None:
         try:
             with closing(self._connect()) as conn:
+                self._configure_journal_mode(conn)
                 with conn:
                     conn.execute(
                         """

@@ -1,20 +1,21 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import hmac
 import os
 from pathlib import Path
 import re
-import threading
-from typing import Any
+import secrets
+from typing import Annotated, Any
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from gateway.audit import AuditEvent, new_request_id
 from gateway.auth import unauthorized_response, verify_admin_key
@@ -28,13 +29,35 @@ from guards.tools import _extract_tokens, _normalize_path, _normalize_value
 from victim.fake_tools import ToolBox
 import victim.rag_bot as rag_bot
 
-router = APIRouter()
+MAX_DEMO_DOCUMENTS = 20
+MAX_DEMO_DOCUMENT_CHARS = 50000
+MAX_DEMO_TOTAL_DOC_CHARS = 250000
+_DEMO_SCOPE_COOKIE = "warden_demo_scope"
+_DEMO_SCOPE_RE = re.compile(r"^dupl_[A-Za-z0-9_-]{24,64}$")
+_DEMO_OVERRIDE_WINDOW_SECONDS = 300.0
+_DEMO_OVERRIDE_MAX_ATTEMPTS = 5
+
+
+def is_demo_router_enabled() -> bool:
+    """Return True only when WARDEN_ENABLE_DEMO_ROUTER is explicitly enabled."""
+    return os.getenv("WARDEN_ENABLE_DEMO_ROUTER", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+
+
+def _require_demo_enabled() -> None:
+    if not is_demo_router_enabled():
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+router = APIRouter(dependencies=[Depends(_require_demo_enabled)])
 
 _DEMO_HTML_PATH = Path(__file__).resolve().parent.parent / "viewer" / "demo.html"
 _RESULTS_DIR = Path(__file__).resolve().parent.parent / "bench" / "results"
 _BUILTIN_DEMO_ATTACHMENTS = frozenset({"report.pdf"})
-_UPLOADED_ATTACHMENTS: set[str] = set()
-_UPLOADED_LOCK = threading.Lock()
 _REDACT_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"\bsk-(?:ant-)?[A-Za-z0-9_-]{6,}\b"), "[REDACTED]"),
     (re.compile(r"\bgsk_[A-Za-z0-9_-]{6,}\b"), "[REDACTED]"),
@@ -53,9 +76,24 @@ def _redact_secrets(text: str) -> str:
 
 class DemoRunRequest(BaseModel):
     user_message: str = Field(max_length=20000)
-    attachments: list[str] = Field(default_factory=list)
-    documents: list[str] = Field(default_factory=list)
+    attachments: list[Annotated[str, StringConstraints(max_length=255)]] = Field(
+        default_factory=list,
+        max_length=MAX_DEMO_DOCUMENTS,
+    )
+    documents: list[Annotated[str, StringConstraints(max_length=MAX_DEMO_DOCUMENT_CHARS)]] = Field(
+        default_factory=list,
+        max_length=MAX_DEMO_DOCUMENTS,
+    )
     protected: bool = True
+
+    @model_validator(mode="after")
+    def _validate_aggregate_bounds(self) -> "DemoRunRequest":
+        total_doc_chars = sum(len(doc) for doc in self.documents)
+        if total_doc_chars > MAX_DEMO_TOTAL_DOC_CHARS:
+            raise ValueError(
+                f"Aggregate documents size exceeds limit of {MAX_DEMO_TOTAL_DOC_CHARS} characters"
+            )
+        return self
 
 
 def _compute_arg_provenance(
@@ -421,12 +459,25 @@ def demo_auth_verify(
     return {"ok": True, "role": "inspector"}
 
 
-def _verify_override_or_admin_key(provided_key: str | None) -> bool:
+def _has_override_auth_configured(db: AuthDB) -> bool:
+    if os.getenv("WARDEN_ADMIN_KEY", ""):
+        return True
+    expected = db.get_override_key().strip()
+    env_override = os.getenv("WARDEN_OVERRIDE_KEY", "").strip()
+    if not expected or (expected == DEFAULT_OVERRIDE_KEY and env_override != DEFAULT_OVERRIDE_KEY):
+        return False
+    if len(expected) < 8 and not env_override:
+        return False
+    return True
+
+
+def _verify_override_or_admin_key(provided_key: str | None, db: AuthDB | None = None) -> bool:
     if verify_admin_key(provided_key):
         return True
     if not isinstance(provided_key, str) or not provided_key.strip():
         return False
-    expected = AuthDB().get_override_key().strip()
+    active_db = db or AuthDB()
+    expected = active_db.get_override_key().strip()
     env_override = os.getenv("WARDEN_OVERRIDE_KEY", "").strip()
     if not expected or (expected == DEFAULT_OVERRIDE_KEY and env_override != DEFAULT_OVERRIDE_KEY):
         return False
@@ -438,25 +489,79 @@ def _verify_override_or_admin_key(provided_key: str | None) -> bool:
     )
 
 
+def _demo_override_bucket(raw_request: Request) -> str:
+    host = raw_request.client.host if raw_request.client and raw_request.client.host else "unknown"
+    return f"demo_override:{host}"
+
+
+def _valid_demo_scope(scope_id: str | None) -> str | None:
+    if isinstance(scope_id, str) and _DEMO_SCOPE_RE.match(scope_id.strip()):
+        return scope_id.strip()
+    return None
+
+
 @router.post("/demo/run")
 def demo_run(
     request: DemoRunRequest,
+    raw_request: Request,
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
 ) -> Any:
     req_id = new_request_id()
     logger = VerdictLogger()
-    if not request.protected and not _verify_override_or_admin_key(x_warden_key):
-        logger.log_event(
-            AuditEvent(
-                request_id=req_id,
-                layer="admin_override",
-                action="demo_baseline_override",
-                decision="block",
-                reason_code="OVERRIDE_KEY_INVALID",
-                severity="high",
+    auth_db = AuthDB()
+    if not request.protected:
+        bucket = _demo_override_bucket(raw_request)
+        if not _has_override_auth_configured(auth_db):
+            logger.log_event(
+                AuditEvent(
+                    request_id=req_id,
+                    layer="admin_override",
+                    action="demo_baseline_override",
+                    decision="block",
+                    reason_code="OVERRIDE_AUTH_UNCONFIGURED",
+                    severity="high",
+                )
             )
-        )
-        return unauthorized_response()
+            return unauthorized_response()
+        if auth_db.is_rate_limited(
+            bucket,
+            window_seconds=_DEMO_OVERRIDE_WINDOW_SECONDS,
+            max_attempts=_DEMO_OVERRIDE_MAX_ATTEMPTS,
+        ):
+            logger.log_event(
+                AuditEvent(
+                    request_id=req_id,
+                    layer="rate_limit",
+                    action="demo_baseline_override",
+                    decision="block",
+                    reason_code="OVERRIDE_RATE_LIMITED",
+                    severity="high",
+                )
+            )
+            return JSONResponse(
+                status_code=429,
+                content={"error": "Too many invalid override key attempts. Please try again later."},
+            )
+        if not _verify_override_or_admin_key(x_warden_key, auth_db):
+            if isinstance(x_warden_key, str) and x_warden_key.strip():
+                auth_db.record_rate_limit_failure(
+                    bucket,
+                    window_seconds=_DEMO_OVERRIDE_WINDOW_SECONDS,
+                )
+            logger.log_event(
+                AuditEvent(
+                    request_id=req_id,
+                    layer="admin_override",
+                    action="demo_baseline_override",
+                    decision="block",
+                    reason_code="OVERRIDE_KEY_INVALID",
+                    severity="high",
+                )
+            )
+            return unauthorized_response()
+        auth_db.clear_rate_limit(bucket)
+
+    upload_scope = _valid_demo_scope(raw_request.cookies.get(_DEMO_SCOPE_COOKIE))
     for att in request.attachments:
         if not isinstance(att, str) or not att.strip():
             return JSONResponse(
@@ -469,14 +574,13 @@ def demo_run(
                 status_code=400,
                 content={"error": "Attachment not allowed", "detail": f"Invalid attachment '{att[:100]}'."},
             )
-        with _UPLOADED_LOCK:
-            allowed_upload = norm_att in _UPLOADED_ATTACHMENTS
+        allowed_upload = auth_db.has_demo_upload(upload_scope, norm_att)
         if norm_att not in _BUILTIN_DEMO_ATTACHMENTS and not allowed_upload:
             return JSONResponse(
                 status_code=400,
                 content={
                     "error": "Attachment not allowed",
-                    "detail": f"'{att[:100]}' is not the built-in demo file or an uploaded file.",
+                    "detail": f"'{att[:100]}' is not the built-in demo file or an uploaded file for this session.",
                 },
             )
     llm_exchanges: list[tuple[list[dict[str, str]], str]] = []
@@ -682,23 +786,26 @@ def _extract_pdf_text(raw: bytes) -> str:
     return "\n".join(chunks).strip()
 
 
-@router.post("/demo/upload")
-def demo_upload(request: DemoUploadRequest) -> Any:
-    raw_name = request.filename.replace("\\", "/")
+def extract_upload_payload(
+    filename: str,
+    content_base64: str,
+) -> tuple[dict[str, Any] | None, JSONResponse | None]:
+    """Validate and safely extract text from an uploaded TXT/MD/PDF/DOCX payload."""
+    raw_name = filename.replace("\\", "/")
     safe_name = Path(raw_name).name.strip()
     if not safe_name or safe_name in {".", ".."}:
-        return JSONResponse(status_code=400, content={"error": "Invalid filename"})
+        return None, JSONResponse(status_code=400, content={"error": "Invalid filename"})
 
     ext = Path(safe_name).suffix.lower()
     if ext == ".doc":
-        return JSONResponse(
+        return None, JSONResponse(
             status_code=415,
             content={
                 "error": "Legacy binary .doc files are not supported. Please save as .docx, .pdf, or .txt."
             },
         )
     if ext not in _SUPPORTED_UPLOAD_EXTENSIONS:
-        return JSONResponse(
+        return None, JSONResponse(
             status_code=415,
             content={
                 "error": f"Unsupported file type '{ext or 'none'}'. Allowed: PDF, DOCX, LaTeX (.tex), TXT, MD, CSV, JSON, YAML, XML, HTML, RTF, code files."
@@ -706,14 +813,14 @@ def demo_upload(request: DemoUploadRequest) -> Any:
         )
 
     try:
-        raw_bytes = base64.b64decode(request.content_base64, validate=True)
+        raw_bytes = base64.b64decode(content_base64, validate=True)
     except Exception:
-        return JSONResponse(status_code=400, content={"error": "Invalid base64 file payload"})
+        return None, JSONResponse(status_code=400, content={"error": "Invalid base64 file payload"})
 
     if len(raw_bytes) == 0:
-        return JSONResponse(status_code=422, content={"error": "Uploaded file is empty"})
+        return None, JSONResponse(status_code=422, content={"error": "Uploaded file is empty"})
     if len(raw_bytes) > _MAX_UPLOAD_BYTES:
-        return JSONResponse(status_code=413, content={"error": "File exceeds 5 MB safety limit"})
+        return None, JSONResponse(status_code=413, content={"error": "File exceeds 5 MB safety limit"})
 
     try:
         if ext in _TEXT_EXTENSIONS:
@@ -727,13 +834,13 @@ def demo_upload(request: DemoUploadRequest) -> Any:
         else:  # .pdf
             text = _extract_pdf_text(raw_bytes)
     except Exception as exc:
-        return JSONResponse(
+        return None, JSONResponse(
             status_code=422,
             content={"error": f"Could not extract text from '{safe_name}': {type(exc).__name__}: {str(exc)[:140]}"},
         )
 
     if not text:
-        return JSONResponse(
+        return None, JSONResponse(
             status_code=422,
             content={
                 "error": (
@@ -747,18 +854,45 @@ def demo_upload(request: DemoUploadRequest) -> Any:
     if truncated:
         text = text[:_MAX_EXTRACTED_CHARS]
 
-    norm_uploaded = _normalize_path(safe_name)
-    if norm_uploaded:
-        with _UPLOADED_LOCK:
-            _UPLOADED_ATTACHMENTS.add(norm_uploaded)
+    return (
+        {
+            "filename": safe_name,
+            "extension": ext,
+            "chars": len(text),
+            "truncated": truncated,
+            "text": text,
+        },
+        None,
+    )
 
-    return {
-        "filename": safe_name,
-        "extension": ext,
-        "chars": len(text),
-        "truncated": truncated,
-        "text": text,
-    }
+
+@router.post("/demo/upload")
+def demo_upload(request: DemoUploadRequest, raw_request: Request) -> Any:
+    payload, err_resp = extract_upload_payload(request.filename, request.content_base64)
+    if err_resp is not None or payload is None:
+        return err_resp
+
+    scope_id = _valid_demo_scope(raw_request.cookies.get(_DEMO_SCOPE_COOKIE)) or (
+        f"dupl_{secrets.token_urlsafe(24)}"
+    )
+    norm_uploaded = _normalize_path(str(payload["filename"]))
+    if norm_uploaded:
+        digest = hashlib.sha256(str(payload["text"]).encode("utf-8")).hexdigest()
+        AuthDB().save_demo_upload(
+            scope_id=scope_id,
+            filename=norm_uploaded,
+            content_sha256=digest,
+        )
+
+    response = JSONResponse(status_code=200, content=payload)
+    response.set_cookie(
+        key=_DEMO_SCOPE_COOKIE,
+        value=scope_id,
+        httponly=True,
+        samesite="lax",
+        max_age=3600,
+    )
+    return response
 
 
 @router.get("/demo/summary")

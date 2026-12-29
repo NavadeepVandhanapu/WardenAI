@@ -11,7 +11,7 @@ from gateway.logger import VerdictLogger
 from gateway.verdict import Verdict
 from guards.access import UserIdentity, canonicalize_tool_args, load_rbac_policy
 from guards.context import scan_document, wrap_untrusted
-from guards.provenance import ProvenanceTracker
+from guards.provenance import ProvenanceTracker, load_policy_sensitive_sources
 from guards.input import check_input
 from guards.output import check_output
 from guards.rag import RetrievedDocument, guard_retrieved_documents
@@ -53,7 +53,10 @@ def run_pipeline(
     verdict_logger = VerdictLogger() if logger is None else logger
     active_toolbox = ToolBox() if toolbox is None else toolbox
     verdicts: list[Verdict] = []
-    provenance_tracker = ProvenanceTracker()
+    active_rbac_path = rbac_policy_path or _RBAC_POLICY_PATH
+    provenance_tracker = ProvenanceTracker(
+        sensitive_sources=load_policy_sensitive_sources(_POLICY_PATH, active_rbac_path)
+    )
     guard_time_ms = 0.0
 
     # 0. Session & Conversation history validation before any LLM interaction
@@ -275,6 +278,15 @@ def run_pipeline(
                 role=urole,
                 conversation_id=conversation_id,
             )
+        for accepted_doc in rag_res.accepted_docs:
+            provenance_tracker.record(
+                source=accepted_doc.source,
+                tool_name="rag_retrieve",
+                content=accepted_doc.content,
+                session_id=rag_session_id,
+                user_id=uid,
+                retrieval_mechanism=str(accepted_doc.metadata.get("origin") or "server_store"),
+            )
         wrapped_documents.extend(rag_res.wrapped_documents)
 
     trusted_ctx = TrustedContext(
@@ -350,6 +362,9 @@ def run_pipeline(
                         source=str(exec_args.get("path", "unknown")),
                         tool_name=tool_name,
                         content=str(res),
+                        session_id=rag_session_id,
+                        user_id=uid,
+                        retrieval_mechanism="tool_call",
                     )
                 verdict_logger.log(
                     sid,

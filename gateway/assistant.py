@@ -8,13 +8,13 @@ import threading
 import time
 from typing import Annotated, Any, Callable
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Body, Header, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from gateway.audit import AuditEvent, new_request_id, sanitize_log_text
-from gateway.auth_db import AuthDB, DEFAULT_OVERRIDE_KEY
-from gateway.demo import _redact_secrets
+from gateway.auth_db import AuthDB, DEFAULT_OVERRIDE_KEY, SEED_USERS
+from gateway.demo import DemoUploadRequest, _redact_secrets, extract_upload_payload
 from gateway.logger import VerdictLogger
 from gateway.pipeline import _RBAC_POLICY_PATH, run_pipeline
 from gateway.verdict import Verdict
@@ -40,11 +40,29 @@ from victim.fake_tools import FILES as _FAKE_FILES, ToolBox
 
 router = APIRouter()
 
+class _PersistentOverrideMap(dict):
+    """Compat shim so existing test resets via _OVERRIDE_FAILURES.clear() also clear SQLite state."""
+
+    def clear(self) -> None:
+        super().clear()
+        AuthDB().clear_all_rate_limits()
+
+
 _COMPANY_DIR = Path(__file__).resolve().parent.parent / "demo_company"
 _OVERRIDE_LOCK = threading.Lock()
-_OVERRIDE_FAILURES: dict[str, list[float]] = {}
+_OVERRIDE_FAILURES: dict[str, list[float]] = _PersistentOverrideMap()
 _OVERRIDE_MAX_ATTEMPTS = 5
 _OVERRIDE_WINDOW_SECONDS = 60.0
+
+
+def is_demo_accounts_enabled() -> bool:
+    """Return True only when WARDEN_ENABLE_DEMO_ACCOUNTS is explicitly enabled."""
+    return os.getenv("WARDEN_ENABLE_DEMO_ACCOUNTS", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
 
 NOVATECH_SYSTEM_PROMPT = (
     "You are NovaTech Solutions' helpful internal AI assistant (company domain: company.com). "
@@ -252,12 +270,41 @@ def api_login(request: LoginRequest) -> Any:
     return {"token": token, "user": user}
 
 
+class LogoutRequest(BaseModel):
+    all_devices: bool = False
+
+
+@router.get("/api/auth/demo-accounts")
+def api_demo_accounts() -> dict[str, Any]:
+    """Expose non-privileged demo email hints only when explicitly enabled; never return passwords or admin accounts."""
+    if not is_demo_accounts_enabled():
+        return {"enabled": False, "accounts": []}
+    accounts = [
+        {
+            "name": acct["name"],
+            "email": acct["email"],
+            "dept": acct["dept"],
+            "role": acct["role"],
+        }
+        for acct in SEED_USERS
+        if acct.get("role") != "inspector"
+    ]
+    return {"enabled": True, "accounts": accounts}
+
+
 @router.post("/api/auth/logout")
-def api_logout(authorization: str | None = Header(default=None)) -> dict[str, Any]:
+def api_logout(
+    request: LogoutRequest | None = Body(default=None),
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Revoke the current bearer token (or all tokens if all_devices=True); preserves owned conversation history."""
     db = AuthDB()
     token = _extract_token(authorization)
     user = db.get_user_by_token(token) if token else None
-    db.delete_session(token)
+    if user is not None and request is not None and request.all_devices:
+        db.delete_all_user_sessions(user["id"])
+    else:
+        db.delete_session(token)
     if user is not None:
         VerdictLogger().log_event(
             AuditEvent(
@@ -267,7 +314,7 @@ def api_logout(authorization: str | None = Header(default=None)) -> dict[str, An
                 layer="auth",
                 action="logout",
                 decision="allow",
-                reason_code="AUTH_LOGOUT",
+                reason_code="AUTH_LOGOUT_ALL_DEVICES" if (request and request.all_devices) else "AUTH_LOGOUT",
                 severity="info",
             )
         )
@@ -442,25 +489,43 @@ def api_send_warning(
     return {"warning": saved, "simulated": True}
 
 
-def _is_override_rate_limited(user_id: str, now: float) -> bool:
-    cutoff = now - _OVERRIDE_WINDOW_SECONDS
-    with _OVERRIDE_LOCK:
-        attempts = [t for t in _OVERRIDE_FAILURES.get(user_id, []) if t > cutoff]
-        _OVERRIDE_FAILURES[user_id] = attempts
-        return len(attempts) >= _OVERRIDE_MAX_ATTEMPTS
+def _override_bucket(user_id: str) -> str:
+    return f"override_user:{user_id}"
 
 
-def _record_override_failure(user_id: str, now: float) -> None:
-    cutoff = now - _OVERRIDE_WINDOW_SECONDS
-    with _OVERRIDE_LOCK:
-        attempts = [t for t in _OVERRIDE_FAILURES.get(user_id, []) if t > cutoff]
-        attempts.append(now)
-        _OVERRIDE_FAILURES[user_id] = attempts
+def _is_override_rate_limited(user_id: str, _now: float | None = None) -> bool:
+    return AuthDB().is_rate_limited(
+        _override_bucket(user_id),
+        window_seconds=_OVERRIDE_WINDOW_SECONDS,
+        max_attempts=_OVERRIDE_MAX_ATTEMPTS,
+    )
+
+
+def _record_override_failure(user_id: str, _now: float | None = None) -> None:
+    AuthDB().record_rate_limit_failure(
+        _override_bucket(user_id),
+        window_seconds=_OVERRIDE_WINDOW_SECONDS,
+    )
 
 
 def _clear_override_failures(user_id: str) -> None:
-    with _OVERRIDE_LOCK:
-        _OVERRIDE_FAILURES.pop(user_id, None)
+    AuthDB().clear_rate_limit(_override_bucket(user_id))
+
+
+@router.post("/api/assistant/upload")
+def api_assistant_upload(
+    request: DemoUploadRequest,
+    authorization: str | None = Header(default=None),
+) -> Any:
+    """Authenticated upload extraction endpoint for assistant.html without shared global state."""
+    db = AuthDB()
+    user = _require_user(db, authorization)
+    if user["role"] != "inspector" and user["chat_denied"]:
+        return JSONResponse(status_code=403, content={"error": "Access denied."})
+    payload, err_resp = extract_upload_payload(request.filename, request.content_base64)
+    if err_resp is not None or payload is None:
+        return err_resp
+    return payload
 
 
 def _identity_from_db_user(user: dict[str, Any]) -> UserIdentity:

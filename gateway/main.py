@@ -341,8 +341,9 @@ def get_logs(
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
     authorization: str | None = Header(default=None),
 ) -> Any:
-    if not _is_inspector_authorized(x_warden_key, authorization):
-        return unauthorized_response()
+    err = _authorize_audit_admin(x_warden_key, authorization, "logs_query")
+    if err is not None:
+        return err
     logger = VerdictLogger()
     logs = logger.query_logs(decision=decision, layer=layer, limit=limit)
     counts = logger.count_by_decision()
@@ -359,8 +360,9 @@ def get_session_logs(
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
     authorization: str | None = Header(default=None),
 ) -> Any:
-    if not _is_inspector_authorized(x_warden_key, authorization):
-        return unauthorized_response()
+    err = _authorize_audit_admin(x_warden_key, authorization, "session_logs_query")
+    if err is not None:
+        return err
     logger = VerdictLogger()
     logs = logger.fetch_by_session(session_id, descending=True)
     return {
