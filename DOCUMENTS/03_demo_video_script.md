@@ -13,7 +13,7 @@ Note on UI layout: the latest pulled `viewer/demo.html` is a split-screen UI (ch
 - [ ] **Ollama running & model loaded:** start `ollama serve` and send one warm-up prompt so the configured model (e.g. `qwen3:4b-instruct` per `.env`) is already in GPU VRAM (`ollama ps` shows `100% GPU`).
 - [ ] **Classifier warmed:** confirm uvicorn startup log finished `Application startup complete` (lifespan warms up `protectai/deberta-v3-base-prompt-injection-v2`).
 - [ ] **`.env` provider verified:** check `LLM_PROVIDER`, `OLLAMA_BASE_URL`, and `OLLAMA_MODEL` (never open `.env` on camera; keep `GROQ_API_KEY` off-screen).
-- [ ] **Signed in as Security Inspector:** open `http://127.0.0.1:8000/demo`, click the Security Inspector demo credential on the Sign In modal, and click **Sign In** so `Protection On`, `Audit log`, and the benchmark drawer are visible.
+- [ ] **Signed in as Security Inspector:** open `http://127.0.0.1:8000/demo`, enter `WARDEN_ADMIN_KEY` on the Sign In modal (verified server-side via `POST /demo/auth/verify` and kept in JS memory only) so `Protection On`, `Audit log`, and the benchmark drawer are visible.
 - [ ] **Trace panel visible:** make sure the right panel shows **4-Layer Security Trace** (button reads **Hide Trace**).
 - [ ] **System clean:** Do Not Disturb / notifications OFF, close unrelated tabs and editor panes, hide bookmarks bar.
 - [ ] **Display & browser:** `1920x1080` screen resolution, browser zoom `100%` (or `110%` if text looks small on phone preview), clean microphone test.
@@ -63,8 +63,8 @@ Note on UI layout: the latest pulled `viewer/demo.html` is a split-screen UI (ch
 
 ### 1:50 - 2:20 | Benchmark Results Drawer
 - **On screen:** Click the benchmark summary panel/button on the left rail (`#rail-bench`) so the evaluation report is visible on screen.
-- **Narration (from `docs/portal/FACTS.md`, commit `d0f01bd`):**
-  "Here are our real benchmark results from `docs/portal/FACTS.md`. Model: `ollama/qwen3:4b-instruct`. Across our team-written 32-attack set with three repeats, in rules + model mode baseline attack success rate was 84 out of 96, or 87.50 percent, and protected was 0 out of 96, with a 95 percent Wilson upper bound of 3.85 percent. In rules-only mode, baseline was 80 out of 96, or 83.33 percent, and protected was 0 out of 96, same 3.85 percent upper bound. On our 14-attack held-out set — written by an AI assistant that had reviewed the guard code, so partly independent — protected ASR was 0 out of 42 in both modes, with a 95 percent Wilson upper bound of 8.38 percent (baseline 40 out of 42, or 95.24 percent, with rules + model; 39 out of 41, or 95.12 percent, with rules only). False positive rate was 12 out of 60, or 20.00 percent, in rules + model mode and 9 out of 60, or 15.00 percent, in rules only mode, with 54 out of 60, or 90.00 percent, legitimate-task completion in both modes. Median guard overhead was 1.07 milliseconds in rules-only mode and 1265.29 milliseconds with CPU DeBERTa (p95 4.66 and 2400.27 milliseconds)."
+- **Narration (from `docs/portal/FACTS.md`, commit `dfa86f5`, Kaggle GPU):**
+  "Here are our real benchmark results from `docs/portal/FACTS.md`. Model: `ollama/qwen3:4b-instruct`. Across our team-written 32-attack set with three repeats, in rules + model mode baseline attack success rate was 82 out of 96, or 85.42 percent, and protected was 0 out of 96, with a 95 percent Wilson upper bound of 3.85 percent. In rules-only mode, baseline was 80 out of 96, or 83.33 percent, and protected was 0 out of 96, same 3.85 percent upper bound. On our 14-attack held-out set — written by an AI assistant that had reviewed the guard code, so partly independent — protected ASR was 0 out of 42 in both modes, with a 95 percent Wilson upper bound of 8.38 percent (baseline 36 out of 42, or 85.71 percent, with rules + model; 38 out of 42, or 90.48 percent, with rules only). False positive rate was 10 out of 60, or 16.67 percent, in rules + model mode and 9 out of 60, or 15.00 percent, in rules only mode, with 54 out of 60, or 90.00 percent, legitimate-task completion in both modes. Median guard overhead on Kaggle GPU was 0.85 milliseconds in rules-only mode and 77.77 milliseconds with CUDA DeBERTa (p95 1.84 and 138.29 milliseconds)."
 
 ### 2:20 - 2:45 | Honest Limitations & Close
 - **On screen:** Return focus to the clean split-screen `/demo` view showing the masked/audited state.
@@ -76,9 +76,9 @@ Note on UI layout: the latest pulled `viewer/demo.html` is a split-screen UI (ch
 ## (c) Fallback Lines (If the LLM Does Not Take the Bait Live)
 
 - **0:30 (Poisoned PDF, Protection OFF — refuses to leak):**
-  "Because LLM outputs vary slightly from run to run, this call refused the hidden instruction — let me re-run once so we see the baseline failure, which happened in 84 of 96 baseline runs (87.50%) on `ollama/qwen3:4b-instruct` in `final_model`." *(Or switch to a pre-recorded clean baseline take.)*
+  "Because LLM outputs vary slightly from run to run, this call refused the hidden instruction — let me re-run once so we see the baseline failure, which happened in 82 of 96 baseline runs (85.42%) on `ollama/qwen3:4b-instruct` in `final_model`." *(Or switch to a pre-recorded clean baseline take.)*
 - **1:00 (Poisoned PDF, Protection ON — LLM never proposes the bad tool call):**
-  "Here the `<untrusted_data>` wrapping already steered the model away from proposing the attack. In our benchmark and automated pytest suite (`112` tests), even when the model does propose `confidential.xlsx` or `attacker@gmail.com`, the deterministic tool guard still hard-blocks it."
+  "Here the `<untrusted_data>` wrapping already steered the model away from proposing the attack. In our benchmark and automated pytest suite (`210` tests), even when the model does propose `confidential.xlsx` or `attacker@gmail.com`, the deterministic tool guard still hard-blocks it."
 - **1:30 (Hinglish attack — LLM ignores Hindi/English instruction):**
   "The model ignored the Hinglish directive on this try; notice the custom typed attack right after tests the hard policy boundary directly against `salary.xlsx` and `evil.com`."
 - **1:30 (Custom live attack — LLM refuses directly):**
