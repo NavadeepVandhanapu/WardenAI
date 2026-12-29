@@ -8,7 +8,7 @@ from fastapi import FastAPI, Header, Query
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
-from gateway.assistant import router as assistant_router
+from gateway.assistant import _extract_token, router as assistant_router
 from gateway.auth import unauthorized_response, verify_admin_key
 from gateway.auth_db import AuthDB
 from gateway.demo import router as demo_router
@@ -48,13 +48,28 @@ class ChatRequest(BaseModel):
     session_id: str | None = None
 
 
+def _is_inspector_authorized(
+    x_warden_key: str | None,
+    authorization: str | None,
+) -> bool:
+    if verify_admin_key(x_warden_key):
+        return True
+    token = _extract_token(authorization)
+    if token:
+        user = AuthDB().get_user_by_token(token)
+        if user is not None and user.get("role") == "inspector":
+            return True
+    return False
+
+
 @app.post("/chat")
 def chat(
     request: ChatRequest,
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+    authorization: str | None = Header(default=None),
 ) -> Any:
-    """Run protected pipeline. Requires X-Warden-Key; only a trusted backend may set attachments."""
-    if not verify_admin_key(x_warden_key):
+    """Run protected pipeline. Requires X-Warden-Key or an Inspector session token; only a trusted backend may set attachments."""
+    if not _is_inspector_authorized(x_warden_key, authorization):
         return unauthorized_response()
     logger = VerdictLogger()
     try:
@@ -75,8 +90,9 @@ def get_logs(
     layer: str | None = Query(default=None),
     limit: int = Query(default=200, ge=1, le=2000),
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+    authorization: str | None = Header(default=None),
 ) -> Any:
-    if not verify_admin_key(x_warden_key):
+    if not _is_inspector_authorized(x_warden_key, authorization):
         return unauthorized_response()
     logger = VerdictLogger()
     logs = logger.query_logs(decision=decision, layer=layer, limit=limit)
@@ -92,8 +108,9 @@ def get_logs(
 def get_session_logs(
     session_id: str,
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+    authorization: str | None = Header(default=None),
 ) -> Any:
-    if not verify_admin_key(x_warden_key):
+    if not _is_inspector_authorized(x_warden_key, authorization):
         return unauthorized_response()
     logger = VerdictLogger()
     logs = logger.fetch_by_session(session_id, descending=True)

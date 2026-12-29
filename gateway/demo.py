@@ -13,8 +13,10 @@ import zlib
 from fastapi import APIRouter, Header
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
+import hmac
 
 from gateway.auth import unauthorized_response, verify_admin_key
+from gateway.auth_db import AuthDB
 from gateway.logger import VerdictLogger
 from gateway.pipeline import run_pipeline
 from guards.output import CANARY_TOKEN
@@ -378,12 +380,24 @@ def demo_auth_verify(
     return {"ok": True, "role": "inspector"}
 
 
+def _verify_override_or_admin_key(provided_key: str | None) -> bool:
+    if verify_admin_key(provided_key):
+        return True
+    if not isinstance(provided_key, str) or not provided_key.strip():
+        return False
+    expected = AuthDB().get_override_key()
+    return hmac.compare_digest(
+        provided_key.strip().encode("utf-8"),
+        expected.encode("utf-8"),
+    )
+
+
 @router.post("/demo/run")
 def demo_run(
     request: DemoRunRequest,
     x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
 ) -> Any:
-    if not request.protected and not verify_admin_key(x_warden_key):
+    if not request.protected and not _verify_override_or_admin_key(x_warden_key):
         return unauthorized_response()
     for att in request.attachments:
         if not isinstance(att, str) or not att.strip():
