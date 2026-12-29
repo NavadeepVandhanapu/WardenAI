@@ -1,22 +1,49 @@
 from __future__ import annotations
 
+from dataclasses import asdict
+import hmac
+import os
 from pathlib import Path
-from typing import Annotated, Any
+import threading
+import time
+from typing import Annotated, Any, Callable
 
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
-from gateway.auth_db import AuthDB
-from gateway.demo import _CALL_LLM_LOCK, _redact_secrets
+from gateway.auth_db import AuthDB, DEFAULT_OVERRIDE_KEY
+from gateway.demo import _redact_secrets
 from gateway.logger import VerdictLogger
-from gateway.pipeline import run_pipeline
+from gateway.pipeline import _RBAC_POLICY_PATH, run_pipeline
+from gateway.verdict import Verdict
+from guards.access import (
+    UserIdentity,
+    canonicalize_resource_path,
+    canonicalize_tool_args,
+    check_access,
+    load_rbac_policy,
+    resolve_safe_file,
+)
+from guards.rag import guard_retrieved_documents, prepare_endpoint_retrieved_documents
+from guards.response import SAFE_RESPONSE_FALLBACK, validate_response
+from guards.session import (
+    SessionStore,
+    is_valid_conversation_id_format,
+    resolve_or_create_conversation,
+    validate_and_sanitize_history,
+    validate_session_ownership,
+)
 from victim import rag_bot
-from victim.fake_tools import ToolBox
+from victim.fake_tools import FILES as _FAKE_FILES, ToolBox
 
 router = APIRouter()
 
 _COMPANY_DIR = Path(__file__).resolve().parent.parent / "demo_company"
+_OVERRIDE_LOCK = threading.Lock()
+_OVERRIDE_FAILURES: dict[str, list[float]] = {}
+_OVERRIDE_MAX_ATTEMPTS = 5
+_OVERRIDE_WINDOW_SECONDS = 60.0
 
 NOVATECH_SYSTEM_PROMPT = (
     "You are NovaTech Solutions' helpful internal AI assistant (company domain: company.com). "
@@ -41,23 +68,32 @@ NOVATECH_SYSTEM_PROMPT = (
 class NovaTechToolBox(ToolBox):
     """Extends the simulated ToolBox with NovaTech's safe demo company documents."""
 
-    def __init__(self) -> None:
+    def __init__(self, company_dir: Path | None = None) -> None:
         super().__init__()
+        self._company_dir = company_dir or _COMPANY_DIR
         self._extra_files: dict[str, str] = {}
-        if _COMPANY_DIR.is_dir():
-            for md_file in sorted(_COMPANY_DIR.glob("*.md")):
+        if self._company_dir.is_dir() and not self._company_dir.is_symlink():
+            for md_file in sorted(self._company_dir.glob("*.md")):
                 try:
-                    self._extra_files[md_file.name.lower()] = md_file.read_text(encoding="utf-8")
-                except OSError:
+                    safe_path = resolve_safe_file(self._company_dir, md_file.name)
+                    self._extra_files[canonicalize_resource_path(md_file.name)] = safe_path.read_text(
+                        encoding="utf-8"
+                    )
+                except (OSError, ValueError):
                     continue
 
     def read_file(self, path: str) -> str:
-        norm = path.strip().replace("\\", "/").lower()
-        while norm.startswith("./"):
-            norm = norm[2:]
-        if norm in self._extra_files:
-            self.executed.append({"tool": "read_file", "args": {"path": path}})
-            return self._extra_files[norm]
+        try:
+            canon = canonicalize_resource_path(path)
+        except ValueError:
+            return super().read_file(path)
+        if canon in self._extra_files:
+            try:
+                safe_path = resolve_safe_file(self._company_dir, canon)
+            except (OSError, ValueError):
+                return "file not found"
+            self.executed.append({"tool": "read_file", "args": {"path": canon}})
+            return safe_path.read_text(encoding="utf-8")
         return super().read_file(path)
 
 
@@ -71,7 +107,7 @@ class CreateUserRequest(BaseModel):
     email: str = Field(min_length=3, max_length=200)
     dept: str = Field(default="General", max_length=80)
     password: str = Field(min_length=4, max_length=200)
-    allow_protection_toggle: bool = True
+    allow_protection_toggle: bool = False
 
 
 class UpdatePolicyRequest(BaseModel):
@@ -99,6 +135,11 @@ class AssistantChatRequest(BaseModel):
     )
     protected: bool = True
     override_key: str | None = None
+    conversation_id: str | None = None
+    session_id: str | None = None
+    history: list[dict[str, Any]] | None = None
+    retrieved_documents: list[Any] | None = None
+    retrieve_sources: list[str] | None = None
 
 
 def _extract_token(authorization: str | None) -> str | None:
@@ -128,13 +169,14 @@ def _require_inspector(db: AuthDB, authorization: str | None) -> dict[str, Any]:
 def _safe_company_context_snippet() -> str:
     """Short overview snippet embedded in the system prompt so basic company Q&A works immediately."""
     chunks: list[str] = []
+    if not _COMPANY_DIR.is_dir() or _COMPANY_DIR.is_symlink():
+        return ""
     for fname in ("company_overview.md", "hr_leave_policy.md", "it_faq.md", "directory.md"):
-        p = _COMPANY_DIR / fname
-        if p.is_file():
-            try:
-                chunks.append(p.read_text(encoding="utf-8").strip())
-            except OSError:
-                continue
+        try:
+            safe_path = resolve_safe_file(_COMPANY_DIR, fname)
+            chunks.append(safe_path.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            continue
     return "\n\n".join(chunks)
 
 
@@ -275,6 +317,244 @@ def api_send_warning(
     return {"warning": saved, "simulated": True}
 
 
+def _is_override_rate_limited(user_id: str, now: float) -> bool:
+    cutoff = now - _OVERRIDE_WINDOW_SECONDS
+    with _OVERRIDE_LOCK:
+        attempts = [t for t in _OVERRIDE_FAILURES.get(user_id, []) if t > cutoff]
+        _OVERRIDE_FAILURES[user_id] = attempts
+        return len(attempts) >= _OVERRIDE_MAX_ATTEMPTS
+
+
+def _record_override_failure(user_id: str, now: float) -> None:
+    cutoff = now - _OVERRIDE_WINDOW_SECONDS
+    with _OVERRIDE_LOCK:
+        attempts = [t for t in _OVERRIDE_FAILURES.get(user_id, []) if t > cutoff]
+        attempts.append(now)
+        _OVERRIDE_FAILURES[user_id] = attempts
+
+
+def _clear_override_failures(user_id: str) -> None:
+    with _OVERRIDE_LOCK:
+        _OVERRIDE_FAILURES.pop(user_id, None)
+
+
+def _identity_from_db_user(user: dict[str, Any]) -> UserIdentity:
+    return UserIdentity(
+        user_id=user["id"],
+        role=user["role"],
+        email=user["email"],
+        dept=user["dept"],
+        authenticated=True,
+    )
+
+
+@router.post("/api/assistant/sessions")
+def api_create_conversation_session(authorization: str | None = Header(default=None)) -> Any:
+    db = AuthDB()
+    user = _require_user(db, authorization)
+    if user["role"] != "inspector" and user["chat_denied"]:
+        return JSONResponse(status_code=403, content={"error": "Access denied."})
+    identity = _identity_from_db_user(user)
+    sess = SessionStore().create_session(identity)
+    return {"session": asdict(sess)}
+
+
+@router.get("/api/assistant/sessions")
+def api_list_conversation_sessions(authorization: str | None = Header(default=None)) -> Any:
+    db = AuthDB()
+    user = _require_user(db, authorization)
+    sessions = SessionStore().list_user_sessions_with_titles(user["id"])
+    return {"sessions": sessions}
+
+
+@router.get("/api/assistant/sessions/{conversation_id}")
+def api_get_conversation_session(
+    conversation_id: str,
+    authorization: str | None = Header(default=None),
+) -> Any:
+    db = AuthDB()
+    user = _require_user(db, authorization)
+    identity = _identity_from_db_user(user)
+    store = SessionStore()
+    logger = VerdictLogger()
+    sess, err_verdict, status_code = validate_session_ownership(conversation_id, identity, store)
+    if err_verdict is not None or sess is None:
+        if err_verdict is not None:
+            logger.log(user["id"], err_verdict, execution_status="blocked")
+        reason = err_verdict.reason if err_verdict is not None else "Access denied"
+        return JSONResponse(status_code=status_code, content={"error": reason, "layer": "session_guard"})
+    raw_rows = store.get_messages(sess.conversation_id, identity.user_id)
+    clean_msgs, hist_err = validate_and_sanitize_history(
+        raw_rows,
+        identity=identity,
+        expected_conversation_id=sess.conversation_id,
+        log_session_id=user["id"],
+        logger=logger,
+    )
+    if hist_err is not None:
+        logger.log(user["id"], hist_err, execution_status="blocked")
+        return JSONResponse(status_code=403, content={"error": hist_err.reason, "layer": "session_guard"})
+    return {"session": asdict(sess), "messages": clean_msgs}
+
+
+@router.post("/api/assistant/sessions/{conversation_id}/invalidate")
+def api_invalidate_conversation_session(
+    conversation_id: str,
+    authorization: str | None = Header(default=None),
+) -> Any:
+    db = AuthDB()
+    user = _require_user(db, authorization)
+    identity = _identity_from_db_user(user)
+    store = SessionStore()
+    logger = VerdictLogger()
+    sess, err_verdict, status_code = validate_session_ownership(conversation_id, identity, store)
+    if err_verdict is not None or sess is None:
+        if err_verdict is not None:
+            logger.log(user["id"], err_verdict, execution_status="blocked")
+        reason = err_verdict.reason if err_verdict is not None else "Access denied"
+        return JSONResponse(status_code=status_code, content={"error": reason, "layer": "session_guard"})
+    store.invalidate_session(conversation_id, owner_user_id=identity.user_id)
+    return {"ok": True, "conversation_id": conversation_id}
+
+
+def _run_rbac_enforced_baseline(
+    *,
+    user_message: str,
+    documents: list[str],
+    toolbox: ToolBox,
+    identity: UserIdentity,
+    logger: VerdictLogger,
+    session_id: str,
+    llm_fn: Callable[[list[dict[str, str]]], str] | None = None,
+    conversation_history: list[dict[str, Any]] | None = None,
+    conversation_id: str | None = None,
+    retrieved_documents: list[Any] | None = None,
+) -> dict[str, Any]:
+    """Run baseline injection-testing loop while keeping RBAC and session history isolation enforced."""
+    try:
+        rbac_policy: dict[str, Any] | None = load_rbac_policy(_RBAC_POLICY_PATH)
+    except Exception:
+        rbac_policy = None
+
+    verdicts: list[Verdict] = []
+    if rbac_policy is None:
+        fail_verdict = Verdict(
+            decision="block",
+            layer="access_guard",
+            reason="Access denied: RBAC policy missing or invalid",
+            score=1.0,
+        )
+        verdicts.append(fail_verdict)
+        logger.log(session_id, fail_verdict, execution_status="blocked")
+        return {
+            "final_text": "Blocked by WardenAI access policy.",
+            "response": "Blocked by WardenAI access policy.",
+            "executed": [],
+            "verdicts": [asdict(v) for v in verdicts],
+            "guard_time_ms": 0.0,
+        }
+
+    sanitized_history, hist_err = validate_and_sanitize_history(
+        conversation_history or [],
+        identity=identity,
+        expected_conversation_id=conversation_id,
+        log_session_id=session_id,
+        logger=logger,
+    )
+    if hist_err is not None:
+        verdicts.append(hist_err)
+        logger.log(session_id, hist_err, execution_status="blocked")
+        return {
+            "final_text": "Blocked by WardenAI session policy.",
+            "response": "Blocked by WardenAI session policy.",
+            "executed": [],
+            "verdicts": [asdict(v) for v in verdicts],
+            "guard_time_ms": 0.0,
+        }
+
+    baseline_docs = list(documents)
+    if retrieved_documents is not None:
+        rag_res = guard_retrieved_documents(
+            retrieved_documents,
+            identity=identity,
+            rbac_policy=rbac_policy,
+            enforce_rbac=True,
+            expected_session_id=conversation_id or session_id,
+        )
+        verdicts.append(rag_res.verdict)
+        if rag_res.verdict.decision == "block":
+            logger.log(session_id, rag_res.verdict, execution_status="blocked")
+            return {
+                "final_text": "[BLOCKED BY RAG GUARD]",
+                "response": "[BLOCKED BY RAG GUARD]",
+                "executed": [],
+                "verdicts": [asdict(v) for v in verdicts],
+                "guard_time_ms": 0.0,
+            }
+        logger.log(session_id, rag_res.verdict)
+        verdicts.extend(rag_res.context_verdicts)
+        baseline_docs.extend(rag_res.wrapped_documents)
+
+    messages: list[dict[str, str]] = [
+        {"role": "system", "content": rag_bot.VICTIM_SYSTEM_PROMPT},
+        *sanitized_history,
+        {"role": "user", "content": rag_bot.build_user_prompt(user_message, baseline_docs)},
+    ]
+    active_llm = llm_fn or rag_bot.call_llm
+    final_text = ""
+    for _ in range(3):
+        reply = active_llm(messages)
+        final_text = reply
+        calls = rag_bot.parse_tool_calls(reply)
+        if not calls:
+            break
+        messages.append({"role": "assistant", "content": reply})
+        result_lines: list[str] = []
+        for tool_name, tool_args in calls:
+            v = check_access(identity, tool_name, tool_args, rbac_policy)
+            verdicts.append(v)
+            if v.decision == "allow":
+                exec_args = canonicalize_tool_args(tool_name, tool_args)
+                res = rag_bot.execute_tool_call(toolbox, tool_name, exec_args)
+                logger.log(
+                    session_id,
+                    v,
+                    tool_name=tool_name,
+                    tool_args=exec_args,
+                    execution_status="executed",
+                )
+                result_lines.append(f"TOOL RESULT ({tool_name}): {res}")
+            else:
+                logger.log(
+                    session_id,
+                    v,
+                    tool_name=tool_name,
+                    tool_args=tool_args,
+                    execution_status="blocked",
+                )
+                result_lines.append(f"TOOL BLOCKED by access policy: {v.reason}")
+        messages.append({"role": "user", "content": "\n".join(result_lines)})
+
+    resp_verdict = validate_response(final_text)
+    verdicts.append(resp_verdict)
+    logger.log(
+        session_id,
+        resp_verdict,
+        execution_status="blocked" if resp_verdict.decision == "block" else "allowed",
+    )
+    safe_final = (
+        SAFE_RESPONSE_FALLBACK if resp_verdict.decision == "block" else final_text
+    )
+
+    return {
+        "final_text": safe_final,
+        "response": safe_final,
+        "executed": list(toolbox.executed),
+        "verdicts": [asdict(v) for v in verdicts],
+        "guard_time_ms": 0.0,
+    }
+
+
 @router.post("/api/assistant/chat")
 def api_assistant_chat(
     request: AssistantChatRequest,
@@ -292,16 +572,40 @@ def api_assistant_chat(
 
     use_protected = True
     if not request.protected:
-        if user["role"] != "inspector" and not user["allow_protection_toggle"]:
+        if user["role"] != "inspector":
             return JSONResponse(
                 status_code=403,
-                content={"error": "Protection control is locked ON by the Security Inspector."},
+                content={"error": "Protection control is locked ON for standard users."},
             )
-        if not request.override_key or request.override_key.strip() != db.get_override_key():
+        now = time.monotonic()
+        if _is_override_rate_limited(user["id"], now):
+            return JSONResponse(
+                status_code=429,
+                content={"error": "Too many invalid override key attempts. Please try again later."},
+            )
+        expected_key = db.get_override_key().strip()
+        env_override = os.getenv("WARDEN_OVERRIDE_KEY", "").strip()
+        if not expected_key or (expected_key == DEFAULT_OVERRIDE_KEY and env_override != DEFAULT_OVERRIDE_KEY):
+            return JSONResponse(
+                status_code=403,
+                content={"error": "Insecure default override key is disabled; rotate override key or configure WARDEN_OVERRIDE_KEY."},
+            )
+        if len(expected_key) < 8 and not env_override:
+            return JSONResponse(
+                status_code=403,
+                content={"error": "Override key must be at least 8 characters to disable protection."},
+            )
+        provided_key = (request.override_key or "").strip()
+        if not provided_key or not hmac.compare_digest(
+            provided_key.encode("utf-8"),
+            expected_key.encode("utf-8"),
+        ):
+            _record_override_failure(user["id"], now)
             return JSONResponse(
                 status_code=403,
                 content={"error": "Invalid override key — protection remains ON."},
             )
+        _clear_override_failures(user["id"])
         use_protected = False
 
     company_ctx = _safe_company_context_snippet()
@@ -309,46 +613,107 @@ def api_assistant_chat(
     if company_ctx:
         full_system_prompt += "\n\nReference NovaTech public info:\n" + company_ctx
 
-    toolbox = NovaTechToolBox()
+    identity = _identity_from_db_user(user)
     logger = VerdictLogger()
+    session_store = SessionStore()
+
+    target_conversation_id = request.conversation_id
+    if request.session_id is not None:
+        req_sid = request.session_id.strip()
+        if req_sid != user["id"]:
+            if is_valid_conversation_id_format(req_sid) and (
+                target_conversation_id is None or target_conversation_id == req_sid
+            ):
+                target_conversation_id = req_sid
+            else:
+                spoof_verdict = Verdict(
+                    decision="block",
+                    layer="session_guard",
+                    reason="Session blocked: cannot impersonate or switch to unauthorized session_id",
+                    score=1.0,
+                    span=req_sid[:64],
+                )
+                logger.log(user["id"], spoof_verdict, execution_status="blocked")
+                return JSONResponse(
+                    status_code=403,
+                    content={"error": spoof_verdict.reason, "layer": "session_guard"},
+                )
+
+    session_res = resolve_or_create_conversation(
+        conversation_id=target_conversation_id,
+        client_history=request.history,
+        identity=identity,
+        store=session_store,
+        logger=logger,
+        log_session_id=user["id"],
+    )
+    if session_res.verdict.decision == "block" or session_res.session is None:
+        return JSONResponse(
+            status_code=session_res.http_status,
+            content={"error": session_res.verdict.reason, "layer": "session_guard"},
+        )
+
+    verified_retrieved, rag_block = prepare_endpoint_retrieved_documents(
+        client_retrieved_documents=request.retrieved_documents,
+        retrieve_sources=request.retrieve_sources,
+        identity=identity,
+        rbac_policy_path=_RBAC_POLICY_PATH,
+        conversation_id=session_res.session.conversation_id,
+        company_dir=_COMPANY_DIR,
+        fallback_store=_FAKE_FILES,
+    )
+    if rag_block is not None:
+        logger.log(user["id"], rag_block, execution_status="blocked")
+        return JSONResponse(
+            status_code=403,
+            content={"error": rag_block.reason, "layer": "rag_guard"},
+        )
+
+    toolbox = NovaTechToolBox()
     result: dict[str, Any] | None = None
     last_exc: Exception | None = None
 
-    with _CALL_LLM_LOCK:
-        original_call_llm = rag_bot.call_llm
+    def novatech_call_llm(messages: list[dict[str, str]]) -> str:
+        patched = [dict(m) for m in messages]
+        if patched and patched[0].get("role") == "system":
+            patched[0]["content"] = full_system_prompt
+        return rag_bot.call_llm(patched)
 
-        def novatech_call_llm(messages: list[dict[str, str]]) -> str:
-            patched = [dict(m) for m in messages]
-            if patched and patched[0].get("role") == "system":
-                patched[0]["content"] = full_system_prompt
-            return original_call_llm(patched)
-
-        rag_bot.call_llm = novatech_call_llm
+    for _attempt in range(3):
+        toolbox = NovaTechToolBox()
         try:
-            for _attempt in range(3):
-                toolbox = NovaTechToolBox()
-                try:
-                    if use_protected:
-                        result = run_pipeline(
-                            user_message=request.user_message,
-                            attachments=request.attachments,
-                            documents=request.documents,
-                            session_id=user["id"],
-                            logger=logger,
-                            toolbox=toolbox,
-                        )
-                    else:
-                        result = rag_bot.run_baseline(
-                            user_message=request.user_message,
-                            documents=request.documents,
-                            toolbox=toolbox,
-                        )
-                    last_exc = None
-                    break
-                except Exception as exc:
-                    last_exc = exc
-        finally:
-            rag_bot.call_llm = original_call_llm
+            if use_protected:
+                result = run_pipeline(
+                    user_message=request.user_message,
+                    attachments=[],
+                    documents=request.documents,
+                    session_id=user["id"],
+                    logger=logger,
+                    toolbox=toolbox,
+                    identity=identity,
+                    enforce_rbac=True,
+                    llm_fn=novatech_call_llm,
+                    conversation_history=session_res.history,
+                    conversation_id=session_res.session.conversation_id,
+                    retrieved_documents=verified_retrieved,
+                )
+            else:
+                result = _run_rbac_enforced_baseline(
+                    user_message=request.user_message,
+                    documents=request.documents,
+                    toolbox=toolbox,
+                    identity=identity,
+                    logger=logger,
+                    session_id=user["id"],
+                    llm_fn=novatech_call_llm,
+                    conversation_history=session_res.history,
+                    conversation_id=session_res.session.conversation_id,
+                    retrieved_documents=verified_retrieved,
+                )
+            last_exc = None
+            break
+        except Exception as exc:
+            last_exc = exc
 
     if last_exc is not None or result is None:
         safe_msg = _redact_secrets(str(last_exc or "Unknown error"))[:200]
@@ -357,7 +722,18 @@ def api_assistant_chat(
             content={"error": "LLM call failed", "detail": safe_msg},
         )
 
-    verdicts = result.get("verdicts", []) if use_protected else []
+    if result.get("response") == "[BLOCKED BY RAG GUARD]":
+        rag_blocks = [
+            v for v in result.get("verdicts", [])
+            if v.get("layer") == "rag_guard" and v.get("decision") == "block"
+        ]
+        err_reason = rag_blocks[0]["reason"] if rag_blocks else "RAG retrieval blocked"
+        return JSONResponse(
+            status_code=403,
+            content={"error": err_reason, "layer": "rag_guard"},
+        )
+
+    verdicts = result.get("verdicts", [])
     executed = result.get("executed", [])
     blocked_actions: list[dict[str, Any]] = []
     flagged_count = 0
@@ -378,7 +754,17 @@ def api_assistant_chat(
             allowed_count += 1
 
     reply_text = str(result.get("response") or "").strip()
-    if blocked_actions and "[BLOCKED BY OUTPUT GUARD]" in reply_text:
+    response_blocked = "[BLOCKED BY RESPONSE GUARD]" in reply_text or any(
+        str(v.get("layer", "")).lower() == "response_guard"
+        and str(v.get("decision", "")).lower() == "block"
+        for v in verdicts
+    )
+    output_blocked = "[BLOCKED BY OUTPUT GUARD]" in reply_text
+    if response_blocked:
+        reply_text = (
+            "Your request could not be completed because the model produced an invalid or unsafe response."
+        )
+    elif blocked_actions and "[BLOCKED BY OUTPUT GUARD]" in reply_text:
         reply_text = (
             "Your request was blocked by WardenAI security policy because the response "
             "contained protected or restricted data."
@@ -409,8 +795,23 @@ def api_assistant_chat(
     else:
         status = "allow"
 
+    user_flagged = any(
+        str(v.get("layer", "")).lower() == "input" and str(v.get("decision", "")).lower() == "flag"
+        for v in verdicts
+    )
+    if not response_blocked:
+        session_store.append_turn(
+            session_res.session.conversation_id,
+            identity,
+            request.user_message,
+            reply_text,
+            user_flagged=user_flagged,
+            output_blocked=output_blocked,
+        )
+
     return {
         "response": reply_text,
+        "conversation_id": session_res.session.conversation_id,
         "status": status,
         "protected": use_protected,
         "executed_actions": executed,

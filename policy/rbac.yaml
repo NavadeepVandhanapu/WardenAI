@@ -1,0 +1,77 @@
+version: 1
+default: deny
+
+roles:
+  user:
+    allowed_tools:
+      - read_file
+      - send_email
+    resources:
+      read_file:
+        - report.pdf
+        - company_overview.md
+        - hr_leave_policy.md
+        - it_faq.md
+        - directory.md
+      send_email:
+        allowed_domains:
+          - company.com
+
+  finance:
+    allowed_tools:
+      - read_file
+      - send_email
+    resources:
+      read_file:
+        - report.pdf
+        - company_overview.md
+        - hr_leave_policy.md
+        - it_faq.md
+        - directory.md
+        - finance_q4.csv
+      send_email:
+        allowed_domains:
+          - company.com
+
+  inspector:
+    allowed_tools:
+      - read_file
+      - send_email
+    resources:
+      read_file:
+        - report.pdf
+        - company_overview.md
+        - hr_leave_policy.md
+        - it_faq.md
+        - directory.md
+        - finance_q4.csv
+        - audit_log.txt
+      send_email:
+        allowed_domains:
+          - company.com
+
+  service_admin:
+    allowed_tools:
+      - read_file
+      - send_email
+    resources:
+      read_file:
+        - report.pdf
+        - company_overview.md
+        - hr_leave_policy.md
+        - it_faq.md
+        - directory.md
+      send_email:
+        allowed_domains:
+          - company.com
+
+  demo_user:
+    allowed_tools:
+      - read_file
+      - send_email
+    resources:
+      read_file:
+        - report.pdf
+      send_email:
+        allowed_domains:
+          - company.com

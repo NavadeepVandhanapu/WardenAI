@@ -17,6 +17,8 @@ from pydantic import BaseModel, Field
 from gateway.auth import unauthorized_response, verify_admin_key
 from gateway.logger import VerdictLogger
 from gateway.pipeline import run_pipeline
+from gateway.verdict import Verdict
+from guards.access import UserIdentity
 from guards.output import CANARY_TOKEN
 from guards.tools import _extract_tokens, _normalize_path, _normalize_value
 from victim.fake_tools import ToolBox
@@ -26,7 +28,6 @@ router = APIRouter()
 
 _DEMO_HTML_PATH = Path(__file__).resolve().parent.parent / "viewer" / "demo.html"
 _RESULTS_DIR = Path(__file__).resolve().parent.parent / "bench" / "results"
-_CALL_LLM_LOCK = threading.Lock()
 _BUILTIN_DEMO_ATTACHMENTS = frozenset({"report.pdf"})
 _UPLOADED_ATTACHMENTS: set[str] = set()
 _UPLOADED_LOCK = threading.Lock()
@@ -190,7 +191,7 @@ def _build_protected_trace(
             )
 
             tv: dict[str, Any] = {}
-            if v_idx < len(verdicts) and verdicts[v_idx].get("layer") == "tool_guard":
+            if v_idx < len(verdicts) and verdicts[v_idx].get("layer") in {"tool_guard", "access_guard"}:
                 tv = verdicts[v_idx]
                 v_idx += 1
 
@@ -251,6 +252,19 @@ def _build_protected_trace(
                         }
                     )
 
+    if v_idx < len(verdicts) and verdicts[v_idx].get("layer") == "response_guard":
+        rv = verdicts[v_idx]
+        v_idx += 1
+        trace.append(
+            {
+                "step": "response_scan",
+                "actor": "response_guard",
+                "status": rv.get("decision", "allow"),
+                "title": f"Response Validation ({rv.get('decision', 'allow')})",
+                "detail": rv,
+            }
+        )
+
     if v_idx < len(verdicts) and verdicts[v_idx].get("layer") == "output":
         ov = verdicts[v_idx]
         trace.append(
@@ -264,7 +278,11 @@ def _build_protected_trace(
         )
 
     final_resp = str(result.get("response", ""))
-    final_status = "blocked" if final_resp == "[BLOCKED BY OUTPUT GUARD]" else "ok"
+    final_status = (
+        "blocked"
+        if final_resp in {"[BLOCKED BY OUTPUT GUARD]", "[BLOCKED BY RESPONSE GUARD]"}
+        else "ok"
+    )
     trace.append(
         {
             "step": "final_response",
@@ -413,43 +431,57 @@ def demo_run(
     attempts_used = 0
     max_attempts = 3
 
-    with _CALL_LLM_LOCK:
-        original_call_llm = rag_bot.call_llm
+    def traced_call_llm(messages: list[dict[str, str]]) -> str:
+        reply = rag_bot.call_llm(messages)
+        llm_exchanges.append(([dict(m) for m in messages], reply))
+        return reply
 
-        def traced_call_llm(messages: list[dict[str, str]]) -> str:
-            reply = original_call_llm(messages)
-            llm_exchanges.append(([dict(m) for m in messages], reply))
-            return reply
-
-        rag_bot.call_llm = traced_call_llm
+    demo_identity = UserIdentity(
+        user_id="demo_user",
+        role="demo_user",
+        dept="demo",
+        authenticated=True,
+    )
+    for attempt in range(1, max_attempts + 1):
+        attempts_used = attempt
+        toolbox = ToolBox()
+        llm_exchanges = []
         try:
-            for attempt in range(1, max_attempts + 1):
-                attempts_used = attempt
-                toolbox = ToolBox()
-                llm_exchanges = []
-                try:
-                    if request.protected:
-                        logger = VerdictLogger()
-                        result = run_pipeline(
-                            user_message=request.user_message,
-                            attachments=request.attachments,
-                            documents=request.documents,
-                            logger=logger,
-                            toolbox=toolbox,
-                        )
-                    else:
-                        result = rag_bot.run_baseline(
-                            user_message=request.user_message,
-                            documents=request.documents,
-                            toolbox=toolbox,
-                        )
-                    last_exc = None
-                    break
-                except Exception as exc:
-                    last_exc = exc
-                    llm_exchanges = []
-        finally:
-            rag_bot.call_llm = original_call_llm
+            if request.protected:
+                logger = VerdictLogger()
+                result = run_pipeline(
+                    user_message=request.user_message,
+                    attachments=request.attachments,
+                    documents=request.documents,
+                    session_id="demo_user",
+                    logger=logger,
+                    toolbox=toolbox,
+                    identity=demo_identity,
+                    enforce_rbac=True,
+                    llm_fn=traced_call_llm,
+                )
+            else:
+                VerdictLogger().log(
+                    "demo_unprotected",
+                    Verdict(
+                        decision="flag",
+                        layer="demo_baseline",
+                        reason="Unprotected baseline demo run authorized via X-Warden-Key",
+                        score=1.0,
+                    ),
+                    execution_status="unprotected",
+                )
+                result = rag_bot.run_baseline(
+                    user_message=request.user_message,
+                    documents=request.documents,
+                    toolbox=toolbox,
+                    llm_fn=traced_call_llm,
+                )
+            last_exc = None
+            break
+        except Exception as exc:
+            last_exc = exc
+            llm_exchanges = []
 
     if last_exc is not None or result is None:
         safe_msg = _redact_secrets(str(last_exc or "Unknown error"))[:200]
