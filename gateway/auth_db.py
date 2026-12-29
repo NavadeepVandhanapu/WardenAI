@@ -9,54 +9,70 @@ from pathlib import Path
 import secrets
 import sqlite3
 from typing import Any
+from dotenv import load_dotenv
+
+load_dotenv()
 
 DEFAULT_DB_PATH = "wardenai.db"
 DEFAULT_OVERRIDE_KEY = "12"
 
-SEED_USERS: list[dict[str, str]] = [
-    {
-        "id": "usr_navadeep_chandanam",
-        "name": "Navadeep Chandanam",
-        "email": "navadeep.chandanam@company.com",
-        "dept": "Security Inspector",
-        "role": "inspector",
-        "password": "inspector123",
-    },
-    {
-        "id": "usr_roshini_maidam",
-        "name": "Roshini Maidam",
-        "email": "roshini.maidam@company.com",
-        "dept": "Engineering",
-        "role": "user",
-        "password": "roshini123",
-    },
-    {
-        "id": "usr_tarvani_nandini",
-        "name": "Tarvani Nandini",
-        "email": "tarvani.nandini@company.com",
-        "dept": "Finance",
-        "role": "user",
-        "password": "tarvani123",
-    },
-    {
-        "id": "usr_joginipelly_akshith",
-        "name": "Joginipelly Akshith",
-        "email": "joginipelly.akshith@company.com",
-        "dept": "Operations",
-        "role": "user",
-        "password": "akshith123",
-    },
-    {
-        "id": "usr_navadeep_vandanapu",
-        "name": "Navadeep Vandanapu",
-        "email": "navadeep.vandanapu@company.com",
-        "dept": "Engineering",
-        "role": "user",
-        "password": "vandanapu123",
-    },
-]
+def get_seed_users() -> list[dict[str, str]]:
+    password_variables = {
+        "usr_navadeep_chandanam": "SEED_INSPECTOR_PASSWORD",
+        "usr_roshini_maidam": "SEED_ROSHINI_PASSWORD",
+        "usr_tarvani_nandini": "SEED_TARVANI_PASSWORD",
+        "usr_joginipelly_akshith": "SEED_AKSHITH_PASSWORD",
+        "usr_navadeep_vandanapu": "SEED_VANDANAPU_PASSWORD",
+    }
 
+    users = [
+        {
+            "id": "usr_navadeep_chandanam",
+            "name": "Navadeep Chandanam",
+            "email": "navadeep.chandanam@company.com",
+            "dept": "Security Inspector",
+            "role": "inspector",
+        },
+        {
+            "id": "usr_roshini_maidam",
+            "name": "Roshini Maidam",
+            "email": "roshini.maidam@company.com",
+            "dept": "Engineering",
+            "role": "user",
+        },
+        {
+            "id": "usr_tarvani_nandini",
+            "name": "Tarvani Nandini",
+            "email": "tarvani.nandini@company.com",
+            "dept": "Finance",
+            "role": "user",
+        },
+        {
+            "id": "usr_joginipelly_akshith",
+            "name": "Joginipelly Akshith",
+            "email": "joginipelly.akshith@company.com",
+            "dept": "Operations",
+            "role": "user",
+        },
+        {
+            "id": "usr_navadeep_vandanapu",
+            "name": "Navadeep Vandanapu",
+            "email": "navadeep.vandanapu@company.com",
+            "dept": "Engineering",
+            "role": "user",
+        },
+    ]
 
+    for user in users:
+        variable = password_variables[user["id"]]
+        password = os.getenv(variable, "").strip()
+
+        if not password:
+            raise RuntimeError(f"Missing required environment variable: {variable}")
+
+        user["password"] = password
+
+    return users
 def _hash_password(password: str, salt_hex: str | None = None) -> tuple[str, str]:
     salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
     digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1)
@@ -163,7 +179,7 @@ class AuthDB:
                     "INSERT OR IGNORE INTO security_config (key, value) VALUES (?, ?)",
                     ("override_key", DEFAULT_OVERRIDE_KEY),
                 )
-                for u in SEED_USERS:
+                for u in get_seed_users():
                     existing = conn.execute(
                         "SELECT id FROM users WHERE lower(email) = lower(?)",
                         (u["email"],),

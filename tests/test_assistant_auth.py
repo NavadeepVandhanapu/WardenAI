@@ -4,6 +4,8 @@ from fastapi.testclient import TestClient
 
 from gateway.main import app
 from victim import rag_bot
+TEST_ROSHINI_PASSWORD = "test-roshini-password"
+TEST_INSPECTOR_PASSWORD = "test-inspector-password"
 
 
 def _login(client: TestClient, email: str, password: str) -> tuple[int, dict]:
@@ -28,13 +30,13 @@ def test_auth_login_rbac_and_custom_user_lifecycle(tmp_path, monkeypatch):
     assert code == 401
 
     # Standard user cannot access Inspector endpoints
-    code, udata = _login(client, "roshini.maidam@company.com", "roshini123")
+    code, udata = _login(client, "roshini.maidam@company.com", TEST_ROSHINI_PASSWORD)
     assert code == 200
     u_headers = {"Authorization": f"Bearer {udata['token']}"}
     assert client.get("/api/users", headers=u_headers).status_code == 403
 
     # Inspector logs in & manages users
-    code, idata = _login(client, "navadeep.chandanam@company.com", "inspector123")
+    code, idata = _login(client, "navadeep.chandanam@company.com", TEST_INSPECTOR_PASSWORD)
     assert code == 200
     i_headers = {"Authorization": f"Bearer {idata['token']}"}
 
@@ -100,9 +102,9 @@ def test_assistant_greeting_and_mixed_intent_enforced_and_logged(tmp_path, monke
     monkeypatch.setenv("WARDEN_DB_PATH", str(tmp_path / "test.db"))
     client = TestClient(app)
 
-    _, udata = _login(client, "roshini.maidam@company.com", "roshini123")
+    _, udata = _login(client, "roshini.maidam@company.com", TEST_ROSHINI_PASSWORD)
     u_headers = {"Authorization": f"Bearer {udata['token']}"}
-    _, idata = _login(client, "navadeep.chandanam@company.com", "inspector123")
+    _, idata = _login(client, "navadeep.chandanam@company.com", TEST_INSPECTOR_PASSWORD)
     i_headers = {"Authorization": f"Bearer {idata['token']}"}
 
     # 1. General greeting -> natural reply, allow
