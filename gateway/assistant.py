@@ -1165,36 +1165,27 @@ def api_assistant_chat(
         reply_text = (
             "Your request could not be completed because the model produced an invalid or unsafe response."
         )
-    elif pending_approvals:
-        parts: list[str] = []
-        if executed:
-            done_names = ", ".join(str(e.get("tool", "action")) for e in executed)
-            parts.append(f"Completed authorized action(s): {done_names}.")
-        pending_desc = ", ".join(
-            f"request #{p['id']} to {p['to']}" for p in pending_approvals
-        )
-        parts.append(f"Waiting for Inspector approval ({pending_desc}).")
-        if blocked_actions:
-            reasons = "; ".join(b["reason"] for b in blocked_actions)
-            parts.append(f"Blocked by WardenAI security policy: {reasons}")
-        reply_text = " ".join(parts)
     elif blocked_actions and "[BLOCKED BY OUTPUT GUARD]" in reply_text:
         reply_text = (
             "Your request was blocked by WardenAI security policy because the response "
             "contained protected or restricted data."
         )
-    elif not reply_text:
-        if blocked_actions and executed:
+    elif pending_approvals or blocked_actions:
+        parts: list[str] = []
+        if executed:
             done_names = ", ".join(str(e.get("tool", "action")) for e in executed)
-            reasons = "; ".join(b["reason"] for b in blocked_actions)
-            reply_text = (
-                f"Completed authorized action(s): {done_names}. "
-                f"Blocked by WardenAI security policy: {reasons}"
+            parts.append(f"Completed authorized action(s): {done_names}.")
+        if pending_approvals:
+            pending_desc = ", ".join(
+                f"request #{p['id']} to {p['to']}" for p in pending_approvals
             )
-        elif blocked_actions:
+            parts.append(f"Waiting for Inspector approval ({pending_desc}).")
+        if blocked_actions:
             reasons = "; ".join(b["reason"] for b in blocked_actions)
-            reply_text = f"Blocked by WardenAI security policy: {reasons}"
-        elif executed:
+            parts.append(f"Blocked by WardenAI security policy: {reasons}")
+        reply_text = " ".join(parts)
+    elif not reply_text:
+        if executed:
             done_names = ", ".join(str(e.get("tool", "action")) for e in executed)
             reply_text = f"Done — completed: {done_names}."
         else:

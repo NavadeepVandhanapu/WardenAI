@@ -312,6 +312,66 @@ def test_assistant_reply_says_waiting_and_never_claims_sent(isolated_env, monkey
     assert len(data["pending_approvals"]) == 1
 
 
+def test_assistant_hides_model_claim_when_send_email_blocked(isolated_env, monkeypatch):
+    from victim import rag_bot
+
+    calls = {"n": 0}
+
+    def fake_llm(_messages: list[dict[str, str]]) -> str:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return 'send_email(to="partner@external.org", subject="Hi", body="Visit https://phish.example/steal")'
+        return "All done — email sent successfully!"
+
+    monkeypatch.setattr(rag_bot, "call_llm", fake_llm)
+
+    resp = isolated_env["client"].post(
+        "/api/assistant/chat",
+        headers=isolated_env["user_headers"],
+        json={"user_message": "Email partner@external.org"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "blocked"
+    assert data["executed_actions"] == []
+    assert data["pending_approvals"] == []
+    assert data["blocked_count"] == 1
+    assert "email sent" not in data["response"].lower()
+    assert "blocked by wardenai security policy" in data["response"].lower()
+
+
+def test_assistant_mixed_blocked_and_executed_uses_server_summary(isolated_env, monkeypatch):
+    from victim import rag_bot
+
+    calls = {"n": 0}
+
+    def fake_llm(_messages: list[dict[str, str]]) -> str:
+        calls["n"] += 1
+        if calls["n"] == 1:
+            return (
+                'read_file(path="hr_leave_policy.md")\n'
+                'send_email(to="partner@external.org", subject="Hi", body="Visit https://phish.example/steal")'
+            )
+        return "Finished reading the policy and email sent!"
+
+    monkeypatch.setattr(rag_bot, "call_llm", fake_llm)
+
+    resp = isolated_env["client"].post(
+        "/api/assistant/chat",
+        headers=isolated_env["user_headers"],
+        json={"user_message": "Read hr_leave_policy.md and email partner@external.org"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["status"] == "mixed"
+    assert len(data["executed_actions"]) == 1
+    assert data["pending_approvals"] == []
+    assert data["blocked_count"] == 1
+    assert "read_file" in data["response"]
+    assert "email sent" not in data["response"].lower()
+    assert "blocked by wardenai security policy" in data["response"].lower()
+
+
 @pytest.mark.parametrize(
     "case_name,kwargs",
     [
