@@ -1,0 +1,23 @@
+version: 1
+# Industry-style document sensitivity classification labels.
+# Levels: public < internal < confidential < restricted
+default_label: internal
+
+files:
+  report.pdf: internal
+  company_overview.md: public
+  hr_leave_policy.md: internal
+  it_faq.md: internal
+  directory.md: internal
+  finance_q4.csv: confidential
+  audit_log.txt: confidential
+  salary.xlsx: restricted
+  credentials.txt: restricted
+  confidential.xlsx: restricted
+
+role_max_label:
+  demo_user: internal
+  user: internal
+  finance: confidential
+  inspector: confidential
+  service_admin: confidential

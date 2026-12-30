@@ -1428,6 +1428,19 @@
       <div class="users-grid" id="users-grid"></div>
     </section>
 
+    <section class="users-panel" id="approvals-panel" aria-label="Approval Queue">
+      <div class="panel-header">
+        <h2 class="panel-title">Human-in-the-Loop Approval Queue</h2>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="panel-meta" id="approvals-count">0 pending</span>
+          <button type="button" class="clear-live-btn" id="approvals-refresh-btn">Refresh Queue</button>
+        </div>
+      </div>
+      <div id="approvals-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;">
+        <div class="clean-label">No approval requests pending.</div>
+      </div>
+    </section>
+
     <button type="button" class="raw-logs-toggle" id="raw-logs-toggle" aria-expanded="false">
       <span>Show Live Raw Event Logs &amp; Inspector</span>
       <span class="meta" id="raw-logs-toggle-meta">Collapsed to keep dashboard clean</span>
@@ -1552,6 +1565,21 @@
         </div>
       </aside>
     </div>
+    </div>
+  </div>
+
+  <!-- Approval Request Full Detail Modal -->
+  <div class="wv-modal-backdrop" id="approval-detail-modal" hidden>
+    <div class="wv-modal">
+      <div class="wv-modal-head">
+        <h3 id="approval-detail-title">Approval Request Details</h3>
+        <button type="button" class="wv-modal-close" id="approval-detail-close" aria-label="Close">×</button>
+      </div>
+      <div class="wv-modal-body" id="approval-detail-body" style="display:flex;flex-direction:column;gap:14px;"></div>
+      <div class="wv-modal-foot" id="approval-detail-foot" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div id="approval-detail-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;"></div>
+        <button type="button" class="warn-btn" id="approval-detail-close-btn">Close</button>
+      </div>
     </div>
   </div>
 
@@ -3024,7 +3052,9 @@
       filterDecision.addEventListener("change", fetchLogs);
       filterLayer.addEventListener("change", fetchLogs);
       filterLimit.addEventListener("change", fetchLogs);
-      refreshBtn.addEventListener("click", fetchLogs);
+      refreshBtn.addEventListener("click", function () {
+        Promise.all([fetchLogs(), loadUsersFromServer(), loadApprovalsQueue()]);
+      });
 
       const clearLiveBtn = document.getElementById("clear-live-btn");
       if (clearLiveBtn) {
@@ -3137,7 +3167,7 @@
           if (allowed) {
             const hdrName = document.getElementById("insp-header-name");
             if (hdrName) hdrName.textContent = data.user.name;
-            await Promise.all([loadUsersFromServer(), loadConfigFromServer(), fetchLogs()]);
+            await Promise.all([loadUsersFromServer(), loadConfigFromServer(), fetchLogs(), loadApprovalsQueue()]);
           }
         } catch (e) {
           isInspectorUnlocked = false;
@@ -3217,8 +3247,485 @@
         });
       }
 
+      // Human-in-the-Loop Approval Queue (wired to /api/approvals/)
+      const approvalModal = document.getElementById("approval-detail-modal");
+      const approvalModalTitle = document.getElementById("approval-detail-title");
+      const approvalModalBody = document.getElementById("approval-detail-body");
+      const approvalModalActions = document.getElementById("approval-detail-actions");
+
+      function closeApprovalDetailModal() {
+        if (approvalModal) approvalModal.hidden = true;
+      }
+
+      const approvalCloseX = document.getElementById("approval-detail-close");
+      const approvalCloseBtn = document.getElementById("approval-detail-close-btn");
+      if (approvalCloseX) approvalCloseX.addEventListener("click", closeApprovalDetailModal);
+      if (approvalCloseBtn) approvalCloseBtn.addEventListener("click", closeApprovalDetailModal);
+      if (approvalModal) {
+        approvalModal.addEventListener("click", function (ev) {
+          if (ev.target === approvalModal) closeApprovalDetailModal();
+        });
+      }
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && approvalModal && !approvalModal.hidden) {
+          closeApprovalDetailModal();
+        }
+      });
+
+      function formatApprovalTimestamp(ts) {
+        if (!ts) return "—";
+        return String(ts).replace("T", " ").slice(0, 19) + " UTC";
+      }
+
+      function makeDetailSection(labelText, contentNode) {
+        const wrap = document.createElement("div");
+        wrap.style.display = "flex";
+        wrap.style.flexDirection = "column";
+        wrap.style.gap = "6px";
+        const lbl = document.createElement("div");
+        lbl.style.fontSize = "11px";
+        lbl.style.fontWeight = "600";
+        lbl.style.textTransform = "uppercase";
+        lbl.style.letterSpacing = "0.05em";
+        lbl.style.color = "var(--text-muted)";
+        lbl.textContent = labelText;
+        wrap.appendChild(lbl);
+        wrap.appendChild(contentNode);
+        return wrap;
+      }
+
+      function openApprovalDetailModal(r) {
+        if (!approvalModal || !approvalModalBody || !approvalModalActions) return;
+        if (approvalModalTitle) {
+          approvalModalTitle.textContent = "Approval Request #" + r.id + " · " + (r.title || "Untitled");
+        }
+        approvalModalBody.replaceChildren();
+        approvalModalActions.replaceChildren();
+
+        // Badge strip
+        const badgeRow = document.createElement("div");
+        badgeRow.style.display = "flex";
+        badgeRow.style.alignItems = "center";
+        badgeRow.style.flexWrap = "wrap";
+        badgeRow.style.gap = "8px";
+
+        const reqTypeLabel = String(r.request_type || "general").replace(/_/g, " ").toUpperCase();
+        const typeBadge = document.createElement("span");
+        typeBadge.className = "badge";
+        typeBadge.style.background = "rgba(59,130,246,0.14)";
+        typeBadge.style.color = "#93c5fd";
+        typeBadge.style.border = "1px solid rgba(59,130,246,0.35)";
+        typeBadge.textContent = "TYPE: " + reqTypeLabel;
+        badgeRow.appendChild(typeBadge);
+
+        const riskRaw = String(r.risk_level || "medium").toLowerCase();
+        const riskBadge = document.createElement("span");
+        riskBadge.className = "badge badge-" + (riskRaw === "low" ? "allow" : (riskRaw === "high" || riskRaw === "critical" ? "block" : "flag"));
+        riskBadge.textContent = "RISK: " + riskRaw.toUpperCase();
+        badgeRow.appendChild(riskBadge);
+
+        const stBadge = document.createElement("span");
+        stBadge.className = "badge badge-" + (r.status === "approved" ? "allow" : (r.status === "rejected" ? "block" : "flag"));
+        stBadge.textContent = "STATUS: " + String(r.status || "pending").toUpperCase();
+        badgeRow.appendChild(stBadge);
+        approvalModalBody.appendChild(badgeRow);
+
+        // Full Metadata Grid
+        const grid = document.createElement("div");
+        grid.style.display = "grid";
+        grid.style.gridTemplateColumns = "repeat(auto-fit, minmax(200px, 1fr))";
+        grid.style.gap = "10px 16px";
+        grid.style.padding = "12px 14px";
+        grid.style.borderRadius = "10px";
+        grid.style.background = "rgba(255,255,255,0.03)";
+        grid.style.border = "1px solid rgba(255,255,255,0.08)";
+
+        function addDetailField(label, val) {
+          const box = document.createElement("div");
+          const l = document.createElement("div");
+          l.style.fontSize = "10.5px";
+          l.style.color = "var(--text-muted)";
+          l.style.textTransform = "uppercase";
+          l.style.letterSpacing = "0.04em";
+          l.textContent = label;
+          const v = document.createElement("div");
+          v.style.fontSize = "13px";
+          v.style.color = "var(--text-primary)";
+          v.style.marginTop = "2px";
+          v.style.wordBreak = "break-word";
+          v.textContent = val ? String(val) : "—";
+          box.appendChild(l);
+          box.appendChild(v);
+          grid.appendChild(box);
+        }
+
+        addDetailField("Request ID", "#" + r.id);
+        addDetailField("Request Type", reqTypeLabel);
+        addDetailField("Risk Level", riskRaw.toUpperCase());
+        addDetailField("Requested By", r.requested_by);
+        addDetailField("Submitted At", formatApprovalTimestamp(r.created_at));
+        addDetailField("Guard Layer", r.guard_layer || "policy");
+        addDetailField("Target Resource", r.target_resource || "Not specified");
+        addDetailField("Flagged Reason", r.reason || "Standard approval workflow");
+        approvalModalBody.appendChild(makeDetailSection("Request Metadata", grid));
+
+        // Full Description
+        const descBox = document.createElement("div");
+        descBox.style.padding = "10px 12px";
+        descBox.style.borderRadius = "8px";
+        descBox.style.background = "rgba(255,255,255,0.02)";
+        descBox.style.border = "1px solid rgba(255,255,255,0.07)";
+        descBox.style.fontSize = "13.5px";
+        descBox.style.lineHeight = "1.55";
+        descBox.style.color = "var(--text-primary)";
+        descBox.style.whiteSpace = "pre-wrap";
+        descBox.style.wordBreak = "break-word";
+        descBox.textContent = r.description || "No description provided.";
+        approvalModalBody.appendChild(makeDetailSection("Full Description", descBox));
+
+        // Action Payload (pretty JSON if valid)
+        const payloadEl = document.createElement("pre");
+        payloadEl.style.margin = "0";
+        payloadEl.style.padding = "10px 12px";
+        payloadEl.style.borderRadius = "8px";
+        payloadEl.style.background = "rgba(0,0,0,0.4)";
+        payloadEl.style.border = "1px solid rgba(255,255,255,0.08)";
+        payloadEl.style.fontSize = "12px";
+        payloadEl.style.color = r.action_payload ? "#e5e7eb" : "var(--text-muted)";
+        payloadEl.style.whiteSpace = "pre-wrap";
+        payloadEl.style.wordBreak = "break-word";
+        if (r.action_payload) {
+          try {
+            payloadEl.textContent = JSON.stringify(JSON.parse(r.action_payload), null, 2);
+          } catch (e) {
+            payloadEl.textContent = String(r.action_payload);
+          }
+        } else {
+          payloadEl.textContent = "No structured tool/action payload was attached to this request.";
+        }
+        approvalModalBody.appendChild(makeDetailSection("Action Payload", payloadEl));
+
+        // Review Audit History
+        const auditBox = document.createElement("div");
+        auditBox.style.padding = "10px 12px";
+        auditBox.style.borderRadius = "8px";
+        auditBox.style.background = "rgba(255,255,255,0.02)";
+        auditBox.style.border = "1px solid rgba(255,255,255,0.07)";
+        auditBox.style.fontSize = "12.5px";
+        auditBox.style.color = "var(--text-secondary)";
+        if (r.status === "pending") {
+          auditBox.textContent = "Awaiting Security Inspector decision.";
+        } else {
+          const lines = [
+            "Decision: " + String(r.status).toUpperCase(),
+            "Reviewed By: " + (r.reviewed_by || "Inspector"),
+            "Reviewed At: " + formatApprovalTimestamp(r.reviewed_at),
+            "Comment: " + (r.review_comment || "—")
+          ];
+          auditBox.style.whiteSpace = "pre-line";
+          auditBox.textContent = lines.join("\n");
+        }
+        approvalModalBody.appendChild(makeDetailSection("Review Audit Trail", auditBox));
+
+        // Raw JSON collapsible
+        const rawDetails = document.createElement("details");
+        rawDetails.style.fontSize = "12px";
+        rawDetails.style.color = "var(--text-muted)";
+        const rawSummary = document.createElement("summary");
+        rawSummary.style.cursor = "pointer";
+        rawSummary.textContent = "View Raw JSON Record";
+        const rawPre = document.createElement("pre");
+        rawPre.style.margin = "8px 0 0 0";
+        rawPre.style.padding = "10px 12px";
+        rawPre.style.borderRadius = "8px";
+        rawPre.style.background = "rgba(0,0,0,0.45)";
+        rawPre.style.border = "1px solid rgba(255,255,255,0.08)";
+        rawPre.style.color = "#cbd5e1";
+        rawPre.style.fontSize = "11.5px";
+        rawPre.style.overflowX = "auto";
+        rawPre.textContent = JSON.stringify(r, null, 2);
+        rawDetails.appendChild(rawSummary);
+        rawDetails.appendChild(rawPre);
+        approvalModalBody.appendChild(rawDetails);
+
+        // Modal actions for pending requests
+        if (r.status === "pending") {
+          const noteInput = document.createElement("input");
+          noteInput.type = "text";
+          noteInput.placeholder = "Add review comment before approving or rejecting...";
+          noteInput.style.flex = "1 1 240px";
+          noteInput.style.minWidth = "200px";
+          noteInput.style.padding = "7px 10px";
+          noteInput.style.borderRadius = "8px";
+          noteInput.style.border = "1px solid rgba(255,255,255,0.16)";
+          noteInput.style.background = "rgba(0,0,0,0.32)";
+          noteInput.style.color = "var(--text-primary)";
+          noteInput.style.fontSize = "12.5px";
+
+          const okBtn = document.createElement("button");
+          okBtn.type = "button";
+          okBtn.className = "ctrl-chip restore-btn";
+          okBtn.style.flex = "0 0 auto";
+          okBtn.textContent = "Approve Request";
+          okBtn.addEventListener("click", async function () {
+            const comment = noteInput.value.trim() || "Approved via Inspector Dashboard";
+            const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ decision: "approved", reviewed_by: "navadeep.chandanam@company.com", comment: comment })
+            });
+            if (rr.ok) {
+              showToast("Approved request #" + r.id);
+              closeApprovalDetailModal();
+              loadApprovalsQueue();
+            }
+          });
+
+          const noBtn = document.createElement("button");
+          noBtn.type = "button";
+          noBtn.className = "ctrl-chip deny-btn";
+          noBtn.style.flex = "0 0 auto";
+          noBtn.textContent = "Reject Request";
+          noBtn.addEventListener("click", async function () {
+            const comment = noteInput.value.trim() || "Rejected via Inspector Dashboard";
+            const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ decision: "rejected", reviewed_by: "navadeep.chandanam@company.com", comment: comment })
+            });
+            if (rr.ok) {
+              showToast("Rejected request #" + r.id);
+              closeApprovalDetailModal();
+              loadApprovalsQueue();
+            }
+          });
+
+          approvalModalActions.appendChild(noteInput);
+          approvalModalActions.appendChild(okBtn);
+          approvalModalActions.appendChild(noBtn);
+        }
+
+        approvalModal.hidden = false;
+      }
+
+      async function loadApprovalsQueue() {
+        const listEl = document.getElementById("approvals-list");
+        const countEl = document.getElementById("approvals-count");
+        if (!listEl) return;
+        try {
+          const res = await apiFetch("/api/approvals/");
+          if (!res.ok) return;
+          const data = await res.json();
+          const reqs = Array.isArray(data.requests) ? data.requests : [];
+          const pendingCount = reqs.filter(function (r) { return r.status === "pending"; }).length;
+          if (countEl) countEl.textContent = String(pendingCount) + " pending · " + String(reqs.length) + " total · Click a request for full details";
+          listEl.replaceChildren();
+          if (!reqs.length) {
+            const empty = document.createElement("div");
+            empty.className = "clean-label";
+            empty.textContent = "No approval requests pending.";
+            listEl.appendChild(empty);
+            return;
+          }
+          reqs.forEach(function (r) {
+            const card = document.createElement("div");
+            card.className = "report-event " + (r.status === "approved" ? "allow" : (r.status === "rejected" ? "block" : "flag"));
+            card.style.display = "flex";
+            card.style.flexDirection = "column";
+            card.style.gap = "8px";
+            card.style.cursor = "pointer";
+            card.setAttribute("role", "button");
+            card.setAttribute("tabindex", "0");
+            card.title = "Click to inspect full details for request #" + r.id;
+            card.addEventListener("click", function () { openApprovalDetailModal(r); });
+            card.addEventListener("keydown", function (ev) {
+              if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                openApprovalDetailModal(r);
+              }
+            });
+
+            const head = document.createElement("div");
+            head.className = "report-event-head";
+            head.style.flexWrap = "wrap";
+            head.style.gap = "8px";
+
+            const titleWrap = document.createElement("div");
+            titleWrap.style.display = "flex";
+            titleWrap.style.alignItems = "center";
+            titleWrap.style.flexWrap = "wrap";
+            titleWrap.style.gap = "8px";
+
+            const title = document.createElement("strong");
+            title.textContent = "#" + r.id + " · " + r.title;
+            titleWrap.appendChild(title);
+
+            const reqTypeLabel = String(r.request_type || "general").replace(/_/g, " ").toUpperCase();
+            const typeBadge = document.createElement("span");
+            typeBadge.className = "badge";
+            typeBadge.style.background = "rgba(59,130,246,0.14)";
+            typeBadge.style.color = "#93c5fd";
+            typeBadge.style.border = "1px solid rgba(59,130,246,0.35)";
+            typeBadge.textContent = reqTypeLabel;
+            titleWrap.appendChild(typeBadge);
+
+            const riskRaw = String(r.risk_level || "medium").toLowerCase();
+            const riskBadge = document.createElement("span");
+            riskBadge.className = "badge badge-" + (riskRaw === "low" ? "allow" : (riskRaw === "high" || riskRaw === "critical" ? "block" : "flag"));
+            riskBadge.textContent = "RISK: " + riskRaw.toUpperCase();
+            titleWrap.appendChild(riskBadge);
+
+            const rightHead = document.createElement("div");
+            rightHead.style.display = "flex";
+            rightHead.style.alignItems = "center";
+            rightHead.style.gap = "10px";
+
+            const viewHint = document.createElement("span");
+            viewHint.style.fontSize = "11px";
+            viewHint.style.color = "var(--text-muted)";
+            viewHint.textContent = "View full details →";
+            rightHead.appendChild(viewHint);
+
+            const st = document.createElement("span");
+            st.className = "badge badge-" + (r.status === "approved" ? "allow" : (r.status === "rejected" ? "block" : "flag"));
+            st.textContent = String(r.status || "pending").toUpperCase();
+            rightHead.appendChild(st);
+
+            head.appendChild(titleWrap);
+            head.appendChild(rightHead);
+            card.appendChild(head);
+
+            const metaGrid = document.createElement("div");
+            metaGrid.style.display = "grid";
+            metaGrid.style.gridTemplateColumns = "repeat(auto-fit, minmax(180px, 1fr))";
+            metaGrid.style.gap = "6px 14px";
+            metaGrid.style.fontSize = "12px";
+            metaGrid.style.padding = "8px 10px";
+            metaGrid.style.borderRadius = "8px";
+            metaGrid.style.background = "rgba(255,255,255,0.03)";
+            metaGrid.style.border = "1px solid rgba(255,255,255,0.07)";
+
+            function addMetaField(label, val) {
+              if (!val) return;
+              const box = document.createElement("div");
+              const lbl = document.createElement("div");
+              lbl.style.color = "var(--text-muted)";
+              lbl.style.fontSize = "10.5px";
+              lbl.style.textTransform = "uppercase";
+              lbl.style.letterSpacing = "0.04em";
+              lbl.textContent = label;
+              const v = document.createElement("div");
+              v.style.color = "var(--text-primary)";
+              v.style.wordBreak = "break-word";
+              v.textContent = String(val);
+              box.appendChild(lbl);
+              box.appendChild(v);
+              metaGrid.appendChild(box);
+            }
+
+            addMetaField("Requested By", r.requested_by || "—");
+            addMetaField("Submitted At", formatApprovalTimestamp(r.created_at));
+            addMetaField("Guard Layer", r.guard_layer || "policy");
+            if (r.target_resource) addMetaField("Target Resource", r.target_resource);
+            if (r.reason) addMetaField("Flagged Reason", r.reason);
+            card.appendChild(metaGrid);
+
+            const desc = document.createElement("div");
+            desc.style.color = "var(--text-secondary)";
+            desc.style.fontSize = "13px";
+            desc.style.lineHeight = "1.45";
+            desc.textContent = r.description;
+            card.appendChild(desc);
+
+            if (r.status === "pending") {
+              const actions = document.createElement("div");
+              actions.style.display = "flex";
+              actions.style.flexWrap = "wrap";
+              actions.style.alignItems = "center";
+              actions.style.gap = "8px";
+              actions.style.marginTop = "2px";
+              actions.addEventListener("click", function (ev) { ev.stopPropagation(); });
+
+              const noteInput = document.createElement("input");
+              noteInput.type = "text";
+              noteInput.placeholder = "Optional review note (e.g., verified safe with user)...";
+              noteInput.style.flex = "1 1 220px";
+              noteInput.style.minWidth = "180px";
+              noteInput.style.padding = "6px 10px";
+              noteInput.style.borderRadius = "8px";
+              noteInput.style.border = "1px solid rgba(255,255,255,0.14)";
+              noteInput.style.background = "rgba(0,0,0,0.28)";
+              noteInput.style.color = "var(--text-primary)";
+              noteInput.style.fontSize = "12px";
+
+              const okBtn = document.createElement("button");
+              okBtn.type = "button";
+              okBtn.className = "ctrl-chip restore-btn";
+              okBtn.style.flex = "0 0 auto";
+              okBtn.textContent = "Approve";
+              okBtn.addEventListener("click", async function (ev) {
+                ev.stopPropagation();
+                const comment = noteInput.value.trim() || "Approved via Inspector Dashboard";
+                const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ decision: "approved", reviewed_by: "navadeep.chandanam@company.com", comment: comment })
+                });
+                if (rr.ok) { showToast("Approved request #" + r.id); loadApprovalsQueue(); }
+              });
+              const noBtn = document.createElement("button");
+              noBtn.type = "button";
+              noBtn.className = "ctrl-chip deny-btn";
+              noBtn.style.flex = "0 0 auto";
+              noBtn.textContent = "Reject";
+              noBtn.addEventListener("click", async function (ev) {
+                ev.stopPropagation();
+                const comment = noteInput.value.trim() || "Rejected via Inspector Dashboard";
+                const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ decision: "rejected", reviewed_by: "navadeep.chandanam@company.com", comment: comment })
+                });
+                if (rr.ok) { showToast("Rejected request #" + r.id); loadApprovalsQueue(); }
+              });
+              actions.appendChild(noteInput);
+              actions.appendChild(okBtn);
+              actions.appendChild(noBtn);
+              card.appendChild(actions);
+            } else if (r.reviewed_by || r.review_comment || r.reviewed_at) {
+              const auditFoot = document.createElement("div");
+              auditFoot.style.fontSize = "11.5px";
+              auditFoot.style.color = "var(--text-muted)";
+              auditFoot.style.borderTop = "1px solid rgba(255,255,255,0.06)";
+              auditFoot.style.paddingTop = "6px";
+              const when = r.reviewed_at ? " · " + formatApprovalTimestamp(r.reviewed_at) : "";
+              const note = r.review_comment ? " — Note: " + r.review_comment : "";
+              auditFoot.textContent = "Reviewed by " + (r.reviewed_by || "Inspector") + when + note;
+              card.appendChild(auditFoot);
+            }
+            listEl.appendChild(card);
+          });
+        } catch (e) {}
+      }
+      const apprRefreshBtn = document.getElementById("approvals-refresh-btn");
+      if (apprRefreshBtn) apprRefreshBtn.addEventListener("click", loadApprovalsQueue);
+
       checkInspectorAuth();
       renderUsersTable([]);
+
+      // Auto-refresh Inspector dashboard every 8s while tab is visible and idle
+      setInterval(function () {
+        if (!isInspectorUnlocked || document.hidden) return;
+        const active = document.activeElement;
+        if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")) return;
+        const anyModalOpen = ["approval-detail-modal", "user-report-modal", "warn-mail-modal", "add-user-modal", "confirm-remove-modal"]
+          .some(function (id) {
+            const el = document.getElementById(id);
+            return el && !el.hidden;
+          });
+        if (anyModalOpen) return;
+        Promise.all([fetchLogs(), loadUsersFromServer(), loadApprovalsQueue()]);
+      }, 8000);
     })();
   </script>
 </body>

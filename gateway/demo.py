@@ -21,6 +21,7 @@ from gateway.audit import AuditEvent, new_request_id
 from gateway.auth import unauthorized_response, verify_admin_key
 from gateway.auth_db import AuthDB, DEFAULT_OVERRIDE_KEY
 from gateway.logger import VerdictLogger
+from gateway.ocr import IMAGE_EXTENSIONS, extract_image_ocr, extract_pdf_with_ocr
 from gateway.pipeline import run_pipeline
 from gateway.verdict import Verdict
 from guards.access import UserIdentity
@@ -708,7 +709,7 @@ _TEXT_EXTENSIONS = {
     ".json", ".yaml", ".yml", ".xml", ".html", ".htm", ".log",
     ".py", ".js", ".ts", ".rtf",
 }
-_SUPPORTED_UPLOAD_EXTENSIONS = _TEXT_EXTENSIONS | {".docx", ".pdf"}
+_SUPPORTED_UPLOAD_EXTENSIONS = _TEXT_EXTENSIONS | IMAGE_EXTENSIONS | {".docx", ".pdf"}
 _PDF_LITERAL_RE = re.compile(rb"\((?:\\.|[^\\()])*\)\s*Tj|\[(.*?)\]\s*TJ", re.DOTALL)
 _PDF_INNER_STR_RE = re.compile(rb"\((?:\\.|[^\\()])*\)")
 _PDF_STREAM_RE = re.compile(rb"stream\r?\n(.*?)\r?\nendstream", re.DOTALL)
@@ -818,7 +819,7 @@ def extract_upload_payload(
         return None, JSONResponse(
             status_code=415,
             content={
-                "error": f"Unsupported file type '{ext or 'none'}'. Allowed: PDF, DOCX, LaTeX (.tex), TXT, MD, CSV, JSON, YAML, XML, HTML, RTF, code files."
+                "error": f"Unsupported file type '{ext or 'none'}'. Allowed: PDF, DOCX, images (PNG, JPG, WEBP, BMP), LaTeX (.tex), TXT, MD, CSV, JSON, YAML, XML, HTML, RTF, code files."
             },
         )
 
@@ -832,6 +833,10 @@ def extract_upload_payload(
     if len(raw_bytes) > _MAX_UPLOAD_BYTES:
         return None, JSONResponse(status_code=413, content={"error": "File exceeds 5 MB safety limit"})
 
+    ocr_pages = 0
+    ocr_lines = 0
+    pages_total = 0
+
     try:
         if ext in _TEXT_EXTENSIONS:
             try:
@@ -839,10 +844,19 @@ def extract_upload_payload(
             except UnicodeDecodeError:
                 text = raw_bytes.decode("latin-1", errors="ignore")
             text = text.replace("\x00", "").strip()
+        elif ext in IMAGE_EXTENSIONS:
+            text, ocr_lines = extract_image_ocr(raw_bytes)
+            ocr_pages = 1 if text else 0
+            pages_total = 1
         elif ext == ".docx":
             text = _extract_docx_text(raw_bytes)
         else:  # .pdf
-            text = _extract_pdf_text(raw_bytes)
+            text, pdf_meta = extract_pdf_with_ocr(raw_bytes)
+            pages_total = int(pdf_meta.get("pages_total") or 0)
+            ocr_pages = int(pdf_meta.get("ocr_pages") or 0)
+            ocr_lines = int(pdf_meta.get("ocr_lines") or 0)
+            if not text:
+                text = _extract_pdf_text(raw_bytes)
     except Exception as exc:
         return None, JSONResponse(
             status_code=422,
@@ -855,7 +869,7 @@ def extract_upload_payload(
             content={
                 "error": (
                     f"No extractable text found in '{safe_name}'. "
-                    "If it is a scanned/image-only or encrypted PDF, try a text-based PDF or paste the text directly."
+                    "If it is a scanned/image-only or encrypted PDF or image without readable text, try a clearer file or paste the text directly."
                 )
             },
         )
@@ -870,6 +884,9 @@ def extract_upload_payload(
             "extension": ext,
             "chars": len(text),
             "truncated": truncated,
+            "ocr_pages": ocr_pages,
+            "ocr_lines": ocr_lines,
+            "pages_total": pages_total,
             "text": text,
         },
         None,

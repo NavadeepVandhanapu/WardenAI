@@ -755,8 +755,8 @@
         <form class="composer-wrap" id="composer">
           <div class="attach-chips" id="attach-chips" hidden></div>
           <div class="composer">
-            <input type="file" id="file-input" hidden accept=".pdf,.docx,.tex,.latex,.txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.htm,.log,.py,.js,.ts,.rtf" />
-            <button type="button" class="plus-btn" id="upload-btn" title="Attach document (PDF, DOCX, LaTeX, TXT, MD)">+</button>
+            <input type="file" id="file-input" hidden accept=".pdf,.docx,.png,.jpg,.jpeg,.webp,.bmp,.tex,.latex,.txt,.md,.markdown,.csv,.tsv,.json,.yaml,.yml,.xml,.html,.htm,.log,.py,.js,.ts,.rtf" />
+            <button type="button" class="plus-btn" id="upload-btn" title="Attach document or image (PDF, DOCX, PNG, JPG, WEBP, LaTeX, TXT, MD)">+</button>
             <input type="text" class="msg-input" id="msg-input" placeholder="Ask NovaTech AI or attach a document…" autocomplete="off" />
             <button type="submit" class="send-btn" id="send-btn" title="Send">↑</button>
           </div>
@@ -1166,6 +1166,12 @@
           st === "flagged" ? "Flagged & wrapped safely" :
           "Verified safe by WardenAI";
         srow.appendChild(pill);
+        if (Array.isArray(data.redacted_items) && data.redacted_items.length) {
+          const rpill = document.createElement("span");
+          rpill.className = "st-pill flagged";
+          rpill.textContent = "PII Redacted (" + data.redacted_items.length + ")";
+          srow.appendChild(rpill);
+        }
         if (typeof data.guard_time_ms === "number") {
           const meta = document.createElement("span");
           meta.className = "guard-meta";
@@ -1329,7 +1335,8 @@
             if (filesArchive.length > 30) filesArchive.length = 30;
             renderSidebarFiles();
             renderAttachChips();
-            showToast("Attached " + name);
+            const ocrPages = Number(data.ocr_pages || 0);
+            showToast(ocrPages > 0 ? "Attached " + name + " (OCR: " + ocrPages + " page" + (ocrPages === 1 ? "" : "s") + ")" : "Attached " + name);
           } catch (err) {
             showToast("Upload error: " + err.message);
           }

@@ -15,8 +15,20 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+VALID_RISK_LEVELS = frozenset({"low", "medium", "high", "critical"})
+
+_EXTRA_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("request_type", "TEXT NOT NULL DEFAULT 'general'"),
+    ("risk_level", "TEXT NOT NULL DEFAULT 'medium'"),
+    ("target_resource", "TEXT"),
+    ("action_payload", "TEXT"),
+    ("guard_layer", "TEXT"),
+    ("reason", "TEXT"),
+)
+
+
 class ApprovalDB:
-    """Standalone database for general-purpose approval requests."""
+    """Standalone database for detailed human-in-the-loop approval requests."""
 
     def __init__(self, db_path: str | Path | None = None) -> None:
         resolved = db_path or os.getenv("WARDEN_DB_PATH") or DEFAULT_DB_PATH
@@ -37,6 +49,12 @@ class ApprovalDB:
                         title TEXT NOT NULL,
                         description TEXT NOT NULL,
                         requested_by TEXT NOT NULL,
+                        request_type TEXT NOT NULL DEFAULT 'general',
+                        risk_level TEXT NOT NULL DEFAULT 'medium',
+                        target_resource TEXT,
+                        action_payload TEXT,
+                        guard_layer TEXT,
+                        reason TEXT,
                         status TEXT NOT NULL DEFAULT 'pending'
                             CHECK(status IN ('pending', 'approved', 'rejected')),
                         reviewed_by TEXT,
@@ -45,6 +63,15 @@ class ApprovalDB:
                         reviewed_at TEXT
                     )
                 """)
+                existing_cols = {
+                    str(r["name"])
+                    for r in conn.execute("PRAGMA table_info(approval_requests)").fetchall()
+                }
+                for col_name, col_def in _EXTRA_COLUMNS:
+                    if col_name not in existing_cols:
+                        conn.execute(
+                            f"ALTER TABLE approval_requests ADD COLUMN {col_name} {col_def}"
+                        )
 
     def create_request(
         self,
@@ -52,10 +79,20 @@ class ApprovalDB:
         title: str,
         description: str,
         requested_by: str,
+        request_type: str = "general",
+        risk_level: str = "medium",
+        target_resource: str | None = None,
+        action_payload: str | None = None,
+        guard_layer: str | None = None,
+        reason: str | None = None,
     ) -> dict[str, Any]:
         title = title.strip()
         description = description.strip()
         requested_by = requested_by.strip()
+        req_type = (request_type or "general").strip().lower().replace(" ", "_") or "general"
+        risk = (risk_level or "medium").strip().lower()
+        if risk not in VALID_RISK_LEVELS:
+            raise ValueError("risk_level must be one of: low, medium, high, critical")
 
         if not title or not description or not requested_by:
             raise ValueError("Title, description and requester are required")
@@ -67,10 +104,22 @@ class ApprovalDB:
                 cursor = conn.execute(
                     """
                     INSERT INTO approval_requests
-                    (title, description, requested_by, created_at)
-                    VALUES (?, ?, ?, ?)
+                    (title, description, requested_by, request_type, risk_level,
+                     target_resource, action_payload, guard_layer, reason, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
-                    (title, description, requested_by, created_at),
+                    (
+                        title,
+                        description,
+                        requested_by,
+                        req_type,
+                        risk,
+                        target_resource.strip() if target_resource else None,
+                        action_payload.strip() if action_payload else None,
+                        guard_layer.strip() if guard_layer else None,
+                        reason.strip() if reason else None,
+                        created_at,
+                    ),
                 )
                 request_id = cursor.lastrowid
 
@@ -84,21 +133,22 @@ class ApprovalDB:
     def list_requests(
         self,
         status: str | None = None,
+        request_type: str | None = None,
     ) -> list[dict[str, Any]]:
+        clauses: list[str] = []
+        params: list[Any] = []
+        if status:
+            clauses.append("status = ?")
+            params.append(status)
+        if request_type:
+            clauses.append("request_type = ?")
+            params.append(request_type.strip().lower().replace(" ", "_"))
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         with closing(self._connect()) as conn:
-            if status:
-                rows = conn.execute(
-                    """
-                    SELECT * FROM approval_requests
-                    WHERE status = ?
-                    ORDER BY id DESC
-                    """,
-                    (status,),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    "SELECT * FROM approval_requests ORDER BY id DESC"
-                ).fetchall()
+            rows = conn.execute(
+                f"SELECT * FROM approval_requests {where} ORDER BY id DESC",
+                tuple(params),
+            ).fetchall()
 
         return [dict(row) for row in rows]
 
