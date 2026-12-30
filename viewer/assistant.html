@@ -810,6 +810,28 @@
       let isBusy = false;
       let threads = [];
       let filesArchive = [];
+      const MSG_META_KEY = "warden_msg_meta_v1";
+      let msgMetaMap = {};
+      try {
+        msgMetaMap = JSON.parse(sessionStorage.getItem(MSG_META_KEY) || "{}") || {};
+      } catch (e) {
+        msgMetaMap = {};
+      }
+
+      function recordAssistantMeta(conversationId, botData) {
+        if (!conversationId || !botData) return;
+        const list = Array.isArray(msgMetaMap[conversationId]) ? msgMetaMap[conversationId] : [];
+        list.push({
+          status: botData.status || "allow",
+          guard_time_ms: typeof botData.guard_time_ms === "number" ? botData.guard_time_ms : undefined,
+          blocked_actions: Array.isArray(botData.blocked_actions) ? botData.blocked_actions : [],
+          redacted_items: Array.isArray(botData.redacted_items) ? botData.redacted_items : []
+        });
+        msgMetaMap[conversationId] = list;
+        try {
+          sessionStorage.setItem(MSG_META_KEY, JSON.stringify(msgMetaMap));
+        } catch (e) {}
+      }
       let activeConversationId = null;
 
       const sidebar = document.getElementById("sidebar");
@@ -1061,12 +1083,20 @@
           activeConversationId = (data.session && data.session.conversation_id) || conversationId;
           const msgs = Array.isArray(data.messages) ? data.messages : [];
           hero.hidden = msgs.length > 0;
+          let assistantIdx = 0;
+          const cachedMeta = Array.isArray(msgMetaMap[activeConversationId]) ? msgMetaMap[activeConversationId] : [];
           msgs.forEach((m) => {
             if (m.role === "user") appendUserBubble(m.content || "", null);
             else if (m.role === "assistant") {
+              const saved = cachedMeta[assistantIdx] || null;
+              assistantIdx += 1;
+              const fallbackStatus = m.content === "[BLOCKED BY OUTPUT GUARD]" ? "blocked" : "allow";
               appendBotBubble({
                 response: m.content || "",
-                status: m.content === "[BLOCKED BY OUTPUT GUARD]" ? "blocked" : "allow"
+                status: (m.status || (saved && saved.status) || fallbackStatus),
+                guard_time_ms: (typeof m.guard_time_ms === "number" ? m.guard_time_ms : (saved ? saved.guard_time_ms : undefined)),
+                blocked_actions: Array.isArray(m.blocked_actions) ? m.blocked_actions : (saved && Array.isArray(saved.blocked_actions) ? saved.blocked_actions : []),
+                redacted_items: Array.isArray(m.redacted_items) ? m.redacted_items : (saved && Array.isArray(saved.redacted_items) ? saved.redacted_items : [])
               });
             }
           });
@@ -1280,6 +1310,7 @@
           if (typeof data.conversation_id === "string" && data.conversation_id) {
             activeConversationId = data.conversation_id;
             upsertThreadSummary(activeConversationId, cleaned);
+            recordAssistantMeta(activeConversationId, data);
           }
           appendBotBubble(data);
         } catch (err) {
