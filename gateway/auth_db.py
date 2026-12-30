@@ -307,6 +307,16 @@ class AuthDB:
                     return None
         return self._public_user(row)
 
+    def get_user_by_id(self, user_id: str | None) -> dict[str, Any] | None:
+        if not user_id:
+            return None
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
+        return self._public_user(row) if row is not None else None
+
     def delete_session(self, token: str | None) -> None:
         """Invalidate only the supplied auth token, preserving multi-device logins and server conversations."""
         if not token:

@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+import json
 from pathlib import Path
 import time
 from typing import Any, Callable
 from uuid import uuid4
 
+from gateway.approval_db import ApprovalDB
 from gateway.audit import AuditEvent, new_request_id
 from gateway.logger import VerdictLogger
 from gateway.verdict import Verdict
@@ -17,7 +19,7 @@ from guards.output import check_output
 from guards.rag import RetrievedDocument, guard_retrieved_documents
 from guards.response import ResponseContract, SAFE_RESPONSE_FALLBACK, validate_response
 from guards.session import validate_and_sanitize_history, validate_client_history_payload
-from guards.tools import TrustedContext, check_tool_call, load_policy
+from guards.tools import TrustedContext, evaluate_tool_call, load_policy
 from victim.fake_tools import ToolBox
 import victim.rag_bot as rag_bot
 
@@ -42,6 +44,7 @@ def run_pipeline(
     retrieved_documents: list[Any] | None = None,
     response_contract: ResponseContract | None = None,
     request_id: str | None = None,
+    approval_db: ApprovalDB | None = None,
 ) -> dict[str, Any]:
     """Execute input -> context -> protected LLM/tool loop -> output guard."""
     sid = session_id or uuid4().hex
@@ -53,6 +56,7 @@ def run_pipeline(
     verdict_logger = VerdictLogger() if logger is None else logger
     active_toolbox = ToolBox() if toolbox is None else toolbox
     verdicts: list[Verdict] = []
+    pending_approvals: list[dict[str, Any]] = []
     active_rbac_path = rbac_policy_path or _RBAC_POLICY_PATH
     provenance_tracker = ProvenanceTracker(
         sensitive_sources=load_policy_sensitive_sources(_POLICY_PATH, active_rbac_path)
@@ -318,7 +322,7 @@ def run_pipeline(
 
         for tool_name, tool_args in calls:
             t0 = time.perf_counter()
-            tool_verdict = check_tool_call(
+            tool_verdict, external_domain_only = evaluate_tool_call(
                 tool_name=tool_name,
                 args=tool_args,
                 trusted_ctx=trusted_ctx,
@@ -329,7 +333,9 @@ def run_pipeline(
             )
             guard_time_ms += (time.perf_counter() - t0) * 1000.0
 
-            if tool_name == "send_email" and tool_verdict.decision == "allow":
+            if tool_name == "send_email" and (
+                tool_verdict.decision == "allow" or external_domain_only
+            ):
                 outgoing_text = (
                     str(tool_args.get("subject", ""))
                     + " "
@@ -348,6 +354,139 @@ def run_pipeline(
                         score=1.0,
                         span=source_names,
                     )
+                    external_domain_only = False
+
+            if (
+                approval_db is not None
+                and external_domain_only
+                and tool_name == "send_email"
+                and isinstance(identity, UserIdentity)
+                and identity.authenticated
+            ):
+                exact_to = str(tool_args.get("to", ""))
+                exact_subject = (
+                    "" if tool_args.get("subject") is None else str(tool_args.get("subject", ""))
+                )
+                exact_body = (
+                    "" if tool_args.get("body") is None else str(tool_args.get("body", ""))
+                )
+                saved_row: dict[str, Any] | None = None
+                try:
+                    saved_row = approval_db.create_request(
+                        title=f"External email to {exact_to}"[:150],
+                        description=(
+                            f"External email waiting for Security Inspector approval.\n"
+                            f"To: {exact_to}\n"
+                            f"Subject: {exact_subject or '(no subject)'}\n"
+                            f"Body:\n{exact_body}"
+                        )[:2000],
+                        requested_by=(identity.email or identity.user_id)[:150],
+                        request_type="external_email",
+                        risk_level="medium",
+                        target_resource=exact_to[:500],
+                        action_payload=json.dumps(
+                            {
+                                "tool": "send_email",
+                                "to": exact_to,
+                                "subject": exact_subject,
+                                "body": exact_body,
+                            }
+                        ),
+                        guard_layer="tool_guard",
+                        reason=tool_verdict.reason,
+                        email_to=exact_to,
+                        email_subject=exact_subject,
+                        email_body=exact_body,
+                        user_id=identity.user_id,
+                        user_role=identity.role,
+                        user_message=user_message,
+                        session_id=sid,
+                        conversation_id=conversation_id,
+                        request_id=req_id,
+                    )
+                except Exception as exc:
+                    saved_row = None
+                    verdict_logger.log_event(
+                        AuditEvent(
+                            request_id=req_id,
+                            user_id=uid,
+                            role=urole,
+                            session_id=sid,
+                            conversation_id=conversation_id,
+                            layer="approval",
+                            action="external_email_pending",
+                            decision="error",
+                            reason_code="APPROVAL_SAVE_FAILED",
+                            severity="high",
+                            metadata={"error": str(exc)[:160], "to": exact_to},
+                        )
+                    )
+
+                if saved_row is not None and saved_row.get("id") is not None:
+                    req_num = saved_row["id"]
+                    pending_verdict = Verdict(
+                        decision="flag",
+                        layer="tool_guard",
+                        reason=f"Waiting for Inspector approval (request #{req_num}): external email to {exact_to}",
+                        score=0.5,
+                        span=exact_to,
+                    )
+                    verdicts.append(pending_verdict)
+                    pending_approvals.append(
+                        {
+                            "id": req_num,
+                            "tool": "send_email",
+                            "to": exact_to,
+                            "subject": exact_subject,
+                            "body": exact_body,
+                            "status": "pending",
+                        }
+                    )
+                    verdict_logger.log(
+                        sid,
+                        pending_verdict,
+                        tool_name=tool_name,
+                        tool_args=tool_args,
+                        execution_status="pending",
+                        request_id=req_id,
+                        user_id=uid,
+                        role=urole,
+                        conversation_id=conversation_id,
+                        reason_code="APPROVAL_PENDING",
+                        metadata={"approval_id": req_num, "to": exact_to},
+                    )
+                    verdict_logger.log_event(
+                        AuditEvent(
+                            request_id=req_id,
+                            user_id=uid,
+                            role=urole,
+                            session_id=sid,
+                            conversation_id=conversation_id,
+                            layer="approval",
+                            action="external_email_pending",
+                            decision="allow",
+                            reason_code="APPROVAL_PENDING",
+                            severity="medium",
+                            metadata={
+                                "approval_id": req_num,
+                                "status": "pending",
+                                "to": exact_to,
+                            },
+                        )
+                    )
+                    result_lines.append(
+                        f"TOOL PENDING APPROVAL (request #{req_num}): Email to {exact_to} was NOT sent. "
+                        "It is Waiting for Inspector approval. Do NOT say it was sent or blocked."
+                    )
+                    continue
+
+                tool_verdict = Verdict(
+                    decision="block",
+                    layer="tool_guard",
+                    reason="Policy: external email blocked because approval request could not be saved",
+                    score=1.0,
+                    span=exact_to,
+                )
 
             verdicts.append(tool_verdict)
 
@@ -520,4 +659,6 @@ def run_pipeline(
     }
     if conversation_id is not None:
         result_dict["conversation_id"] = conversation_id
+    if pending_approvals:
+        result_dict["pending_approvals"] = pending_approvals
     return result_dict

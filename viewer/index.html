@@ -3369,6 +3369,43 @@
         addDetailField("Flagged Reason", r.reason || "Standard approval workflow");
         approvalModalBody.appendChild(makeDetailSection("Request Metadata", grid));
 
+        // Full Email Details (always rendered via textContent, never innerHTML)
+        if (r.email_to || r.email_subject || r.email_body) {
+          const emailBox = document.createElement("div");
+          emailBox.style.display = "flex";
+          emailBox.style.flexDirection = "column";
+          emailBox.style.gap = "8px";
+          emailBox.style.padding = "12px 14px";
+          emailBox.style.borderRadius = "10px";
+          emailBox.style.background = "rgba(255,255,255,0.03)";
+          emailBox.style.border = "1px solid rgba(255,255,255,0.1)";
+
+          function addEmailLine(label, value, multiline) {
+            const row = document.createElement("div");
+            const lbl = document.createElement("div");
+            lbl.style.fontSize = "10.5px";
+            lbl.style.color = "var(--text-muted)";
+            lbl.style.textTransform = "uppercase";
+            lbl.style.letterSpacing = "0.04em";
+            lbl.textContent = label;
+            const val = document.createElement("div");
+            val.style.fontSize = "13px";
+            val.style.color = "var(--text-primary)";
+            val.style.marginTop = "2px";
+            val.style.wordBreak = "break-word";
+            if (multiline) val.style.whiteSpace = "pre-wrap";
+            val.textContent = value ? String(value) : "—";
+            row.appendChild(lbl);
+            row.appendChild(val);
+            emailBox.appendChild(row);
+          }
+
+          addEmailLine("To", r.email_to || r.target_resource || "", false);
+          addEmailLine("Subject", r.email_subject || "(no subject)", false);
+          addEmailLine("Body", r.email_body || "", true);
+          approvalModalBody.appendChild(makeDetailSection("Pending Email Content", emailBox));
+        }
+
         // Full Description
         const descBox = document.createElement("div");
         descBox.style.padding = "10px 12px";
@@ -3422,6 +3459,9 @@
             "Reviewed At: " + formatApprovalTimestamp(r.reviewed_at),
             "Comment: " + (r.review_comment || "—")
           ];
+          if (r.sent_at) {
+            lines.push("Sent At: " + formatApprovalTimestamp(r.sent_at));
+          }
           auditBox.style.whiteSpace = "pre-line";
           auditBox.textContent = lines.join("\n");
         }
@@ -3472,12 +3512,16 @@
             const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ decision: "approved", reviewed_by: "navadeep.chandanam@company.com", comment: comment })
+              body: JSON.stringify({ decision: "approved", comment: comment })
             });
             if (rr.ok) {
-              showToast("Approved request #" + r.id);
+              const updated = await rr.json().catch(() => ({}));
+              showToast(updated.sent_at ? "Approved and sent request #" + r.id : "Approved request #" + r.id);
               closeApprovalDetailModal();
               loadApprovalsQueue();
+            } else {
+              const err = await rr.json().catch(() => ({}));
+              showToast(err.detail || err.error || "Could not approve request #" + r.id);
             }
           });
 
@@ -3491,12 +3535,15 @@
             const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ decision: "rejected", reviewed_by: "navadeep.chandanam@company.com", comment: comment })
+              body: JSON.stringify({ decision: "rejected", comment: comment })
             });
             if (rr.ok) {
               showToast("Rejected request #" + r.id);
               closeApprovalDetailModal();
               loadApprovalsQueue();
+            } else {
+              const err = await rr.json().catch(() => ({}));
+              showToast(err.detail || err.error || "Could not reject request #" + r.id);
             }
           });
 
@@ -3626,9 +3673,27 @@
             addMetaField("Requested By", r.requested_by || "—");
             addMetaField("Submitted At", formatApprovalTimestamp(r.created_at));
             addMetaField("Guard Layer", r.guard_layer || "policy");
-            if (r.target_resource) addMetaField("Target Resource", r.target_resource);
+            if (r.email_to || r.target_resource) addMetaField("To", r.email_to || r.target_resource);
+            if (r.email_subject !== null && r.email_subject !== undefined && r.email_subject !== "") {
+              addMetaField("Subject", r.email_subject);
+            }
             if (r.reason) addMetaField("Flagged Reason", r.reason);
             card.appendChild(metaGrid);
+
+            if (r.email_body !== null && r.email_body !== undefined && r.email_body !== "") {
+              const bodyEl = document.createElement("div");
+              bodyEl.style.color = "var(--text-primary)";
+              bodyEl.style.fontSize = "12.5px";
+              bodyEl.style.lineHeight = "1.45";
+              bodyEl.style.whiteSpace = "pre-wrap";
+              bodyEl.style.wordBreak = "break-word";
+              bodyEl.style.padding = "8px 10px";
+              bodyEl.style.borderRadius = "8px";
+              bodyEl.style.background = "rgba(0,0,0,0.22)";
+              bodyEl.style.border = "1px solid rgba(255,255,255,0.07)";
+              bodyEl.textContent = String(r.email_body);
+              card.appendChild(bodyEl);
+            }
 
             const desc = document.createElement("div");
             desc.style.color = "var(--text-secondary)";
@@ -3669,9 +3734,16 @@
                 const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ decision: "approved", reviewed_by: "navadeep.chandanam@company.com", comment: comment })
+                  body: JSON.stringify({ decision: "approved", comment: comment })
                 });
-                if (rr.ok) { showToast("Approved request #" + r.id); loadApprovalsQueue(); }
+                if (rr.ok) {
+                  const updated = await rr.json().catch(() => ({}));
+                  showToast(updated.sent_at ? "Approved and sent request #" + r.id : "Approved request #" + r.id);
+                  loadApprovalsQueue();
+                } else {
+                  const err = await rr.json().catch(() => ({}));
+                  showToast(err.detail || err.error || "Could not approve request #" + r.id);
+                }
               });
               const noBtn = document.createElement("button");
               noBtn.type = "button";
@@ -3684,9 +3756,13 @@
                 const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
                   method: "POST",
                   headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({ decision: "rejected", reviewed_by: "navadeep.chandanam@company.com", comment: comment })
+                  body: JSON.stringify({ decision: "rejected", comment: comment })
                 });
                 if (rr.ok) { showToast("Rejected request #" + r.id); loadApprovalsQueue(); }
+                else {
+                  const err = await rr.json().catch(() => ({}));
+                  showToast(err.detail || err.error || "Could not reject request #" + r.id);
+                }
               });
               actions.appendChild(noteInput);
               actions.appendChild(okBtn);
@@ -3699,8 +3775,9 @@
               auditFoot.style.borderTop = "1px solid rgba(255,255,255,0.06)";
               auditFoot.style.paddingTop = "6px";
               const when = r.reviewed_at ? " · " + formatApprovalTimestamp(r.reviewed_at) : "";
+              const sent = r.sent_at ? " · Sent " + formatApprovalTimestamp(r.sent_at) : "";
               const note = r.review_comment ? " — Note: " + r.review_comment : "";
-              auditFoot.textContent = "Reviewed by " + (r.reviewed_by || "Inspector") + when + note;
+              auditFoot.textContent = "Reviewed by " + (r.reviewed_by || "Inspector") + when + sent + note;
               card.appendChild(auditFoot);
             }
             listEl.appendChild(card);

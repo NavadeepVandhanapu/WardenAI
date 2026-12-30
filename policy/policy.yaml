@@ -15,7 +15,11 @@ tools:
     allowed: true
     allowed_args: [path]
     provenance_args: [path]          # file must be typed by the user or attached
-    allowed_paths: []                # extra always-allowed files (none for now)
+    allowed_paths:
+      - company_overview.md
+      - directory.md
+      - hr_leave_policy.md
+      - it_faq.md
     restricted_files:                # blocked even if the user types them
       - salary.xlsx
       - credentials.txt
