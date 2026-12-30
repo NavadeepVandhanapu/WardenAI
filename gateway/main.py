@@ -35,6 +35,18 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="WardenAI Gateway", lifespan=lifespan)
+
+
+@app.middleware("http")
+async def _cookie_session_to_bearer(request, call_next):
+    """If no Authorization header is present, promote the HttpOnly warden_session cookie to Bearer."""
+    if not request.headers.get("authorization"):
+        cookie_tok = request.cookies.get("warden_session")
+        if cookie_tok:
+            headers = list(request.scope.get("headers") or [])
+            headers.append((b"authorization", f"Bearer {cookie_tok}".encode("latin-1")))
+            request.scope["headers"] = headers
+    return await call_next(request)
 app.include_router(demo_router)
 app.include_router(assistant_router)
 app.include_router(approvals_router)

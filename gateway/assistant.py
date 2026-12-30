@@ -8,7 +8,7 @@ import threading
 import time
 from typing import Annotated, Any, Callable
 
-from fastapi import APIRouter, Body, Header, HTTPException
+from fastapi import APIRouter, Body, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -119,6 +119,7 @@ class NovaTechToolBox(ToolBox):
 class LoginRequest(BaseModel):
     email: str = Field(max_length=200)
     password: str = Field(max_length=200)
+    use_cookie: bool = False
 
 
 class CreateUserRequest(BaseModel):
@@ -267,7 +268,16 @@ def api_login(request: LoginRequest) -> Any:
             severity="info",
         )
     )
-    return {"token": token, "user": user}
+    resp = JSONResponse(content={"token": token, "user": user})
+    if request.use_cookie:
+        resp.set_cookie(
+            key="warden_session",
+            value=token,
+            httponly=True,
+            samesite="lax",
+            path="/",
+        )
+    return resp
 
 
 class LogoutRequest(BaseModel):
@@ -318,7 +328,9 @@ def api_logout(
                 severity="info",
             )
         )
-    return {"ok": True}
+    resp = JSONResponse(content={"ok": True})
+    resp.delete_cookie(key="warden_session", path="/")
+    return resp
 
 
 @router.get("/api/auth/me")

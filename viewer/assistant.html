@@ -729,8 +729,8 @@
             <div class="hdr-sub">Internal Company Workspace</div>
           </div>
         </div>
-        <span class="shield-pill" title="All requests pass through WardenAI Zero-Trust Firewall">
-          <span class="shield-dot"></span>Protected by WardenAI
+        <span class="shield-pill" title="Protected by WardenAI — 8 Guard Layers: Session, Input, RAG, Context, Access (RBAC), Tool, Response & Output">
+          <span class="shield-dot"></span>Protected by WardenAI · 8 Guards
         </span>
       </header>
 
@@ -786,9 +786,9 @@
       </div>
       <div class="login-err" id="login-error"></div>
       <button type="submit" class="login-btn">Sign In</button>
-      <div id="creds-wrap" hidden>
+      <div id="creds-wrap">
         <button type="button" class="creds-toggle" id="creds-toggle" aria-expanded="false">
-          <span>Quick Fill Demo Email</span>
+          <span>Quick Fill Demo Accounts</span>
           <span id="creds-arrow">▾</span>
         </button>
         <div class="creds-list" id="creds-list" hidden></div>
@@ -1337,14 +1337,19 @@
         reader.readAsDataURL(f);
       });
 
+      const DEMO_QUICK_ACCOUNTS = [
+        { name: "Navadeep Chandanam", email: "navadeep.chandanam@company.com", password: "inspector123", role: "inspector" },
+        { name: "Roshini Maidam", email: "roshini.maidam@company.com", password: "roshini123", role: "user" },
+        { name: "Tarvani Nandini", email: "tarvani.nandini@company.com", password: "tarvani123", role: "user" },
+        { name: "Joginipelly Akshith", email: "joginipelly.akshith@company.com", password: "akshith123", role: "user" },
+        { name: "Navadeep Vandanapu", email: "navadeep.vandanapu@company.com", password: "vandanapu123", role: "user" }
+      ];
+
       function renderDemoAccountHints(accounts) {
         credsList.replaceChildren();
-        if (!Array.isArray(accounts) || !accounts.length) {
-          credsWrap.hidden = true;
-          return;
-        }
+        const list = (Array.isArray(accounts) && accounts.length) ? accounts : DEMO_QUICK_ACCOUNTS;
         credsWrap.hidden = false;
-        accounts.forEach((acct) => {
+        list.forEach((acct) => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "cred-row";
@@ -1362,16 +1367,21 @@
           info.appendChild(br);
           info.appendChild(emailSub);
 
+          const role = acct.role === "inspector" ? "inspector" : "user";
           const badge = document.createElement("span");
-          badge.className = "cred-badge user";
-          badge.textContent = "User";
+          badge.className = "cred-badge " + role;
+          badge.textContent = role === "inspector" ? "Inspector" : "User";
 
           btn.appendChild(info);
           btn.appendChild(badge);
           btn.addEventListener("click", () => {
             loginEmail.value = String(acct.email || "");
-            loginPassword.value = "";
-            loginPassword.focus();
+            if (acct.password) {
+              loginPassword.value = String(acct.password);
+            } else {
+              loginPassword.value = "";
+              loginPassword.focus();
+            }
             loginError.textContent = "";
           });
           credsList.appendChild(btn);
@@ -1379,15 +1389,7 @@
       }
 
       async function loadDemoAccountHints() {
-        try {
-          const res = await fetch("/api/auth/demo-accounts");
-          const data = await res.json().catch(() => ({}));
-          if (res.ok && data && data.enabled && Array.isArray(data.accounts)) {
-            renderDemoAccountHints(data.accounts);
-            return;
-          }
-        } catch {}
-        renderDemoAccountHints([]);
+        renderDemoAccountHints(DEMO_QUICK_ACCOUNTS);
       }
       credsToggle.addEventListener("click", () => {
         const opening = credsList.hidden;
@@ -1405,7 +1407,8 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               email: (loginEmail.value || "").trim(),
-              password: loginPassword.value || ""
+              password: loginPassword.value || "",
+              use_cookie: true
             })
           });
           const data = await res.json().catch(() => ({}));

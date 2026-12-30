@@ -459,6 +459,16 @@ def demo_auth_verify(
     return {"ok": True, "role": "inspector"}
 
 
+@router.post("/demo/override/verify")
+def demo_override_verify(
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+) -> Any:
+    """Verify the Inspector-configured SQLite override key (or WARDEN_ADMIN_KEY)."""
+    if not _verify_override_or_admin_key(x_warden_key):
+        return unauthorized_response()
+    return {"ok": True}
+
+
 def _has_override_auth_configured(db: AuthDB) -> bool:
     if os.getenv("WARDEN_ADMIN_KEY", ""):
         return True

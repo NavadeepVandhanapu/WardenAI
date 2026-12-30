@@ -238,7 +238,7 @@
     }
     .layer-bar-row {
       display: grid;
-      grid-template-columns: 88px 1fr 78px;
+      grid-template-columns: 112px 1fr 78px;
       align-items: center;
       gap: 10px;
       cursor: pointer;
@@ -1394,9 +1394,14 @@
 
     <section class="sec-controls-bar" aria-label="Security Inspector Controls">
       <div class="sec-controls-left">
-        <span class="sec-controls-title">Admin / Override Key</span>
-        <span class="sec-controls-sub">Configured server-side via <code>WARDEN_ADMIN_KEY</code>. Verified on the server before reading logs or turning protection OFF.</span>
+        <span class="sec-controls-title">Protection Override Key</span>
+        <span class="sec-controls-sub">Users with protection toggle allowed must enter this key to turn protection OFF (stored in SQLite; 8+ chars recommended).</span>
       </div>
+      <form class="sec-key-form" id="override-key-form" autocomplete="off">
+        <input type="password" id="new-override-key" class="sec-key-input" placeholder="Enter new key" aria-label="Protection override key" required />
+        <button type="button" class="sec-key-toggle" id="toggle-key-vis">Show</button>
+        <button type="submit" class="refresh-btn">Update Key</button>
+      </form>
     </section>
 
     <section class="users-panel" aria-label="Audit by User">
@@ -1444,9 +1449,13 @@
           <label for="filter-layer">Layer</label>
           <select id="filter-layer">
             <option value="">All Layers</option>
+            <option value="session_guard">session_guard</option>
             <option value="input">input</option>
+            <option value="rag_guard">rag_guard</option>
             <option value="context">context</option>
+            <option value="access_guard">access_guard</option>
             <option value="tool_guard">tool_guard</option>
+            <option value="response_guard">response_guard</option>
             <option value="output">output</option>
           </select>
         </div>
@@ -1613,7 +1622,10 @@
           <label for="new-user-dept">Department</label>
           <input id="new-user-dept" type="text" placeholder="e.g. Engineering, HR, Finance" />
         </div>
-        <div style="font-size:12px;color:var(--text-muted);">Display-only demo profile (no password stored; not real authentication).</div>
+        <div class="mail-field">
+          <label for="new-user-pass">Password</label>
+          <input id="new-user-pass" type="password" placeholder="Minimum 4 characters" minlength="4" required />
+        </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;">
           <input id="new-user-prot-allow" type="checkbox" checked />
           Allow this user to toggle protection (with override key)
@@ -1648,18 +1660,12 @@
   <div class="wv-toast" id="wv-toast" hidden></div>
 
   <!-- Inspector Access Guard -->
-  <div class="auth-guard" id="auth-guard">
-    <form class="auth-guard-card" id="viewer-auth-form" autocomplete="off">
+  <div class="auth-guard" id="auth-guard" hidden>
+    <div class="auth-guard-card">
       <h2>Security Inspector Access Required</h2>
-      <p>Enter the server <code>WARDEN_ADMIN_KEY</code> to unlock the Audit Dashboard. The key stays in browser memory only.</p>
-      <input type="password" id="viewer-admin-key-input" class="sec-key-input" style="width:100%;" placeholder="Enter server admin key" required />
-      <div id="viewer-auth-error" style="color:var(--block-fg);font-size:12px;min-height:16px;"></div>
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-        <button type="submit" class="auth-guard-link" style="border:none;cursor:pointer;">Verify &amp; Open Logs</button>
-        <a href="/demo" class="warn-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Back to Demo</a>
-        <a href="/" class="warn-btn" style="text-decoration:none;display:inline-flex;align-items:center;">NovaTech Home</a>
-      </div>
-    </form>
+      <p>The Audit Dashboard is restricted to the <strong>Security Inspector</strong> (<strong>Navadeep Chandanam</strong>). Please sign in at NovaTech Home to continue.</p>
+      <a href="/" class="auth-guard-link">Go to Sign In</a>
+    </div>
   </div>
 
   <script>
@@ -1921,7 +1927,7 @@
         const token = getAuthToken();
         const headers = Object.assign({ Accept: "application/json" }, (opts && opts.headers) || {});
         if (token) headers["Authorization"] = "Bearer " + token;
-        return fetch(url, Object.assign({}, opts || {}, { headers: headers }));
+        return fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}, { headers: headers }));
       }
 
       async function loadUsersFromServer() {
@@ -2865,7 +2871,16 @@
       function renderLayerBars(allLogs) {
         const container = document.getElementById("layer-bars");
         if (!container) return;
-        const layers = ["input", "context", "tool_guard", "output"];
+        const layers = [
+          "session_guard",
+          "input",
+          "rag_guard",
+          "context",
+          "access_guard",
+          "tool_guard",
+          "response_guard",
+          "output"
+        ];
         const stats = {};
         layers.forEach(function (l) { stats[l] = { flag: 0, block: 0 }; });
 
@@ -2922,12 +2937,11 @@
         });
       }
 
-      // Server-verified Admin Key kept strictly in JS memory (never persisted)
-      let adminKey = "";
+      // Unified Inspector auth via SQLite Bearer token (wardenAuthToken)
+      let isInspectorUnlocked = false;
 
       async function fetchLogs() {
-        if (!adminKey) {
-          checkInspectorAuth();
+        if (!isInspectorUnlocked) {
           return;
         }
         const params = new URLSearchParams();
@@ -2939,15 +2953,14 @@
         setBanner("Loading security verdicts...", false);
 
         try {
-          const authHeaders = { Accept: "application/json", "X-Warden-Key": adminKey };
           const [response, allRes] = await Promise.all([
-            fetch("/logs?" + params.toString(), { headers: authHeaders }),
-            fetch("/logs?limit=500", { headers: authHeaders })
+            apiFetch("/logs?" + params.toString()),
+            apiFetch("/logs?limit=500")
           ]);
-          if (response.status === 401) {
-            adminKey = "";
+          if (response.status === 401 || response.status === 403) {
+            isInspectorUnlocked = false;
             checkInspectorAuth();
-            throw new Error("Unauthorized (invalid or unset WARDEN_ADMIN_KEY)");
+            throw new Error("Please sign in as Security Inspector.");
           }
           if (!response.ok) {
             throw new Error("HTTP " + response.status + " " + response.statusText);
@@ -3022,15 +3035,15 @@
         });
       }
 
-      // Inspector Sign Out -> clears in-memory admin key, invalidates optional NovaTech token & locks dashboard
+      // Inspector Sign Out -> invalidates server session & returns to unified login (/)
       const inspSignoutBtn = document.getElementById("inspector-signout-btn");
       if (inspSignoutBtn) {
         inspSignoutBtn.addEventListener("click", async function () {
-          adminKey = "";
+          isInspectorUnlocked = false;
           try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch (e) {}
           try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) {}
           try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
-          checkInspectorAuth();
+          window.location.href = "/";
         });
       }
 
@@ -3065,30 +3078,36 @@
           const name = (document.getElementById("new-user-name").value || "").trim();
           const email = (document.getElementById("new-user-email").value || "").trim().toLowerCase();
           const dept = (document.getElementById("new-user-dept").value || "").trim() || "General";
+          const passEl = document.getElementById("new-user-pass");
+          const password = passEl ? passEl.value : "";
           const allowProt = Boolean(document.getElementById("new-user-prot-allow").checked);
-          if (!name || !email) {
-            if (addUserErr) addUserErr.textContent = "Please fill name and valid email.";
+          if (!name || !email || password.length < 4) {
+            if (addUserErr) addUserErr.textContent = "Please fill name, valid email, and password (4+ chars).";
             return;
           }
-          const slug = email.split("@")[0].replace(/[^a-z0-9]+/g, "_");
-          const sessionId = "usr_" + slug + "_" + String(Date.now()).slice(-4);
-          const initials = name.split(/\s+/).map(function (w) { return w[0] || ""; }).join("").slice(0, 2).toUpperCase() || "U";
-          const newUser = {
-            session_id: sessionId,
-            name: name,
-            initials: initials,
-            email: email,
-            dept: dept,
-            role: "user",
-            createdAt: new Date().toISOString()
-          };
-          const list = loadCustomUsers();
-          list.push(newUser);
-          saveCustomUsers(list);
-          updateUserPolicy(sessionId, { allowProtectionToggle: allowProt, chatDenied: false });
-          closeAddUser();
-          renderUsersTable(allLoadedLogs);
-          showToast("Display-only user added: " + name + " (" + email + ")");
+          try {
+            const res = await apiFetch("/api/users", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: name,
+                email: email,
+                dept: dept,
+                password: password,
+                allow_protection_toggle: allowProt
+              })
+            });
+            const data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+              if (addUserErr) addUserErr.textContent = data.error || data.detail || "Failed to create user.";
+              return;
+            }
+            closeAddUser();
+            await loadUsersFromServer();
+            showToast("User added to SQLite: " + name + " (" + email + ")");
+          } catch (e) {
+            if (addUserErr) addUserErr.textContent = "Network error creating user.";
+          }
         });
       }
 
@@ -3101,38 +3120,99 @@
         }
       });
 
-      function checkInspectorAuth() {
+      async function checkInspectorAuth() {
         const guard = document.getElementById("auth-guard");
         if (!guard) return;
-        guard.hidden = Boolean(adminKey);
+        try {
+          const res = await apiFetch("/api/auth/me");
+          if (!res.ok) {
+            isInspectorUnlocked = false;
+            guard.hidden = false;
+            return;
+          }
+          const data = await res.json();
+          const allowed = data && data.user && data.user.role === "inspector";
+          isInspectorUnlocked = Boolean(allowed);
+          guard.hidden = Boolean(allowed);
+          if (allowed) {
+            const hdrName = document.getElementById("insp-header-name");
+            if (hdrName) hdrName.textContent = data.user.name;
+            await Promise.all([loadUsersFromServer(), loadConfigFromServer(), fetchLogs()]);
+          }
+        } catch (e) {
+          isInspectorUnlocked = false;
+          guard.hidden = false;
+        }
       }
 
       const viewerAuthForm = document.getElementById("viewer-auth-form");
-      const viewerAdminKeyInput = document.getElementById("viewer-admin-key-input");
+      const viewerEmailInput = document.getElementById("viewer-email-input");
+      const viewerPasswordInput = document.getElementById("viewer-password-input");
       const viewerAuthError = document.getElementById("viewer-auth-error");
-      if (viewerAuthForm && viewerAdminKeyInput) {
+      if (viewerAuthForm && viewerEmailInput && viewerPasswordInput) {
         viewerAuthForm.addEventListener("submit", async function (ev) {
           ev.preventDefault();
-          const candidate = viewerAdminKeyInput.value;
           if (viewerAuthError) viewerAuthError.textContent = "";
           try {
-            const res = await fetch("/demo/auth/verify", {
+            const res = await fetch("/api/auth/login", {
               method: "POST",
-              headers: { "X-Warden-Key": candidate }
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                email: (viewerEmailInput.value || "").trim(),
+                password: viewerPasswordInput.value || ""
+              })
             });
+            const data = await res.json().catch(function () { return {}; });
             if (!res.ok) {
-              if (viewerAuthError) viewerAuthError.textContent = "Invalid server admin key.";
+              if (viewerAuthError) viewerAuthError.textContent = data.error || "Invalid email or password.";
               return;
             }
-            adminKey = candidate;
-            viewerAdminKeyInput.value = "";
-            checkInspectorAuth();
-            fetchLogs();
-            if (getAuthToken()) {
-              await loadUsersFromServer();
+            if (!data.user || data.user.role !== "inspector") {
+              if (viewerAuthError) viewerAuthError.textContent = "Only Security Inspectors can open the Audit Dashboard.";
+              return;
             }
+            try { localStorage.setItem(TOKEN_STORAGE_KEY, data.token); } catch (e) {}
+            viewerPasswordInput.value = "";
+            await checkInspectorAuth();
           } catch (err) {
-            if (viewerAuthError) viewerAuthError.textContent = "Could not verify key against server.";
+            if (viewerAuthError) viewerAuthError.textContent = "Could not connect to login server.";
+          }
+        });
+      }
+
+      // Protection Override Key Control Form (persisted in SQLite)
+      const overrideKeyForm = document.getElementById("override-key-form");
+      const newOverrideKeyInput = document.getElementById("new-override-key");
+      const toggleKeyVis = document.getElementById("toggle-key-vis");
+      if (toggleKeyVis && newOverrideKeyInput) {
+        toggleKeyVis.addEventListener("click", function () {
+          const isPwd = newOverrideKeyInput.type === "password";
+          newOverrideKeyInput.type = isPwd ? "text" : "password";
+          toggleKeyVis.textContent = isPwd ? "Hide" : "Show";
+        });
+      }
+      if (overrideKeyForm && newOverrideKeyInput) {
+        overrideKeyForm.addEventListener("submit", async function (ev) {
+          ev.preventDefault();
+          const val = (newOverrideKeyInput.value || "").trim();
+          if (!val) return;
+          try {
+            const res = await apiFetch("/api/config/override-key", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ override_key: val })
+            });
+            const data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+              showToast(data.error || data.detail || "Failed to update override key");
+              return;
+            }
+            const cfg = loadSecurityConfig();
+            cfg.overrideKey = val;
+            saveSecurityConfig(cfg);
+            showToast("Protection override key saved to SQLite");
+          } catch (e) {
+            showToast("Network error updating override key");
           }
         });
       }
