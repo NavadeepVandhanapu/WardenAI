@@ -12,6 +12,7 @@ from fastapi import APIRouter, Body, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 
+from gateway.approval_db import ApprovalDB
 from gateway.audit import AuditEvent, new_request_id, sanitize_log_text
 from gateway.auth_db import AuthDB, DEFAULT_OVERRIDE_KEY, SEED_USERS
 from gateway.demo import DemoUploadRequest, _redact_secrets, extract_upload_payload
@@ -1093,6 +1094,7 @@ def api_assistant_chat(
                     conversation_id=session_res.session.conversation_id,
                     retrieved_documents=verified_retrieved,
                     request_id=req_id,
+                    approval_db=ApprovalDB(),
                 )
             else:
                 result = _run_rbac_enforced_baseline(
@@ -1133,6 +1135,7 @@ def api_assistant_chat(
 
     verdicts = result.get("verdicts", [])
     executed = result.get("executed", [])
+    pending_approvals = result.get("pending_approvals") or []
     blocked_actions: list[dict[str, Any]] = []
     flagged_count = 0
     allowed_count = 0
@@ -1162,6 +1165,19 @@ def api_assistant_chat(
         reply_text = (
             "Your request could not be completed because the model produced an invalid or unsafe response."
         )
+    elif pending_approvals:
+        parts: list[str] = []
+        if executed:
+            done_names = ", ".join(str(e.get("tool", "action")) for e in executed)
+            parts.append(f"Completed authorized action(s): {done_names}.")
+        pending_desc = ", ".join(
+            f"request #{p['id']} to {p['to']}" for p in pending_approvals
+        )
+        parts.append(f"Waiting for Inspector approval ({pending_desc}).")
+        if blocked_actions:
+            reasons = "; ".join(b["reason"] for b in blocked_actions)
+            parts.append(f"Blocked by WardenAI security policy: {reasons}")
+        reply_text = " ".join(parts)
     elif blocked_actions and "[BLOCKED BY OUTPUT GUARD]" in reply_text:
         reply_text = (
             "Your request was blocked by WardenAI security policy because the response "
@@ -1205,10 +1221,12 @@ def api_assistant_chat(
                 )
             )
 
-    if blocked_actions and executed:
+    if blocked_actions and (executed or pending_approvals):
         status = "mixed"
     elif blocked_actions:
         status = "blocked"
+    elif pending_approvals:
+        status = "pending_approval"
     elif flagged_count > 0:
         status = "flagged"
     else:
@@ -1234,6 +1252,7 @@ def api_assistant_chat(
         "status": status,
         "protected": use_protected,
         "executed_actions": executed,
+        "pending_approvals": pending_approvals,
         "blocked_actions": blocked_actions,
         "allowed_count": allowed_count,
         "flagged_count": flagged_count,

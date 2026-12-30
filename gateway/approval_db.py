@@ -24,6 +24,16 @@ _EXTRA_COLUMNS: tuple[tuple[str, str], ...] = (
     ("action_payload", "TEXT"),
     ("guard_layer", "TEXT"),
     ("reason", "TEXT"),
+    ("email_to", "TEXT"),
+    ("email_subject", "TEXT"),
+    ("email_body", "TEXT"),
+    ("user_id", "TEXT"),
+    ("user_role", "TEXT"),
+    ("user_message", "TEXT"),
+    ("session_id", "TEXT"),
+    ("conversation_id", "TEXT"),
+    ("request_id", "TEXT"),
+    ("sent_at", "TEXT"),
 )
 
 
@@ -85,6 +95,15 @@ class ApprovalDB:
         action_payload: str | None = None,
         guard_layer: str | None = None,
         reason: str | None = None,
+        email_to: str | None = None,
+        email_subject: str | None = None,
+        email_body: str | None = None,
+        user_id: str | None = None,
+        user_role: str | None = None,
+        user_message: str | None = None,
+        session_id: str | None = None,
+        conversation_id: str | None = None,
+        request_id: str | None = None,
     ) -> dict[str, Any]:
         title = title.strip()
         description = description.strip()
@@ -105,8 +124,10 @@ class ApprovalDB:
                     """
                     INSERT INTO approval_requests
                     (title, description, requested_by, request_type, risk_level,
-                     target_resource, action_payload, guard_layer, reason, created_at)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     target_resource, action_payload, guard_layer, reason,
+                     email_to, email_subject, email_body, user_id, user_role,
+                     user_message, session_id, conversation_id, request_id, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         title,
@@ -115,19 +136,55 @@ class ApprovalDB:
                         req_type,
                         risk,
                         target_resource.strip() if target_resource else None,
-                        action_payload.strip() if action_payload else None,
+                        action_payload if action_payload is not None else None,
                         guard_layer.strip() if guard_layer else None,
                         reason.strip() if reason else None,
+                        email_to,
+                        email_subject,
+                        email_body,
+                        user_id,
+                        user_role,
+                        user_message,
+                        session_id,
+                        conversation_id,
+                        request_id,
                         created_at,
                     ),
                 )
-                request_id = cursor.lastrowid
+                new_id = cursor.lastrowid
 
+                row = conn.execute(
+                    "SELECT * FROM approval_requests WHERE id = ?",
+                    (new_id,),
+                ).fetchone()
+
+        return dict(row)
+
+    def get_request(self, request_id: int) -> dict[str, Any] | None:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM approval_requests WHERE id = ?",
+                (request_id,),
+            ).fetchone()
+        return dict(row) if row is not None else None
+
+    def mark_sent(self, request_id: int) -> dict[str, Any] | None:
+        with closing(self._connect()) as conn:
+            with conn:
+                cursor = conn.execute(
+                    """
+                    UPDATE approval_requests
+                    SET sent_at = ?
+                    WHERE id = ? AND status = 'approved' AND sent_at IS NULL
+                    """,
+                    (_now_iso(), request_id),
+                )
+                if cursor.rowcount == 0:
+                    return None
                 row = conn.execute(
                     "SELECT * FROM approval_requests WHERE id = ?",
                     (request_id,),
                 ).fetchone()
-
         return dict(row)
 
     def list_requests(

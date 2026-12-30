@@ -453,7 +453,7 @@
       border: 1px solid transparent;
     }
     .st-pill.allow { color: var(--allow); background: var(--allow-bg); border-color: var(--allow-bd); }
-    .st-pill.flagged, .st-pill.mixed { color: var(--flag); background: var(--flag-bg); border-color: var(--flag-bd); }
+    .st-pill.flagged, .st-pill.mixed, .st-pill.pending_approval { color: var(--flag); background: var(--flag-bg); border-color: var(--flag-bd); }
     .st-pill.blocked { color: var(--block); background: var(--block-bg); border-color: var(--block-bd); }
     .guard-meta { color: var(--text-muted); font-family: var(--mono); font-size: 10.5px; }
     .blocked-list {
@@ -1163,6 +1163,7 @@
         pill.textContent =
           st === "blocked" ? "Blocked by WardenAI" :
           st === "mixed" ? "Partial · Legit done, attack blocked" :
+          st === "pending_approval" ? "Waiting for Inspector approval" :
           st === "flagged" ? "Flagged & wrapped safely" :
           "Verified safe by WardenAI";
         srow.appendChild(pill);
