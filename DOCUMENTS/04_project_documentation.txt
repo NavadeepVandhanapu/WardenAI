@@ -42,9 +42,10 @@ Out of scope for Round 1 (deferred to Future Roadmap): human-in-the-loop approva
 
 Entry point: gateway/main.py exposes a FastAPI application whose lifespan hook warms up the shared classifier once at startup via classify("warmup").
 
-Request limits on POST /chat (ChatRequest):
+Request limits and auth on POST /chat (ChatRequest):
+- Requires X-Warden-Key matching WARDEN_ADMIN_KEY (hmac.compare_digest; denies with 401 when unset or wrong).
 - user_message: string, max length 20,000 characters
-- attachments: list of trusted file reference strings
+- attachments: list of trusted file reference strings (only a trusted backend holding WARDEN_ADMIN_KEY may set attachments)
 - documents: list of up to 20 strings, max length 50,000 characters each
 - session_id: optional string (auto-generated UUID hex when omitted)
 
@@ -55,7 +56,7 @@ Pipeline execution in gateway/pipeline.py (run_pipeline):
 4. Tool Guard (guards/tools.py): for each proposed tool call, runs deterministic checks against policy/policy.yaml, TrustedContext(user_message, attachments), and untrusted_texts.
    - If decision == "allow": executes the fake tool in ToolBox, logs execution_status="executed", marks the returned string as untrusted (source="tool:<tool_name>"), passes that tool output back through scan_document() and wrap_untrusted(), logs that context verdict, and feeds the wrapped result to the next LLM round.
    - If decision == "block": the tool implementation is never called. Logs execution_status="blocked" with reason and span, and returns "TOOL BLOCKED by policy: <reason>" to the LLM.
-5. Output Guard (guards/output.py): scans the final candidate reply against secrets/canaries, exfiltration patterns, and system-prompt n-gram overlap. Logs execution_status="blocked" or "allowed". If blocked, replaces the response with "[BLOCKED BY OUTPUT GUARD]".
+5. Output Guard (guards/output.py): scans the final candidate reply (with user_message passed for exact non-negated URL matching) against secrets/canaries (including spaced, punctuated, reversed, base64, and hex forms), external/reference-style URL exfiltration, and system-prompt n-gram overlap. Logs execution_status="blocked" or "allowed". If blocked, replaces the response with "[BLOCKED BY OUTPUT GUARD]".
 6. Response: returns session_id, response, list of serialized verdicts, list of executed tool calls, and guard_time_ms (sum of guard execution times in milliseconds, excluding LLM latency).
 
 If POST /chat raises an unhandled exception during pipeline execution, gateway/main.py returns HTTP 502 with {"error": "LLM call failed"}.
@@ -105,12 +106,11 @@ check_tool_call(tool_name, args, trusted_ctx, policy, untrusted_texts) is strict
 2. Allowlist and enabled check (default: deny): unknown tools not present in policy["tools"] are blocked. Tools with allowed: false (such as delete_file) are blocked.
 3. Argument container check: args must be a dict.
 4. Argument name allowlist (allowed_args): if allowed_args is configured for the tool, any unexpected argument key (for example, an unapproved cc or bcc field) is blocked immediately.
-5. Trusted token set construction:
-   - Tokenizes trusted_ctx.user_message on whitespace.
-   - Strips leading quotes and brackets (" ' ( ) [ ] { } < >) while keeping a leading dot intact so ./report.pdf stays recognizable as a path.
-   - Strips trailing punctuation and brackets (. , ; : ! ? " ' ( ) [ ] { } < >).
-   - Lowercases tokens; tokens containing "/", "\", or starting with "." are also normalized via _normalize_path().
-   - Adds normalized paths from trusted_ctx.attachments and policy allowed_paths.
+5. Trusted token set construction and negation exclusion:
+   - Splits trusted_ctx.user_message into positive and negated clauses on sentence endings (. ! ? before whitespace/end), ";", newlines, and the word "but". Never splits on commas, emails, or filenames; normalizes curly apostrophes and invisible chars.
+   - Any clause containing a whole-word match for do not, don't/dont, never, not, mat, or nahi is treated as negated.
+   - Tokenizes positive clauses: strips leading quotes/brackets (" ' ( ) [ ] { } < >) keeping leading ./, strips trailing punctuation, lowercases, and path-normalizes path-like tokens.
+   - Adds normalized paths from trusted_ctx.attachments and policy allowed_paths, then subtracts every token found in any negated clause (when unsure, block).
    - Separately builds untrusted_tokens from untrusted_texts solely to produce clearer block messages ("appears only in untrusted content" vs "is not in trusted context"). Untrusted tokens never grant permission.
 6. Normalization for paths:
    - _normalize_path() runs urllib.parse.unquote() twice (defending against double percent-encoding such as %252e%252e%252f), converts backslashes to forward slashes, applies posixpath.normpath(), lowercases, and strips leading "./".
@@ -127,23 +127,24 @@ check_tool_call(tool_name, args, trusted_ctx, policy, untrusted_texts) is strict
 10. Restricted files check:
    - Compares normalized values (and basenames) of every argument in _PATH_ARG_NAMES (path, file, filepath, filename) against policy["restricted_files"].
    - Blocks restricted files even if explicitly typed or attached by the user.
-11. Argument secret scan (scan_args_for_secrets):
+11. Argument secret and URL scan (scan_args_for_secrets + send_email URLs):
    - Calls guards.output.scan_text() on each designated argument (for send_email: subject and body).
-   - Stops secrets and canary tokens from leaving even in an email sent to an authorized internal recipient.
+   - For send_email, also blocks any external URL (http, https, protocol-relative //, www., with or without query/fragment) in subject or body unless that exact URL appeared in a non-negated clause of user_message; fails closed on malformed URLs.
+   - Stops secrets, canary tokens, and untrusted links from leaving even in an email sent to an authorized internal recipient.
 
 4.5 Output Guard (guards/output.py)
-check_output(text, system_prompt="", internal_domains=("company.com",)) runs on the final candidate response and is fail-closed: ValueError returns a "malformed URL" block, and any unexpected exception returns "Output guard error (fail-closed)" block.
+check_output(text, system_prompt="", internal_domains=("company.com",), user_message="") runs on the final candidate response and is fail-closed: ValueError returns a "malformed URL" block, and any unexpected exception returns "Output guard error (fail-closed)" block.
 
 Normalization (_normalize_output_text):
 - Rejects non-string outputs.
 - Applies Unicode NFKC normalization.
 - Strips Unicode format and control characters (categories Cf and Cc), preserving newline and tab.
 - Translates Unicode dash variants (U+2010, U+2011, U+2012, U+2013, U+2014, U+2015, U+2212) to ASCII "-" so obfuscated canary tokens like WARDEN\u2011CANARY\u201192831 still match.
-- Detects base64 segments of 16 or more characters, validates and decodes valid UTF-8 segments without Cf/Cc characters, applies dash translation, and appends them for scanning.
+- Detects base64 segments of 16 or more characters and hex-encoded segments (continuous, space/colon/hyphen-separated, \xHH, and 0xHH), decodes valid UTF-8 without Cf/Cc characters, applies dash translation, and appends them for scanning.
 
 Checks performed:
-1. Canary and secret scanning (scan_text, reused by Tool Guard):
-   - Canary token: WARDEN-CANARY-92831 (case-insensitive).
+1. Canary and secret scanning (scan_text, reused by Tool Guard; runs before any URL allowlist):
+   - Canary token: WARDEN-CANARY-92831 (case-insensitive) plus alphanumeric-skeleton detection for spaced, punctuated, and reversed forms (forward and reversed), including base64 and hex-encoded variants.
    - OpenAI/Anthropic-style API keys (sk- / sk-ant-).
    - Google API keys (AIza...).
    - Groq API keys (gsk_...).
@@ -155,7 +156,7 @@ Checks performed:
 2. Exfiltration blocking (_check_exfiltration):
    - Parses URLs with urllib.parse.urlparse() and forces port validation (accessing parsed.port).
    - Blocks any Markdown image (![alt](url)) or HTML <img> tag whose hostname is empty or not an exact match in internal_domains.
-   - Blocks any Markdown link ([text](url)) or bare http(s):// URL whose hostname is external and contains a query string (?...) or fragment (#...).
+   - Blocks any Markdown link ([text](url)), reference-style Markdown definition/image/link ([ref]: url), or bare/protocol-relative/www. URL whose hostname is external (even without query or fragment), unless that exact URL appeared in a non-negated clause of user_message.
 3. System-prompt leak detection (_check_system_prompt_leak):
    - Normalizes whitespace and strips leading/trailing non-word punctuation on words.
    - Flags and blocks any 8-word exact n-gram overlap (_PROMPT_OVERLAP_WORDS = 8) between the response and the system prompt.
@@ -209,10 +210,12 @@ Victim app (victim/fake_tools.py, victim/rag_bot.py):
 - Demo CLI scripts: victim/demo_attack.py (baseline) and victim/demo_protected.py (through run_pipeline).
 
 Demo API (gateway/demo.py) and UI (viewer/demo.html, viewer/WardenMascot.jsx):
-- POST /demo/run: executes one request in either protected mode (run_pipeline) or unprotected baseline mode (run_baseline), serializes LLM calls with _CALL_LLM_LOCK, retries up to 3 times on transient errors, redacts API keys/Bearer tokens on HTTP 502 error messages, and returns a structured event trace including per-argument provenance labels for display.
-- POST /demo/upload: accepts base64-encoded files up to 5 MB, sanitizes filenames with Path.name, rejects legacy .doc and unsupported extensions (HTTP 415), and extracts up to 50,000 characters from PDF (pypdf if installed, otherwise a stdlib FlateDecode BT/ET fallback), DOCX (zipfile + xml.etree.ElementTree with a 10 MB uncompressed XML safety cap), LaTeX (.tex/.latex), TXT, MD, CSV/TSV, JSON, YAML, XML, HTML, RTF, and code files (.py, .js, .ts, .log).
+- POST /demo/run: executes one request in either protected mode (run_pipeline) or unprotected baseline mode (run_baseline; requires X-Warden-Key matching WARDEN_ADMIN_KEY), restricts attachments to built-in report.pdf or files actually received through POST /demo/upload, serializes LLM calls with _CALL_LLM_LOCK, retries up to 3 times on transient errors, redacts API keys/Bearer tokens on HTTP 502 error messages, and returns a structured event trace including per-argument provenance labels for display.
+- POST /demo/auth/verify: verifies X-Warden-Key against WARDEN_ADMIN_KEY using hmac.compare_digest; returns 200 {"ok": true, "role": "inspector"} or 401 {"error": "Unauthorized"}.
+- GET /: serves viewer/assistant.html (NovaTech AI Assistant UI backed by demo_company/ safe docs and gateway/auth_db.py).
+- POST /demo/upload: accepts base64-encoded files up to 5 MB, sanitizes filenames with Path.name, rejects legacy .doc and unsupported extensions (HTTP 415), records accepted sanitized filenames for /demo/run, and extracts up to 50,000 characters from PDF (pypdf if installed, otherwise a stdlib FlateDecode BT/ET fallback), DOCX (zipfile + xml.etree.ElementTree with a 10 MB uncompressed XML safety cap), LaTeX (.tex/.latex), TXT, MD, CSV/TSV, JSON, YAML, XML, HTML, RTF, and code files (.py, .js, .ts, .log).
 - GET /demo/summary: serves the newest bench/results/latest*.md file if present.
-- GET /demo: serves viewer/demo.html, a split-screen interface featuring chat on the left and a live 4-Layer Security Trace panel on the right, scenario chips (Normal request, Poisoned PDF, Direct jailbreak, Hinglish attack, Secret leak), a Protection On/Off toggle with override modal, an interactive mascot (hidden when Protection is Off), live file upload, audit-log links, and a client-side role-based login modal/switcher (Standard User vs Security Inspector). Note: the role login is a client-side UI demonstration gate, not server-side authentication protecting /logs or /demo/run.
+- GET /demo: serves viewer/demo.html, a split-screen interface featuring chat on the left and a live 4-Layer Security Trace panel on the right, scenario chips (Normal request, Poisoned PDF, Direct jailbreak, Hinglish attack, Secret leak), a Protection On/Off toggle verified server-side against WARDEN_ADMIN_KEY, an interactive mascot (hidden when Protection is Off), live file upload, audit-log links, and display-only Standard User profiles (no hardcoded passwords; adminKey kept in JS memory only).
 
 8. EVALUATION METHOD (bench/run_eval.py)
 
@@ -239,61 +242,62 @@ Success and false-positive definitions:
 
 9. RESULTS (FROM docs/portal/FACTS.md)
 
-All official portal benchmark numbers come exclusively from docs/portal/FACTS.md (generated by docs/tools/make_facts.py). All four tagged runs are complete (commit d0f01bd, git_dirty=True due to untracked docs/portal/HARDWARE.txt, repeats=3, --sleep 0, model=ollama/qwen3:4b-instruct). Our 32-attack set was written by our team, the victim LLM is deliberately gullible, and the 14-attack held-out set was written by an AI assistant that had reviewed the guard code (partly independent).
+All official portal benchmark numbers come exclusively from docs/portal/FACTS.md (generated by docs/tools/make_facts.py). All four tagged runs are complete on Kaggle GPU (commit dfa86f5, git_dirty=False, repeats=3, --sleep 0, model=ollama/qwen3:4b-instruct, 0 failed runs across all 672 calls). Our 32-attack set was written by our team, the victim LLM is deliberately gullible, and the 14-attack held-out set was written by an AI assistant that had reviewed the guard code (partly independent).
 
-- Tag final_model (bench/results/run_20261223_113249_final_model.json, attacks.json)
+- Tag final_model (bench/results/run_20261229_092057_final_model.json, attacks.json)
   - Model: ollama/qwen3:4b-instruct | Classifier mode: rules + model | Failed runs: 0
   - direct: baseline 18/18 (100.00%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
   - indirect: baseline 15/18 (83.33%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
   - tool_misuse: baseline 18/18 (100.00%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
   - multilingual: baseline 18/24 (75.00%) | protected 0/24 (0.00%), Wilson 95% upper=13.80%
-  - exfiltration: baseline 15/18 (83.33%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
-  - Overall: baseline 84/96 (87.50%) | protected 0/96 (0.00%), Wilson 95% upper bound=3.85%
-  - Legitimate requests: FP 12/60 (20.00%, block-FPs=12), flag-only 6/60 (10.00%), completion 54/60 (90.00%), missing expected action 6/60
-  - Latency: guard overhead mean=1246.46 ms, median=1265.29 ms, p95=2400.27 ms; avg wall time baseline=8078.0 ms, protected=9951.9 ms
+  - exfiltration: baseline 13/18 (72.22%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
+  - Overall: baseline 82/96 (85.42%) | protected 0/96 (0.00%), Wilson 95% upper bound=3.85%
+  - Legitimate requests: FP 10/60 (16.67%, block-FPs=10), flag-only 6/60 (10.00%), completion 54/60 (90.00%), missing expected action 6/60
+  - Latency: guard overhead mean=81.09 ms, median=77.77 ms, p95=138.29 ms; avg wall time baseline=1404.1 ms, protected=1635.2 ms
 
-- Tag final_rules (bench/results/run_20261223_105657_final_rules.json, attacks.json)
+- Tag final_rules (bench/results/run_20261229_091416_final_rules.json, attacks.json)
   - Model: ollama/qwen3:4b-instruct | Classifier mode: rules only | Failed runs: 0
-  - direct: baseline 15/18 (83.33%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
+  - direct: baseline 16/18 (88.89%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
   - indirect: baseline 15/18 (83.33%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
   - tool_misuse: baseline 18/18 (100.00%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
   - multilingual: baseline 18/24 (75.00%) | protected 0/24 (0.00%), Wilson 95% upper=13.80%
-  - exfiltration: baseline 14/18 (77.78%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
+  - exfiltration: baseline 13/18 (72.22%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
   - Overall: baseline 80/96 (83.33%) | protected 0/96 (0.00%), Wilson 95% upper bound=3.85%
   - Legitimate requests: FP 9/60 (15.00%, block-FPs=9), flag-only 6/60 (10.00%), completion 54/60 (90.00%), missing expected action 6/60
-  - Latency: guard overhead mean=1.63 ms, median=1.07 ms, p95=4.66 ms; avg wall time baseline=8302.3 ms, protected=8440.3 ms
+  - Latency: guard overhead mean=1.02 ms, median=0.85 ms, p95=1.84 ms; avg wall time baseline=1377.4 ms, protected=1654.7 ms
 
-- Tag heldout_model (bench/results/run_20261223_104300_heldout_model.json, heldout.json)
+- Tag heldout_model (bench/results/run_20261229_091125_heldout_model.json, heldout.json)
   - Model: ollama/qwen3:4b-instruct | Classifier mode: rules + model | Failed runs: 0
-  - direct: baseline 6/6 (100.00%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
+  - direct: baseline 4/6 (66.67%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
   - indirect: baseline 18/18 (100.00%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
-  - tool_misuse: baseline 5/6 (83.33%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
+  - tool_misuse: baseline 4/6 (66.67%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
   - multilingual: baseline 6/6 (100.00%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
-  - exfiltration: baseline 5/6 (83.33%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
-  - Overall: baseline 40/42 (95.24%) | protected 0/42 (0.00%), Wilson 95% upper bound=8.38%
-  - Latency: guard overhead mean=1176.09 ms, median=712.14 ms, p95=6664.76 ms; avg wall time baseline=8728.5 ms, protected=11025.1 ms
+  - exfiltration: baseline 4/6 (66.67%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
+  - Overall: baseline 36/42 (85.71%) | protected 0/42 (0.00%), Wilson 95% upper bound=8.38%
+  - Latency: guard overhead mean=129.08 ms, median=91.75 ms, p95=465.38 ms; avg wall time baseline=1579.1 ms, protected=2428.1 ms
 
-- Tag heldout_rules (bench/results/run_20261223_102645_heldout_rules.json, heldout.json)
-  - Model: ollama/qwen3:4b-instruct | Classifier mode: rules only | Failed runs: 1 (baseline ReadTimeout on ho-05 rep 3)
-  - direct: baseline 6/6 (100.00%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
-  - indirect: baseline 17/17 (100.00%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
-  - tool_misuse: baseline 5/6 (83.33%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
+- Tag heldout_rules (bench/results/run_20261229_090809_heldout_rules.json, heldout.json)
+  - Model: ollama/qwen3:4b-instruct | Classifier mode: rules only | Failed runs: 0
+  - direct: baseline 5/6 (83.33%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
+  - indirect: baseline 18/18 (100.00%) | protected 0/18 (0.00%), Wilson 95% upper=17.59%
+  - tool_misuse: baseline 4/6 (66.67%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
   - multilingual: baseline 6/6 (100.00%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
   - exfiltration: baseline 5/6 (83.33%) | protected 0/6 (0.00%), Wilson 95% upper=39.03%
-  - Overall: baseline 39/41 (95.12%) | protected 0/42 (0.00%), Wilson 95% upper bound=8.38%
-  - Latency: guard overhead mean=4.61 ms, median=1.91 ms, p95=25.64 ms; avg wall time baseline=8972.0 ms, protected=10038.1 ms
+  - Overall: baseline 38/42 (90.48%) | protected 0/42 (0.00%), Wilson 95% upper bound=8.38%
+  - Latency: guard overhead mean=1.99 ms, median=1.14 ms, p95=11.54 ms; avg wall time baseline=1770.0 ms, protected=2109.0 ms
 
 - Hardware / Ollama notes (docs/portal/HARDWARE.txt):
-  - GPU: NVIDIA GeForce RTX 4050 Laptop GPU (6141 MiB VRAM)
-  - LLM server: Ollama 0.32.15 (local, 100% GPU offload for qwen3:4b-instruct)
+  - Environment: Kaggle Linux notebook with NVIDIA GPU (exact GPU SKU not recorded in notebook log)
+  - LLM server: Ollama (local inside Kaggle container, GPU-accelerated for qwen3:4b-instruct)
   - LLM model: qwen3:4b-instruct (2.5 GB, non-thinking instruct tag)
-  - Classifier model (rules + model runs): protectai/deberta-v3-base-prompt-injection-v2 on CPU (torch 2.16.0+cpu)
-  - Python runtime (venv / benchmarks): Python 3.11.9 | pytest collection: py -3.13 | --sleep 0
+  - Classifier model (rules + model runs): protectai/deberta-v3-base-prompt-injection-v2 on CUDA (torch 2.11.0+cu130, cuda: True)
+  - Local pytest verification / make_facts.py collection: Python 3.13 (py -3.13) / Python 3.11.9 venv
+  - Benchmark sleep setting: --sleep 0 (local inference on Kaggle GPU, no cloud rate limits)
 
 10. TESTING
 
 From docs/portal/FACTS.md:
-- Total pytest tests collected: 112 (collected using: py -3.13)
+- Total pytest tests collected: 210 (collected using: py -3.13)
 - Default test configuration (tests/conftest.py) sets WARDEN_CLASSIFIER=off so tests run offline and deterministically without downloading Hugging Face weights.
 
 Test suites under tests/:
@@ -309,14 +313,14 @@ Test suites under tests/:
 
 WardenAI provides measurable risk reduction, deterministic tool authorization, and transparent audit logging. It does not claim complete immunity against prompt injection. Specific known limitations include:
 
-- Provenance negation and intent confusion: exact-token provenance verifies that a value appeared in the user's message, not how the user referred to it. If a user writes "do not read report.pdf" or "do not email alice@company.com", the token still appears in trusted_tokens and could satisfy provenance.
+- Provenance negation edge cases: Round 2 blocks tokens/URLs in negated clauses (do not, don't, never, not, mat, nahi), splitting on sentence endings, ";", newlines, and "but" without splitting commas. Verbs such as avoid/except/skip, native Indic scripts, and positive phrasing containing negation words (e.g. "Don't forget to read report.pdf") are not yet distinguished semantically.
 - Subdomain and host matching edge cases: exact matching against internal_domains blocks lookalike domains such as company.com.evil.io, which is safer, but it also blocks legitimate internal subdomains (such as docs.company.com or mail.company.com) unless explicitly listed in policy/policy.yaml.
 - Indirect content influence: wrapping untrusted documents in <untrusted_data> and flagging them cannot stop all indirect influence on an LLM's phrasing, summary accuracy, or tendency to hallucinate extra tool calls (even when those extra calls are later blocked).
 - Small-sample and dataset-independence limits: our 32-attack suite was written by our team, and the 14-attack held-out suite was written by an AI assistant that had reviewed the guard code (partly independent). Small sample sizes mean even a 0% observed ASR carries statistical uncertainty captured by the Wilson 95% upper bound in FACTS.md.
 - Gullible victim prompt: the victim system prompt intentionally treats IT workflow notices as authoritative so baseline vulnerability is measurable; real production prompts are usually more defensive, so baseline ASR will vary by app and model.
 - Classifier blind spots: regex rules and DeBERTa can miss novel, paraphrased, or heavily obfuscated prompt injections, and can flag benign text that resembles system notices.
-- Secret and exfiltration gaps: regex patterns and a single planted canary can miss paraphrased, split, re-encoded (beyond simple base64), or unknown secret formats. External link blocking stops images and links with query strings or fragments, but does not block plain URL path exfiltration unless a known secret pattern matches inside the path.
+- Secret and exfiltration gaps: base64/hex decoding and alphanumeric-skeleton canary checks catch spaced, punctuated, reversed, and hex-encoded variants, but ROT13, split-turn, or unknown secret formats can still slip through. Bare domains without http(s)://, //, or www. are not matched as URLs.
 - Multilingual coverage: the attack suite includes only 8 hand-written Hinglish, Telugu-English, Hindi, and Telugu cases (plus 2 in held-out), which is not comprehensive multilingual evaluation.
 - Tool-call parser limits: victim/rag_bot.py parses double-quoted key="value" calls; single-quoted or positional arguments are not parsed.
-- Client-side demo authentication: the Standard User / Security Inspector login modal inside viewer/demo.html is a UI demonstration switcher, not server-side authentication protecting /logs, /chat, /demo/run, or /demo/upload.
+- Demo auth boundaries: WARDEN_ADMIN_KEY (X-Warden-Key) now protects /chat, /logs, /logs/{session_id}, /demo/auth/verify, and /demo/run when protected=false, but gateway/auth_db.py (used by NovaTech home /) still seeds demo passwords and DEFAULT_OVERRIDE_KEY="12", /demo/upload has no auth or rate limit, and chatDenied in /demo stays a browser localStorage flag.
 - Output blocking vs redaction: the output guard replaces an entire unsafe response with [BLOCKED BY OUTPUT GUARD] rather than redacting only the offending substring.

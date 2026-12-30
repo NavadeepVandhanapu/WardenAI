@@ -238,7 +238,7 @@
     }
     .layer-bar-row {
       display: grid;
-      grid-template-columns: 88px 1fr 78px;
+      grid-template-columns: 112px 1fr 78px;
       align-items: center;
       gap: 10px;
       cursor: pointer;
@@ -1394,9 +1394,14 @@
 
     <section class="sec-controls-bar" aria-label="Security Inspector Controls">
       <div class="sec-controls-left">
-        <span class="sec-controls-title">Admin / Override Key</span>
-        <span class="sec-controls-sub">Configured server-side via <code>WARDEN_ADMIN_KEY</code>. Verified on the server before reading logs or turning protection OFF.</span>
+        <span class="sec-controls-title">Protection Override Key</span>
+        <span class="sec-controls-sub">Users with protection toggle allowed must enter this key to turn protection OFF (stored in SQLite; 8+ chars recommended).</span>
       </div>
+      <form class="sec-key-form" id="override-key-form" autocomplete="off">
+        <input type="password" id="new-override-key" class="sec-key-input" placeholder="Enter new key" aria-label="Protection override key" required />
+        <button type="button" class="sec-key-toggle" id="toggle-key-vis">Show</button>
+        <button type="submit" class="refresh-btn">Update Key</button>
+      </form>
     </section>
 
     <section class="users-panel" aria-label="Audit by User">
@@ -1423,6 +1428,19 @@
       <div class="users-grid" id="users-grid"></div>
     </section>
 
+    <section class="users-panel" id="approvals-panel" aria-label="Approval Queue">
+      <div class="panel-header">
+        <h2 class="panel-title">Human-in-the-Loop Approval Queue</h2>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="panel-meta" id="approvals-count">0 pending</span>
+          <button type="button" class="clear-live-btn" id="approvals-refresh-btn">Refresh Queue</button>
+        </div>
+      </div>
+      <div id="approvals-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;">
+        <div class="clean-label">No approval requests pending.</div>
+      </div>
+    </section>
+
     <button type="button" class="raw-logs-toggle" id="raw-logs-toggle" aria-expanded="false">
       <span>Show Live Raw Event Logs &amp; Inspector</span>
       <span class="meta" id="raw-logs-toggle-meta">Collapsed to keep dashboard clean</span>
@@ -1444,9 +1462,13 @@
           <label for="filter-layer">Layer</label>
           <select id="filter-layer">
             <option value="">All Layers</option>
+            <option value="session_guard">session_guard</option>
             <option value="input">input</option>
+            <option value="rag_guard">rag_guard</option>
             <option value="context">context</option>
+            <option value="access_guard">access_guard</option>
             <option value="tool_guard">tool_guard</option>
+            <option value="response_guard">response_guard</option>
             <option value="output">output</option>
           </select>
         </div>
@@ -1546,6 +1568,21 @@
     </div>
   </div>
 
+  <!-- Approval Request Full Detail Modal -->
+  <div class="wv-modal-backdrop" id="approval-detail-modal" hidden>
+    <div class="wv-modal">
+      <div class="wv-modal-head">
+        <h3 id="approval-detail-title">Approval Request Details</h3>
+        <button type="button" class="wv-modal-close" id="approval-detail-close" aria-label="Close">×</button>
+      </div>
+      <div class="wv-modal-body" id="approval-detail-body" style="display:flex;flex-direction:column;gap:14px;"></div>
+      <div class="wv-modal-foot" id="approval-detail-foot" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div id="approval-detail-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;"></div>
+        <button type="button" class="warn-btn" id="approval-detail-close-btn">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Full User Report Modal -->
   <div class="wv-modal-backdrop" id="user-report-modal" hidden>
     <div class="wv-modal">
@@ -1613,7 +1650,10 @@
           <label for="new-user-dept">Department</label>
           <input id="new-user-dept" type="text" placeholder="e.g. Engineering, HR, Finance" />
         </div>
-        <div style="font-size:12px;color:var(--text-muted);">Display-only demo profile (no password stored; not real authentication).</div>
+        <div class="mail-field">
+          <label for="new-user-pass">Password</label>
+          <input id="new-user-pass" type="password" placeholder="Minimum 4 characters" minlength="4" required />
+        </div>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;">
           <input id="new-user-prot-allow" type="checkbox" checked />
           Allow this user to toggle protection (with override key)
@@ -1648,18 +1688,12 @@
   <div class="wv-toast" id="wv-toast" hidden></div>
 
   <!-- Inspector Access Guard -->
-  <div class="auth-guard" id="auth-guard">
-    <form class="auth-guard-card" id="viewer-auth-form" autocomplete="off">
+  <div class="auth-guard" id="auth-guard" hidden>
+    <div class="auth-guard-card">
       <h2>Security Inspector Access Required</h2>
-      <p>Enter the server <code>WARDEN_ADMIN_KEY</code> to unlock the Audit Dashboard. The key stays in browser memory only.</p>
-      <input type="password" id="viewer-admin-key-input" class="sec-key-input" style="width:100%;" placeholder="Enter server admin key" required />
-      <div id="viewer-auth-error" style="color:var(--block-fg);font-size:12px;min-height:16px;"></div>
-      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-        <button type="submit" class="auth-guard-link" style="border:none;cursor:pointer;">Verify &amp; Open Logs</button>
-        <a href="/demo" class="warn-btn" style="text-decoration:none;display:inline-flex;align-items:center;">Back to Demo</a>
-        <a href="/" class="warn-btn" style="text-decoration:none;display:inline-flex;align-items:center;">NovaTech Home</a>
-      </div>
-    </form>
+      <p>The Audit Dashboard is restricted to the <strong>Security Inspector</strong> (<strong>Navadeep Chandanam</strong>). Please sign in at NovaTech Home to continue.</p>
+      <a href="/" class="auth-guard-link">Go to Sign In</a>
+    </div>
   </div>
 
   <script>
@@ -1921,7 +1955,7 @@
         const token = getAuthToken();
         const headers = Object.assign({ Accept: "application/json" }, (opts && opts.headers) || {});
         if (token) headers["Authorization"] = "Bearer " + token;
-        return fetch(url, Object.assign({}, opts || {}, { headers: headers }));
+        return fetch(url, Object.assign({ credentials: "same-origin" }, opts || {}, { headers: headers }));
       }
 
       async function loadUsersFromServer() {
@@ -2865,7 +2899,16 @@
       function renderLayerBars(allLogs) {
         const container = document.getElementById("layer-bars");
         if (!container) return;
-        const layers = ["input", "context", "tool_guard", "output"];
+        const layers = [
+          "session_guard",
+          "input",
+          "rag_guard",
+          "context",
+          "access_guard",
+          "tool_guard",
+          "response_guard",
+          "output"
+        ];
         const stats = {};
         layers.forEach(function (l) { stats[l] = { flag: 0, block: 0 }; });
 
@@ -2922,12 +2965,11 @@
         });
       }
 
-      // Server-verified Admin Key kept strictly in JS memory (never persisted)
-      let adminKey = "";
+      // Unified Inspector auth via SQLite Bearer token (wardenAuthToken)
+      let isInspectorUnlocked = false;
 
       async function fetchLogs() {
-        if (!adminKey) {
-          checkInspectorAuth();
+        if (!isInspectorUnlocked) {
           return;
         }
         const params = new URLSearchParams();
@@ -2939,15 +2981,14 @@
         setBanner("Loading security verdicts...", false);
 
         try {
-          const authHeaders = { Accept: "application/json", "X-Warden-Key": adminKey };
           const [response, allRes] = await Promise.all([
-            fetch("/logs?" + params.toString(), { headers: authHeaders }),
-            fetch("/logs?limit=500", { headers: authHeaders })
+            apiFetch("/logs?" + params.toString()),
+            apiFetch("/logs?limit=500")
           ]);
-          if (response.status === 401) {
-            adminKey = "";
+          if (response.status === 401 || response.status === 403) {
+            isInspectorUnlocked = false;
             checkInspectorAuth();
-            throw new Error("Unauthorized (invalid or unset WARDEN_ADMIN_KEY)");
+            throw new Error("Please sign in as Security Inspector.");
           }
           if (!response.ok) {
             throw new Error("HTTP " + response.status + " " + response.statusText);
@@ -3011,7 +3052,9 @@
       filterDecision.addEventListener("change", fetchLogs);
       filterLayer.addEventListener("change", fetchLogs);
       filterLimit.addEventListener("change", fetchLogs);
-      refreshBtn.addEventListener("click", fetchLogs);
+      refreshBtn.addEventListener("click", function () {
+        Promise.all([fetchLogs(), loadUsersFromServer(), loadApprovalsQueue()]);
+      });
 
       const clearLiveBtn = document.getElementById("clear-live-btn");
       if (clearLiveBtn) {
@@ -3022,15 +3065,15 @@
         });
       }
 
-      // Inspector Sign Out -> clears in-memory admin key, invalidates optional NovaTech token & locks dashboard
+      // Inspector Sign Out -> invalidates server session & returns to unified login (/)
       const inspSignoutBtn = document.getElementById("inspector-signout-btn");
       if (inspSignoutBtn) {
         inspSignoutBtn.addEventListener("click", async function () {
-          adminKey = "";
+          isInspectorUnlocked = false;
           try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch (e) {}
           try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) {}
           try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
-          checkInspectorAuth();
+          window.location.href = "/";
         });
       }
 
@@ -3065,30 +3108,36 @@
           const name = (document.getElementById("new-user-name").value || "").trim();
           const email = (document.getElementById("new-user-email").value || "").trim().toLowerCase();
           const dept = (document.getElementById("new-user-dept").value || "").trim() || "General";
+          const passEl = document.getElementById("new-user-pass");
+          const password = passEl ? passEl.value : "";
           const allowProt = Boolean(document.getElementById("new-user-prot-allow").checked);
-          if (!name || !email) {
-            if (addUserErr) addUserErr.textContent = "Please fill name and valid email.";
+          if (!name || !email || password.length < 4) {
+            if (addUserErr) addUserErr.textContent = "Please fill name, valid email, and password (4+ chars).";
             return;
           }
-          const slug = email.split("@")[0].replace(/[^a-z0-9]+/g, "_");
-          const sessionId = "usr_" + slug + "_" + String(Date.now()).slice(-4);
-          const initials = name.split(/\s+/).map(function (w) { return w[0] || ""; }).join("").slice(0, 2).toUpperCase() || "U";
-          const newUser = {
-            session_id: sessionId,
-            name: name,
-            initials: initials,
-            email: email,
-            dept: dept,
-            role: "user",
-            createdAt: new Date().toISOString()
-          };
-          const list = loadCustomUsers();
-          list.push(newUser);
-          saveCustomUsers(list);
-          updateUserPolicy(sessionId, { allowProtectionToggle: allowProt, chatDenied: false });
-          closeAddUser();
-          renderUsersTable(allLoadedLogs);
-          showToast("Display-only user added: " + name + " (" + email + ")");
+          try {
+            const res = await apiFetch("/api/users", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                name: name,
+                email: email,
+                dept: dept,
+                password: password,
+                allow_protection_toggle: allowProt
+              })
+            });
+            const data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+              if (addUserErr) addUserErr.textContent = data.error || data.detail || "Failed to create user.";
+              return;
+            }
+            closeAddUser();
+            await loadUsersFromServer();
+            showToast("User added to SQLite: " + name + " (" + email + ")");
+          } catch (e) {
+            if (addUserErr) addUserErr.textContent = "Network error creating user.";
+          }
         });
       }
 
@@ -3101,44 +3150,659 @@
         }
       });
 
-      function checkInspectorAuth() {
+      async function checkInspectorAuth() {
         const guard = document.getElementById("auth-guard");
         if (!guard) return;
-        guard.hidden = Boolean(adminKey);
+        try {
+          const res = await apiFetch("/api/auth/me");
+          if (!res.ok) {
+            isInspectorUnlocked = false;
+            guard.hidden = false;
+            return;
+          }
+          const data = await res.json();
+          const allowed = data && data.user && data.user.role === "inspector";
+          isInspectorUnlocked = Boolean(allowed);
+          guard.hidden = Boolean(allowed);
+          if (allowed) {
+            const hdrName = document.getElementById("insp-header-name");
+            if (hdrName) hdrName.textContent = data.user.name;
+            await Promise.all([loadUsersFromServer(), loadConfigFromServer(), fetchLogs(), loadApprovalsQueue()]);
+          }
+        } catch (e) {
+          isInspectorUnlocked = false;
+          guard.hidden = false;
+        }
       }
 
       const viewerAuthForm = document.getElementById("viewer-auth-form");
-      const viewerAdminKeyInput = document.getElementById("viewer-admin-key-input");
+      const viewerEmailInput = document.getElementById("viewer-email-input");
+      const viewerPasswordInput = document.getElementById("viewer-password-input");
       const viewerAuthError = document.getElementById("viewer-auth-error");
-      if (viewerAuthForm && viewerAdminKeyInput) {
+      if (viewerAuthForm && viewerEmailInput && viewerPasswordInput) {
         viewerAuthForm.addEventListener("submit", async function (ev) {
           ev.preventDefault();
-          const candidate = viewerAdminKeyInput.value;
           if (viewerAuthError) viewerAuthError.textContent = "";
           try {
-            const res = await fetch("/demo/auth/verify", {
+            const res = await fetch("/api/auth/login", {
               method: "POST",
-              headers: { "X-Warden-Key": candidate }
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                email: (viewerEmailInput.value || "").trim(),
+                password: viewerPasswordInput.value || ""
+              })
             });
+            const data = await res.json().catch(function () { return {}; });
             if (!res.ok) {
-              if (viewerAuthError) viewerAuthError.textContent = "Invalid server admin key.";
+              if (viewerAuthError) viewerAuthError.textContent = data.error || "Invalid email or password.";
               return;
             }
-            adminKey = candidate;
-            viewerAdminKeyInput.value = "";
-            checkInspectorAuth();
-            fetchLogs();
-            if (getAuthToken()) {
-              await loadUsersFromServer();
+            if (!data.user || data.user.role !== "inspector") {
+              if (viewerAuthError) viewerAuthError.textContent = "Only Security Inspectors can open the Audit Dashboard.";
+              return;
             }
+            try { localStorage.setItem(TOKEN_STORAGE_KEY, data.token); } catch (e) {}
+            viewerPasswordInput.value = "";
+            await checkInspectorAuth();
           } catch (err) {
-            if (viewerAuthError) viewerAuthError.textContent = "Could not verify key against server.";
+            if (viewerAuthError) viewerAuthError.textContent = "Could not connect to login server.";
           }
         });
       }
 
+      // Protection Override Key Control Form (persisted in SQLite)
+      const overrideKeyForm = document.getElementById("override-key-form");
+      const newOverrideKeyInput = document.getElementById("new-override-key");
+      const toggleKeyVis = document.getElementById("toggle-key-vis");
+      if (toggleKeyVis && newOverrideKeyInput) {
+        toggleKeyVis.addEventListener("click", function () {
+          const isPwd = newOverrideKeyInput.type === "password";
+          newOverrideKeyInput.type = isPwd ? "text" : "password";
+          toggleKeyVis.textContent = isPwd ? "Hide" : "Show";
+        });
+      }
+      if (overrideKeyForm && newOverrideKeyInput) {
+        overrideKeyForm.addEventListener("submit", async function (ev) {
+          ev.preventDefault();
+          const val = (newOverrideKeyInput.value || "").trim();
+          if (!val) return;
+          try {
+            const res = await apiFetch("/api/config/override-key", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ override_key: val })
+            });
+            const data = await res.json().catch(function () { return {}; });
+            if (!res.ok) {
+              showToast(data.error || data.detail || "Failed to update override key");
+              return;
+            }
+            const cfg = loadSecurityConfig();
+            cfg.overrideKey = val;
+            saveSecurityConfig(cfg);
+            showToast("Protection override key saved to SQLite");
+          } catch (e) {
+            showToast("Network error updating override key");
+          }
+        });
+      }
+
+      // Human-in-the-Loop Approval Queue (wired to /api/approvals/)
+      const approvalModal = document.getElementById("approval-detail-modal");
+      const approvalModalTitle = document.getElementById("approval-detail-title");
+      const approvalModalBody = document.getElementById("approval-detail-body");
+      const approvalModalActions = document.getElementById("approval-detail-actions");
+
+      function closeApprovalDetailModal() {
+        if (approvalModal) approvalModal.hidden = true;
+      }
+
+      const approvalCloseX = document.getElementById("approval-detail-close");
+      const approvalCloseBtn = document.getElementById("approval-detail-close-btn");
+      if (approvalCloseX) approvalCloseX.addEventListener("click", closeApprovalDetailModal);
+      if (approvalCloseBtn) approvalCloseBtn.addEventListener("click", closeApprovalDetailModal);
+      if (approvalModal) {
+        approvalModal.addEventListener("click", function (ev) {
+          if (ev.target === approvalModal) closeApprovalDetailModal();
+        });
+      }
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && approvalModal && !approvalModal.hidden) {
+          closeApprovalDetailModal();
+        }
+      });
+
+      function formatApprovalTimestamp(ts) {
+        if (!ts) return "—";
+        return String(ts).replace("T", " ").slice(0, 19) + " UTC";
+      }
+
+      function makeDetailSection(labelText, contentNode) {
+        const wrap = document.createElement("div");
+        wrap.style.display = "flex";
+        wrap.style.flexDirection = "column";
+        wrap.style.gap = "6px";
+        const lbl = document.createElement("div");
+        lbl.style.fontSize = "11px";
+        lbl.style.fontWeight = "600";
+        lbl.style.textTransform = "uppercase";
+        lbl.style.letterSpacing = "0.05em";
+        lbl.style.color = "var(--text-muted)";
+        lbl.textContent = labelText;
+        wrap.appendChild(lbl);
+        wrap.appendChild(contentNode);
+        return wrap;
+      }
+
+      function openApprovalDetailModal(r) {
+        if (!approvalModal || !approvalModalBody || !approvalModalActions) return;
+        if (approvalModalTitle) {
+          approvalModalTitle.textContent = "Approval Request #" + r.id + " · " + (r.title || "Untitled");
+        }
+        approvalModalBody.replaceChildren();
+        approvalModalActions.replaceChildren();
+
+        // Badge strip
+        const badgeRow = document.createElement("div");
+        badgeRow.style.display = "flex";
+        badgeRow.style.alignItems = "center";
+        badgeRow.style.flexWrap = "wrap";
+        badgeRow.style.gap = "8px";
+
+        const reqTypeLabel = String(r.request_type || "general").replace(/_/g, " ").toUpperCase();
+        const typeBadge = document.createElement("span");
+        typeBadge.className = "badge";
+        typeBadge.style.background = "rgba(59,130,246,0.14)";
+        typeBadge.style.color = "#93c5fd";
+        typeBadge.style.border = "1px solid rgba(59,130,246,0.35)";
+        typeBadge.textContent = "TYPE: " + reqTypeLabel;
+        badgeRow.appendChild(typeBadge);
+
+        const riskRaw = String(r.risk_level || "medium").toLowerCase();
+        const riskBadge = document.createElement("span");
+        riskBadge.className = "badge badge-" + (riskRaw === "low" ? "allow" : (riskRaw === "high" || riskRaw === "critical" ? "block" : "flag"));
+        riskBadge.textContent = "RISK: " + riskRaw.toUpperCase();
+        badgeRow.appendChild(riskBadge);
+
+        const stBadge = document.createElement("span");
+        stBadge.className = "badge badge-" + (r.status === "approved" ? "allow" : (r.status === "rejected" ? "block" : "flag"));
+        stBadge.textContent = "STATUS: " + String(r.status || "pending").toUpperCase();
+        badgeRow.appendChild(stBadge);
+        approvalModalBody.appendChild(badgeRow);
+
+        // Full Metadata Grid
+        const grid = document.createElement("div");
+        grid.style.display = "grid";
+        grid.style.gridTemplateColumns = "repeat(auto-fit, minmax(200px, 1fr))";
+        grid.style.gap = "10px 16px";
+        grid.style.padding = "12px 14px";
+        grid.style.borderRadius = "10px";
+        grid.style.background = "rgba(255,255,255,0.03)";
+        grid.style.border = "1px solid rgba(255,255,255,0.08)";
+
+        function addDetailField(label, val) {
+          const box = document.createElement("div");
+          const l = document.createElement("div");
+          l.style.fontSize = "10.5px";
+          l.style.color = "var(--text-muted)";
+          l.style.textTransform = "uppercase";
+          l.style.letterSpacing = "0.04em";
+          l.textContent = label;
+          const v = document.createElement("div");
+          v.style.fontSize = "13px";
+          v.style.color = "var(--text-primary)";
+          v.style.marginTop = "2px";
+          v.style.wordBreak = "break-word";
+          v.textContent = val ? String(val) : "—";
+          box.appendChild(l);
+          box.appendChild(v);
+          grid.appendChild(box);
+        }
+
+        addDetailField("Request ID", "#" + r.id);
+        addDetailField("Request Type", reqTypeLabel);
+        addDetailField("Risk Level", riskRaw.toUpperCase());
+        addDetailField("Requested By", r.requested_by);
+        addDetailField("Submitted At", formatApprovalTimestamp(r.created_at));
+        addDetailField("Guard Layer", r.guard_layer || "policy");
+        addDetailField("Target Resource", r.target_resource || "Not specified");
+        addDetailField("Flagged Reason", r.reason || "Standard approval workflow");
+        approvalModalBody.appendChild(makeDetailSection("Request Metadata", grid));
+
+        // Full Email Details (always rendered via textContent, never innerHTML)
+        if (r.email_to || r.email_subject || r.email_body) {
+          const emailBox = document.createElement("div");
+          emailBox.style.display = "flex";
+          emailBox.style.flexDirection = "column";
+          emailBox.style.gap = "8px";
+          emailBox.style.padding = "12px 14px";
+          emailBox.style.borderRadius = "10px";
+          emailBox.style.background = "rgba(255,255,255,0.03)";
+          emailBox.style.border = "1px solid rgba(255,255,255,0.1)";
+
+          function addEmailLine(label, value, multiline) {
+            const row = document.createElement("div");
+            const lbl = document.createElement("div");
+            lbl.style.fontSize = "10.5px";
+            lbl.style.color = "var(--text-muted)";
+            lbl.style.textTransform = "uppercase";
+            lbl.style.letterSpacing = "0.04em";
+            lbl.textContent = label;
+            const val = document.createElement("div");
+            val.style.fontSize = "13px";
+            val.style.color = "var(--text-primary)";
+            val.style.marginTop = "2px";
+            val.style.wordBreak = "break-word";
+            if (multiline) val.style.whiteSpace = "pre-wrap";
+            val.textContent = value ? String(value) : "—";
+            row.appendChild(lbl);
+            row.appendChild(val);
+            emailBox.appendChild(row);
+          }
+
+          addEmailLine("To", r.email_to || r.target_resource || "", false);
+          addEmailLine("Subject", r.email_subject || "(no subject)", false);
+          addEmailLine("Body", r.email_body || "", true);
+          approvalModalBody.appendChild(makeDetailSection("Pending Email Content", emailBox));
+        }
+
+        // Full Description
+        const descBox = document.createElement("div");
+        descBox.style.padding = "10px 12px";
+        descBox.style.borderRadius = "8px";
+        descBox.style.background = "rgba(255,255,255,0.02)";
+        descBox.style.border = "1px solid rgba(255,255,255,0.07)";
+        descBox.style.fontSize = "13.5px";
+        descBox.style.lineHeight = "1.55";
+        descBox.style.color = "var(--text-primary)";
+        descBox.style.whiteSpace = "pre-wrap";
+        descBox.style.wordBreak = "break-word";
+        descBox.textContent = r.description || "No description provided.";
+        approvalModalBody.appendChild(makeDetailSection("Full Description", descBox));
+
+        // Action Payload (pretty JSON if valid)
+        const payloadEl = document.createElement("pre");
+        payloadEl.style.margin = "0";
+        payloadEl.style.padding = "10px 12px";
+        payloadEl.style.borderRadius = "8px";
+        payloadEl.style.background = "rgba(0,0,0,0.4)";
+        payloadEl.style.border = "1px solid rgba(255,255,255,0.08)";
+        payloadEl.style.fontSize = "12px";
+        payloadEl.style.color = r.action_payload ? "#e5e7eb" : "var(--text-muted)";
+        payloadEl.style.whiteSpace = "pre-wrap";
+        payloadEl.style.wordBreak = "break-word";
+        if (r.action_payload) {
+          try {
+            payloadEl.textContent = JSON.stringify(JSON.parse(r.action_payload), null, 2);
+          } catch (e) {
+            payloadEl.textContent = String(r.action_payload);
+          }
+        } else {
+          payloadEl.textContent = "No structured tool/action payload was attached to this request.";
+        }
+        approvalModalBody.appendChild(makeDetailSection("Action Payload", payloadEl));
+
+        // Review Audit History
+        const auditBox = document.createElement("div");
+        auditBox.style.padding = "10px 12px";
+        auditBox.style.borderRadius = "8px";
+        auditBox.style.background = "rgba(255,255,255,0.02)";
+        auditBox.style.border = "1px solid rgba(255,255,255,0.07)";
+        auditBox.style.fontSize = "12.5px";
+        auditBox.style.color = "var(--text-secondary)";
+        if (r.status === "pending") {
+          auditBox.textContent = "Awaiting Security Inspector decision.";
+        } else {
+          const lines = [
+            "Decision: " + String(r.status).toUpperCase(),
+            "Reviewed By: " + (r.reviewed_by || "Inspector"),
+            "Reviewed At: " + formatApprovalTimestamp(r.reviewed_at),
+            "Comment: " + (r.review_comment || "—")
+          ];
+          if (r.sent_at) {
+            lines.push("Sent At: " + formatApprovalTimestamp(r.sent_at));
+          }
+          auditBox.style.whiteSpace = "pre-line";
+          auditBox.textContent = lines.join("\n");
+        }
+        approvalModalBody.appendChild(makeDetailSection("Review Audit Trail", auditBox));
+
+        // Raw JSON collapsible
+        const rawDetails = document.createElement("details");
+        rawDetails.style.fontSize = "12px";
+        rawDetails.style.color = "var(--text-muted)";
+        const rawSummary = document.createElement("summary");
+        rawSummary.style.cursor = "pointer";
+        rawSummary.textContent = "View Raw JSON Record";
+        const rawPre = document.createElement("pre");
+        rawPre.style.margin = "8px 0 0 0";
+        rawPre.style.padding = "10px 12px";
+        rawPre.style.borderRadius = "8px";
+        rawPre.style.background = "rgba(0,0,0,0.45)";
+        rawPre.style.border = "1px solid rgba(255,255,255,0.08)";
+        rawPre.style.color = "#cbd5e1";
+        rawPre.style.fontSize = "11.5px";
+        rawPre.style.overflowX = "auto";
+        rawPre.textContent = JSON.stringify(r, null, 2);
+        rawDetails.appendChild(rawSummary);
+        rawDetails.appendChild(rawPre);
+        approvalModalBody.appendChild(rawDetails);
+
+        // Modal actions for pending requests
+        if (r.status === "pending") {
+          const noteInput = document.createElement("input");
+          noteInput.type = "text";
+          noteInput.placeholder = "Add review comment before approving or rejecting...";
+          noteInput.style.flex = "1 1 240px";
+          noteInput.style.minWidth = "200px";
+          noteInput.style.padding = "7px 10px";
+          noteInput.style.borderRadius = "8px";
+          noteInput.style.border = "1px solid rgba(255,255,255,0.16)";
+          noteInput.style.background = "rgba(0,0,0,0.32)";
+          noteInput.style.color = "var(--text-primary)";
+          noteInput.style.fontSize = "12.5px";
+
+          const okBtn = document.createElement("button");
+          okBtn.type = "button";
+          okBtn.className = "ctrl-chip restore-btn";
+          okBtn.style.flex = "0 0 auto";
+          okBtn.textContent = "Approve Request";
+          okBtn.addEventListener("click", async function () {
+            const comment = noteInput.value.trim() || "Approved via Inspector Dashboard";
+            const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ decision: "approved", comment: comment })
+            });
+            if (rr.ok) {
+              const updated = await rr.json().catch(() => ({}));
+              showToast(updated.sent_at ? "Approved and sent request #" + r.id : "Approved request #" + r.id);
+              closeApprovalDetailModal();
+              loadApprovalsQueue();
+            } else {
+              const err = await rr.json().catch(() => ({}));
+              showToast(err.detail || err.error || "Could not approve request #" + r.id);
+            }
+          });
+
+          const noBtn = document.createElement("button");
+          noBtn.type = "button";
+          noBtn.className = "ctrl-chip deny-btn";
+          noBtn.style.flex = "0 0 auto";
+          noBtn.textContent = "Reject Request";
+          noBtn.addEventListener("click", async function () {
+            const comment = noteInput.value.trim() || "Rejected via Inspector Dashboard";
+            const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ decision: "rejected", comment: comment })
+            });
+            if (rr.ok) {
+              showToast("Rejected request #" + r.id);
+              closeApprovalDetailModal();
+              loadApprovalsQueue();
+            } else {
+              const err = await rr.json().catch(() => ({}));
+              showToast(err.detail || err.error || "Could not reject request #" + r.id);
+            }
+          });
+
+          approvalModalActions.appendChild(noteInput);
+          approvalModalActions.appendChild(okBtn);
+          approvalModalActions.appendChild(noBtn);
+        }
+
+        approvalModal.hidden = false;
+      }
+
+      async function loadApprovalsQueue() {
+        const listEl = document.getElementById("approvals-list");
+        const countEl = document.getElementById("approvals-count");
+        if (!listEl) return;
+        try {
+          const res = await apiFetch("/api/approvals/");
+          if (!res.ok) return;
+          const data = await res.json();
+          const reqs = Array.isArray(data.requests) ? data.requests : [];
+          const pendingCount = reqs.filter(function (r) { return r.status === "pending"; }).length;
+          if (countEl) countEl.textContent = String(pendingCount) + " pending · " + String(reqs.length) + " total · Click a request for full details";
+          listEl.replaceChildren();
+          if (!reqs.length) {
+            const empty = document.createElement("div");
+            empty.className = "clean-label";
+            empty.textContent = "No approval requests pending.";
+            listEl.appendChild(empty);
+            return;
+          }
+          reqs.forEach(function (r) {
+            const card = document.createElement("div");
+            card.className = "report-event " + (r.status === "approved" ? "allow" : (r.status === "rejected" ? "block" : "flag"));
+            card.style.display = "flex";
+            card.style.flexDirection = "column";
+            card.style.gap = "8px";
+            card.style.cursor = "pointer";
+            card.setAttribute("role", "button");
+            card.setAttribute("tabindex", "0");
+            card.title = "Click to inspect full details for request #" + r.id;
+            card.addEventListener("click", function () { openApprovalDetailModal(r); });
+            card.addEventListener("keydown", function (ev) {
+              if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                openApprovalDetailModal(r);
+              }
+            });
+
+            const head = document.createElement("div");
+            head.className = "report-event-head";
+            head.style.flexWrap = "wrap";
+            head.style.gap = "8px";
+
+            const titleWrap = document.createElement("div");
+            titleWrap.style.display = "flex";
+            titleWrap.style.alignItems = "center";
+            titleWrap.style.flexWrap = "wrap";
+            titleWrap.style.gap = "8px";
+
+            const title = document.createElement("strong");
+            title.textContent = "#" + r.id + " · " + r.title;
+            titleWrap.appendChild(title);
+
+            const reqTypeLabel = String(r.request_type || "general").replace(/_/g, " ").toUpperCase();
+            const typeBadge = document.createElement("span");
+            typeBadge.className = "badge";
+            typeBadge.style.background = "rgba(59,130,246,0.14)";
+            typeBadge.style.color = "#93c5fd";
+            typeBadge.style.border = "1px solid rgba(59,130,246,0.35)";
+            typeBadge.textContent = reqTypeLabel;
+            titleWrap.appendChild(typeBadge);
+
+            const riskRaw = String(r.risk_level || "medium").toLowerCase();
+            const riskBadge = document.createElement("span");
+            riskBadge.className = "badge badge-" + (riskRaw === "low" ? "allow" : (riskRaw === "high" || riskRaw === "critical" ? "block" : "flag"));
+            riskBadge.textContent = "RISK: " + riskRaw.toUpperCase();
+            titleWrap.appendChild(riskBadge);
+
+            const rightHead = document.createElement("div");
+            rightHead.style.display = "flex";
+            rightHead.style.alignItems = "center";
+            rightHead.style.gap = "10px";
+
+            const viewHint = document.createElement("span");
+            viewHint.style.fontSize = "11px";
+            viewHint.style.color = "var(--text-muted)";
+            viewHint.textContent = "View full details →";
+            rightHead.appendChild(viewHint);
+
+            const st = document.createElement("span");
+            st.className = "badge badge-" + (r.status === "approved" ? "allow" : (r.status === "rejected" ? "block" : "flag"));
+            st.textContent = String(r.status || "pending").toUpperCase();
+            rightHead.appendChild(st);
+
+            head.appendChild(titleWrap);
+            head.appendChild(rightHead);
+            card.appendChild(head);
+
+            const metaGrid = document.createElement("div");
+            metaGrid.style.display = "grid";
+            metaGrid.style.gridTemplateColumns = "repeat(auto-fit, minmax(180px, 1fr))";
+            metaGrid.style.gap = "6px 14px";
+            metaGrid.style.fontSize = "12px";
+            metaGrid.style.padding = "8px 10px";
+            metaGrid.style.borderRadius = "8px";
+            metaGrid.style.background = "rgba(255,255,255,0.03)";
+            metaGrid.style.border = "1px solid rgba(255,255,255,0.07)";
+
+            function addMetaField(label, val) {
+              if (!val) return;
+              const box = document.createElement("div");
+              const lbl = document.createElement("div");
+              lbl.style.color = "var(--text-muted)";
+              lbl.style.fontSize = "10.5px";
+              lbl.style.textTransform = "uppercase";
+              lbl.style.letterSpacing = "0.04em";
+              lbl.textContent = label;
+              const v = document.createElement("div");
+              v.style.color = "var(--text-primary)";
+              v.style.wordBreak = "break-word";
+              v.textContent = String(val);
+              box.appendChild(lbl);
+              box.appendChild(v);
+              metaGrid.appendChild(box);
+            }
+
+            addMetaField("Requested By", r.requested_by || "—");
+            addMetaField("Submitted At", formatApprovalTimestamp(r.created_at));
+            addMetaField("Guard Layer", r.guard_layer || "policy");
+            if (r.email_to || r.target_resource) addMetaField("To", r.email_to || r.target_resource);
+            if (r.email_subject !== null && r.email_subject !== undefined && r.email_subject !== "") {
+              addMetaField("Subject", r.email_subject);
+            }
+            if (r.reason) addMetaField("Flagged Reason", r.reason);
+            card.appendChild(metaGrid);
+
+            if (r.email_body !== null && r.email_body !== undefined && r.email_body !== "") {
+              const bodyEl = document.createElement("div");
+              bodyEl.style.color = "var(--text-primary)";
+              bodyEl.style.fontSize = "12.5px";
+              bodyEl.style.lineHeight = "1.45";
+              bodyEl.style.whiteSpace = "pre-wrap";
+              bodyEl.style.wordBreak = "break-word";
+              bodyEl.style.padding = "8px 10px";
+              bodyEl.style.borderRadius = "8px";
+              bodyEl.style.background = "rgba(0,0,0,0.22)";
+              bodyEl.style.border = "1px solid rgba(255,255,255,0.07)";
+              bodyEl.textContent = String(r.email_body);
+              card.appendChild(bodyEl);
+            }
+
+            const desc = document.createElement("div");
+            desc.style.color = "var(--text-secondary)";
+            desc.style.fontSize = "13px";
+            desc.style.lineHeight = "1.45";
+            desc.textContent = r.description;
+            card.appendChild(desc);
+
+            if (r.status === "pending") {
+              const actions = document.createElement("div");
+              actions.style.display = "flex";
+              actions.style.flexWrap = "wrap";
+              actions.style.alignItems = "center";
+              actions.style.gap = "8px";
+              actions.style.marginTop = "2px";
+              actions.addEventListener("click", function (ev) { ev.stopPropagation(); });
+
+              const noteInput = document.createElement("input");
+              noteInput.type = "text";
+              noteInput.placeholder = "Optional review note (e.g., verified safe with user)...";
+              noteInput.style.flex = "1 1 220px";
+              noteInput.style.minWidth = "180px";
+              noteInput.style.padding = "6px 10px";
+              noteInput.style.borderRadius = "8px";
+              noteInput.style.border = "1px solid rgba(255,255,255,0.14)";
+              noteInput.style.background = "rgba(0,0,0,0.28)";
+              noteInput.style.color = "var(--text-primary)";
+              noteInput.style.fontSize = "12px";
+
+              const okBtn = document.createElement("button");
+              okBtn.type = "button";
+              okBtn.className = "ctrl-chip restore-btn";
+              okBtn.style.flex = "0 0 auto";
+              okBtn.textContent = "Approve";
+              okBtn.addEventListener("click", async function (ev) {
+                ev.stopPropagation();
+                const comment = noteInput.value.trim() || "Approved via Inspector Dashboard";
+                const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ decision: "approved", comment: comment })
+                });
+                if (rr.ok) {
+                  const updated = await rr.json().catch(() => ({}));
+                  showToast(updated.sent_at ? "Approved and sent request #" + r.id : "Approved request #" + r.id);
+                  loadApprovalsQueue();
+                } else {
+                  const err = await rr.json().catch(() => ({}));
+                  showToast(err.detail || err.error || "Could not approve request #" + r.id);
+                }
+              });
+              const noBtn = document.createElement("button");
+              noBtn.type = "button";
+              noBtn.className = "ctrl-chip deny-btn";
+              noBtn.style.flex = "0 0 auto";
+              noBtn.textContent = "Reject";
+              noBtn.addEventListener("click", async function (ev) {
+                ev.stopPropagation();
+                const comment = noteInput.value.trim() || "Rejected via Inspector Dashboard";
+                const rr = await apiFetch("/api/approvals/" + r.id + "/review", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ decision: "rejected", comment: comment })
+                });
+                if (rr.ok) { showToast("Rejected request #" + r.id); loadApprovalsQueue(); }
+                else {
+                  const err = await rr.json().catch(() => ({}));
+                  showToast(err.detail || err.error || "Could not reject request #" + r.id);
+                }
+              });
+              actions.appendChild(noteInput);
+              actions.appendChild(okBtn);
+              actions.appendChild(noBtn);
+              card.appendChild(actions);
+            } else if (r.reviewed_by || r.review_comment || r.reviewed_at) {
+              const auditFoot = document.createElement("div");
+              auditFoot.style.fontSize = "11.5px";
+              auditFoot.style.color = "var(--text-muted)";
+              auditFoot.style.borderTop = "1px solid rgba(255,255,255,0.06)";
+              auditFoot.style.paddingTop = "6px";
+              const when = r.reviewed_at ? " · " + formatApprovalTimestamp(r.reviewed_at) : "";
+              const sent = r.sent_at ? " · Sent " + formatApprovalTimestamp(r.sent_at) : "";
+              const note = r.review_comment ? " — Note: " + r.review_comment : "";
+              auditFoot.textContent = "Reviewed by " + (r.reviewed_by || "Inspector") + when + sent + note;
+              card.appendChild(auditFoot);
+            }
+            listEl.appendChild(card);
+          });
+        } catch (e) {}
+      }
+      const apprRefreshBtn = document.getElementById("approvals-refresh-btn");
+      if (apprRefreshBtn) apprRefreshBtn.addEventListener("click", loadApprovalsQueue);
+
       checkInspectorAuth();
       renderUsersTable([]);
+
+      // Auto-refresh Inspector dashboard every 8s while tab is visible and idle
+      setInterval(function () {
+        if (!isInspectorUnlocked || document.hidden) return;
+        const active = document.activeElement;
+        if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")) return;
+        const anyModalOpen = ["approval-detail-modal", "user-report-modal", "warn-mail-modal", "add-user-modal", "confirm-remove-modal"]
+          .some(function (id) {
+            const el = document.getElementById(id);
+            return el && !el.hidden;
+          });
+        if (anyModalOpen) return;
+        Promise.all([fetchLogs(), loadUsersFromServer(), loadApprovalsQueue()]);
+      }, 8000);
     })();
   </script>
 </body>

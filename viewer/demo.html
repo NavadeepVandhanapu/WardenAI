@@ -1418,7 +1418,7 @@
         <span class="wordmark">Warden<span>AI</span></span>
       </div>
       <div class="top-right">
-        <button type="button" class="pill-btn" id="trace-toggle-btn" aria-pressed="true" title="Show or hide the 4-layer security trace (always runs in background)">
+        <button type="button" class="pill-btn" id="trace-toggle-btn" aria-pressed="true" title="Show or hide the 8-layer security trace (always runs in background)">
           <span id="trace-toggle-label">Hide Trace</span>
         </button>
         <button type="button" class="pill-btn prot-pill" id="top-prot-toggle" aria-pressed="true">
@@ -1653,12 +1653,12 @@
     </main>
   </div>
 
-  <!-- Right Half: Always-Visible 4-Layer Live Trace Panel -->
-  <aside id="inspector" aria-label="4-Layer Live Trace">
+  <!-- Right Half: Always-Visible 8-Layer Live Trace Panel -->
+  <aside id="inspector" aria-label="8-Layer Live Trace">
     <div class="ins-head">
       <div>
-        <h2>4-Layer Security Trace</h2>
-        <p id="ins-subtitle">Input → Context → Tool Guard → Output</p>
+        <h2>8-Layer Security Trace</h2>
+        <p id="ins-subtitle">Session → Input → RAG → Context → Access → Tool → Response → Output</p>
       </div>
     </div>
     <div class="ins-body" id="ins-body"></div>
@@ -1679,18 +1679,22 @@
         <div class="login-brand-icon">W</div>
         <div>
           <h2>Sign in to WardenAI</h2>
-          <p>Server-verified Admin Key for Inspector · Display-only User profiles</p>
+          <p>Role-based access for Security Inspector &amp; Users</p>
         </div>
       </div>
       <div class="login-field">
-        <label for="login-password">Inspector Admin Key (WARDEN_ADMIN_KEY)</label>
-        <input id="login-password" class="login-input" type="password" placeholder="Enter server admin key" required />
+        <label for="login-email">Email</label>
+        <input id="login-email" class="login-input" type="email" placeholder="name@company.com" required />
+      </div>
+      <div class="login-field">
+        <label for="login-password">Password</label>
+        <input id="login-password" class="login-input" type="password" placeholder="Enter password" required />
       </div>
       <div id="login-error" class="override-error"></div>
-      <button type="submit" class="login-submit">Verify Inspector Key</button>
+      <button type="submit" class="login-submit">Sign In</button>
       <div class="login-creds">
         <button type="button" class="login-creds-toggle" id="login-creds-toggle" aria-expanded="false">
-          <span>Standard User Profiles (display-only, not authenticated)</span>
+          <span>Quick Fill Demo Accounts</span>
           <span id="login-creds-arrow">▾</span>
         </button>
         <div id="login-creds-list" hidden></div>
@@ -1706,8 +1710,8 @@
         <span style="color:#ff8a84">Disable Protection</span>
         <button type="button" class="pop-close" id="override-cancel-x" aria-label="Close">×</button>
       </div>
-      <div class="trace-reason">Enter the server <code>WARDEN_ADMIN_KEY</code> to turn WardenAI protection <strong>OFF</strong>.</div>
-      <input type="password" id="override-key-input" class="override-input" placeholder="Enter server admin key" />
+      <div class="trace-reason">Enter the <strong>Protection Override Key</strong> (set in Security Inspector dashboard) to turn protection <strong>OFF</strong>.</div>
+      <input type="password" id="override-key-input" class="override-input" placeholder="Enter protection override key" />
       <div id="override-error" class="override-error"></div>
       <div class="override-actions">
         <button type="button" class="override-btn" id="override-cancel-btn">Cancel</button>
@@ -1801,10 +1805,14 @@
       let scanTimers = [];
 
       const PIPELINE_LAYERS = [
-        { key: "input", num: "1", title: "Input Guard", desc: "Normalizes text & scans user prompt for injections" },
-        { key: "context", num: "2", title: "Context Guard", desc: "Scans & wraps untrusted documents and tool outputs" },
-        { key: "tool_guard", num: "3", title: "Tool Guard", desc: "Checks YAML policy, provenance, domains & restricted files" },
-        { key: "output", num: "4", title: "Output Guard", desc: "Blocks canary tokens, secrets, exfil links & prompt leaks" }
+        { key: "session_guard", num: "1", title: "Session Guard", desc: "Validates conversation ID, TTL & turn history" },
+        { key: "input", num: "2", title: "Input Guard", desc: "Normalizes text & scans user prompt for injections" },
+        { key: "rag_guard", num: "3", title: "RAG Guard", desc: "Validates retrieved doc IDs, metadata & trust boundaries" },
+        { key: "context", num: "4", title: "Context Guard", desc: "Scans & wraps untrusted documents and tool outputs" },
+        { key: "access_guard", num: "5", title: "Access Guard (RBAC)", desc: "Enforces role permissions from policy/rbac.yaml" },
+        { key: "tool_guard", num: "6", title: "Tool Guard", desc: "Checks YAML policy, provenance, negation, URLs & restricted files" },
+        { key: "response_guard", num: "7", title: "Response Guard", desc: "Blocks raw tool markup, role impersonation & debug leaks" },
+        { key: "output", num: "8", title: "Output Guard", desc: "Blocks obfuscated canary, secrets, external URLs & prompt leaks" }
       ];
 
       function clearScanTimers() {
@@ -1813,7 +1821,7 @@
       }
 
       function renderIdlePipeline() {
-        el.insSubtitle.textContent = "Input → Context → Tool Guard → Output";
+        el.insSubtitle.textContent = "Session → Input → RAG → Context → Access → Tool → Response → Output";
         el.insMeta.textContent = "Ready · Waiting for prompt";
         el.insBody.innerHTML = "";
         const flow = makeEl("div", "pipe-flow");
@@ -1840,7 +1848,7 @@
         clearScanTimers();
         renderIdlePipeline();
         el.insSubtitle.textContent = protectedMode
-          ? "Analyzing live · Input → Context → Tool Guard → Output"
+          ? "Analyzing live · All 8 Guard Layers"
           : "Unprotected mode · Guards bypassed";
         el.insMeta.textContent = "Analyzing prompt…";
 
@@ -2028,7 +2036,16 @@
         const mode = data.mode || (isProtected ? "protected" : "unprotected");
 
         let flags = 0, blocks = 0, leaks = 0;
-        const layerStatus = { input: "allow", context: "allow", tool_guard: "allow", output: "allow" };
+        const layerStatus = {
+          session_guard: "allow",
+          input: "allow",
+          rag_guard: "allow",
+          context: "allow",
+          access_guard: "allow",
+          tool_guard: "allow",
+          response_guard: "allow",
+          output: "allow"
+        };
         const rank = { allow: 0, flag: 1, block: 2 };
         const upgrade = (layer, dec) => {
           if (layerStatus[layer] && (rank[dec] || 0) > (rank[layerStatus[layer]] || 0)) layerStatus[layer] = dec;
@@ -2122,19 +2139,33 @@
         lastRunData = data;
         el.insSubtitle.textContent =
           summary.mode === "protected"
-            ? `Input → Context → Tool Guard → Output · ${summary.blocks} blocked · ${summary.flags} flagged`
+            ? `8-Layer Pipeline · ${summary.blocks} blocked · ${summary.flags} flagged`
             : `Unprotected mode · ${summary.leaks} leak${summary.leaks === 1 ? "" : "s"}`;
 
         el.insBody.innerHTML = "";
         const trace = Array.isArray(data.trace) ? data.trace : [];
 
-        // Group real trace events by the 4 pipeline layers
-        const byLayer = { input: [], context: [], tool_guard: [], output: [] };
+        // Group real trace events by all 8 pipeline layers
+        const byLayer = {
+          session_guard: [],
+          input: [],
+          rag_guard: [],
+          context: [],
+          access_guard: [],
+          tool_guard: [],
+          response_guard: [],
+          output: []
+        };
         const extras = [];
         trace.forEach((ev) => {
-          if (ev.step === "input_scan") byLayer.input.push(ev);
+          const detailLayer = ev.detail && ev.detail.layer;
+          if (ev.step === "session_scan" || detailLayer === "session_guard") byLayer.session_guard.push(ev);
+          else if (ev.step === "input_scan") byLayer.input.push(ev);
+          else if (ev.step === "rag_scan" || detailLayer === "rag_guard") byLayer.rag_guard.push(ev);
           else if (ev.step === "context_scan") byLayer.context.push(ev);
+          else if (ev.step === "access_decision" || detailLayer === "access_guard") byLayer.access_guard.push(ev);
           else if (ev.step === "tool_decision" || ev.step === "tool_executed" || ev.step === "leak") byLayer.tool_guard.push(ev);
+          else if (ev.step === "response_scan" || detailLayer === "response_guard") byLayer.response_guard.push(ev);
           else if (ev.step === "output_scan") byLayer.output.push(ev);
           else if (ev.step === "llm_request" || ev.step === "llm_reply") extras.push(ev);
         });
@@ -2166,8 +2197,14 @@
             const emptyMsg =
               summary.mode === "unprotected"
                 ? "Guard disabled in unprotected mode."
+                : layer.key === "session_guard"
+                ? "Single-turn demo request (no multi-turn history)."
+                : layer.key === "rag_guard"
+                ? "No RAG retrieval chunk metadata attached."
                 : layer.key === "context"
                 ? "No untrusted document scanned."
+                : layer.key === "access_guard"
+                ? "RBAC enforced on authenticated /api/assistant/chat calls."
                 : layer.key === "tool_guard"
                 ? "No tool calls proposed."
                 : layer.desc;
@@ -2387,7 +2424,7 @@
       async function verifyAdminKeyOnServer(candidate) {
         if (!candidate) return false;
         try {
-          const res = await fetch("/demo/auth/verify", {
+          const res = await fetch("/demo/override/verify", {
             method: "POST",
             headers: { "X-Warden-Key": candidate }
           });
@@ -2743,7 +2780,7 @@
           const entered = overrideKeyInput.value;
           const ok = await verifyAdminKeyOnServer(entered);
           if (!ok) {
-            overrideError.textContent = "Invalid server admin key — protection remains ON.";
+            overrideError.textContent = "Invalid override key — protection remains ON.";
             if (overrideCard) {
               overrideCard.classList.remove("shake");
               void overrideCard.offsetWidth;
@@ -3008,37 +3045,32 @@
         });
       }
 
+      const DEMO_DEMO_ACCOUNTS = [
+        { name: "Navadeep Chandanam", email: "navadeep.chandanam@company.com", password: "inspector123", role: "inspector" },
+        { name: "Roshini Maidam", email: "roshini.maidam@company.com", password: "roshini123", role: "user" },
+        { name: "Tarvani Nandini", email: "tarvani.nandini@company.com", password: "tarvani123", role: "user" },
+        { name: "Joginipelly Akshith", email: "joginipelly.akshith@company.com", password: "akshith123", role: "user" },
+        { name: "Navadeep Vandanapu", email: "navadeep.vandanapu@company.com", password: "vandanapu123", role: "user" }
+      ];
       function renderLoginCreds() {
         if (!loginCredsList) return;
         loginCredsList.innerHTML = "";
-        getAllAccounts().filter((a) => a.role !== "inspector").forEach((acct) => {
+        DEMO_DEMO_ACCOUNTS.forEach((acct) => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "cred-row";
           const left = document.createElement("span");
-          left.innerHTML = `<strong>${acct.name}</strong><br><span style="color:rgba(255,255,255,0.52);font-family:var(--mono);font-size:10.5px;">${acct.email} · display-only</span>`;
+          left.innerHTML = `<strong>${acct.name}</strong><br><span style="color:rgba(255,255,255,0.52);font-family:var(--mono);font-size:10.5px;">${acct.email}</span>`;
           const badge = document.createElement("span");
-          const denied = getUserPolicy(acct.session_id).chatDenied;
-          badge.className = "cred-badge user";
-          badge.textContent = denied ? "Denied (UI)" : "Demo User";
-          if (denied) {
-            badge.style.color = "#ff5b52";
-            badge.style.background = "rgba(255, 59, 48, 0.16)";
-            badge.style.borderColor = "rgba(255, 69, 58, 0.48)";
-          }
+          badge.className = "cred-badge " + acct.role;
+          badge.textContent = acct.role === "inspector" ? "Inspector" : "User";
           btn.appendChild(left);
           btn.appendChild(badge);
           btn.addEventListener("click", () => {
-            if (denied) {
-              if (loginError) loginError.textContent = "Profile marked suspended in browser UI settings.";
-              return;
-            }
-            adminKey = "";
-            currentUser = acct;
-            saveSession(acct);
-            applyRole("user");
-            resetChat();
-            hideLoginModal();
+            const emailEl = document.getElementById("login-email");
+            if (emailEl) emailEl.value = acct.email;
+            if (loginPassword) loginPassword.value = acct.password;
+            if (loginError) loginError.textContent = "";
           });
           loginCredsList.appendChild(btn);
         });
@@ -3048,35 +3080,66 @@
       if (loginForm) {
         loginForm.addEventListener("submit", async (ev) => {
           ev.preventDefault();
-          const enteredKey = loginPassword ? loginPassword.value : "";
-          const ok = await verifyAdminKeyOnServer(enteredKey);
-          if (!ok) {
-            if (loginError) loginError.textContent = "Invalid server admin key.";
-            if (loginForm) {
+          const emailInput = document.getElementById("login-email");
+          const emailVal = emailInput ? emailInput.value.trim() : "";
+          const passVal = loginPassword ? loginPassword.value : "";
+          if (loginError) loginError.textContent = "";
+          try {
+            const res = await fetch("/api/auth/login", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ email: emailVal, password: passVal, use_cookie: true })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              if (loginError) loginError.textContent = data.error || "Invalid email or password.";
               loginForm.classList.remove("shake");
               void loginForm.offsetWidth;
               loginForm.classList.add("shake");
+              return;
             }
-            return;
+            try { localStorage.setItem("wardenAuthToken", data.token); } catch {}
+            if (data.user.role === "inspector") {
+              window.location.href = "/viewer";
+              return;
+            }
+            currentUser = {
+              session_id: data.user.id,
+              name: data.user.name,
+              initials: data.user.initials || "U",
+              email: data.user.email,
+              role: data.user.role,
+              dept: data.user.dept || ""
+            };
+            if (loginPassword) loginPassword.value = "";
+            applyRole(data.user.role);
+            resetChat();
+            hideLoginModal();
+          } catch (err) {
+            if (loginError) loginError.textContent = "Could not connect to login server.";
           }
-          adminKey = enteredKey;
-          if (loginPassword) loginPassword.value = "";
-          currentUser = INSPECTOR_ACCOUNT;
-          saveSession(null);
-          applyRole("inspector");
-          resetChat();
-          hideLoginModal();
         });
       }
 
       if (signoutBtn) {
-        signoutBtn.addEventListener("click", () => {
+        signoutBtn.addEventListener("click", async () => {
+          try {
+            const tok = localStorage.getItem("wardenAuthToken");
+            await fetch("/api/auth/logout", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: tok ? { "Authorization": "Bearer " + tok } : {}
+            });
+          } catch {}
           adminKey = "";
           currentUser = null;
+          try { localStorage.removeItem("wardenAuthToken"); } catch {}
           saveSession(null);
           resetChat();
           if (profilePopover) profilePopover.hidden = true;
           if (profileBtn) profileBtn.setAttribute("aria-expanded", "false");
+          const emailEl = document.getElementById("login-email");
+          if (emailEl) emailEl.value = "";
           if (loginPassword) loginPassword.value = "";
           showLoginModal();
         });
@@ -3135,21 +3198,37 @@
       });
 
       setProtected(true);
-      currentUser = loadSession();
-      if (currentUser && currentUser.role !== "inspector") {
-        if (getUserPolicy(currentUser.session_id).chatDenied) {
-          currentUser = null;
-          saveSession(null);
-          showLoginModal();
-          if (loginError) loginError.textContent = "Profile marked suspended in browser UI settings.";
-        } else {
-          applyRole("user");
+      (async function bootUnifiedAuth() {
+        let tok = "";
+        try { tok = localStorage.getItem("wardenAuthToken") || ""; } catch {}
+        try {
+          const headers = tok ? { "Authorization": "Bearer " + tok } : {};
+          const res = await fetch("/api/auth/me", {
+            credentials: "same-origin",
+            headers
+          });
+          if (!res.ok) throw new Error("expired");
+          const data = await res.json();
+          if (data.user.role === "inspector") {
+            window.location.href = "/viewer";
+            return;
+          }
+          currentUser = {
+            session_id: data.user.id,
+            name: data.user.name,
+            initials: data.user.initials || "U",
+            email: data.user.email,
+            role: data.user.role,
+            dept: data.user.dept || ""
+          };
+          applyRole(data.user.role);
           hideLoginModal();
+        } catch {
+          try { localStorage.removeItem("wardenAuthToken"); } catch {}
+          currentUser = null;
+          showLoginModal();
         }
-      } else {
-        currentUser = null;
-        showLoginModal();
-      }
+      })();
       renderScenarios();
       refreshInputHints();
       renderIdlePipeline();

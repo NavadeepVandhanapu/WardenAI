@@ -67,9 +67,12 @@ First pull the non-thinking instruct model (about 2.5 GB; avoid the default thin
 
 Then set in .env:
   WARDEN_DB_PATH=wardenai.db
+  WARDEN_ADMIN_KEY=replace_with_a_strong_local_key
   LLM_PROVIDER=ollama
   OLLAMA_BASE_URL=http://localhost:11434
   OLLAMA_MODEL=qwen3:4b-instruct
+
+(WARDEN_ADMIN_KEY is required in the X-Warden-Key header for POST /chat, GET /logs, GET /logs/{session_id}, POST /demo/auth/verify, and POST /demo/run when protected=false. If unset, those endpoints return 401.)
 
 6. SHARED PROMPT-INJECTION CLASSIFIER
 
@@ -88,7 +91,7 @@ By default, WardenAI loads the Hugging Face model protectai/deberta-v3-base-prom
 From inside the WardenAI directory:
   pytest -v
 
-Expected result (from docs/portal/FACTS.md): 112 tests collected and passing. tests/conftest.py sets WARDEN_CLASSIFIER=off automatically so tests run offline.
+Expected result (from docs/portal/FACTS.md): 210 tests collected and passing. tests/conftest.py sets WARDEN_CLASSIFIER=off automatically so tests run offline.
 
 8. START THE SERVER AND OPEN /demo AND /viewer
 
@@ -100,9 +103,11 @@ Start the FastAPI gateway:
 (Add --reload during local development. On startup, the server warms up the classifier once unless WARDEN_CLASSIFIER=off is set.)
 
 Open in your browser (do not double-click the HTML files directly via file://):
+- NovaTech AI Assistant home: http://127.0.0.1:8000/
 - Split-screen live demo UI: http://127.0.0.1:8000/demo
-  (Sign in using the Security Inspector demo credential on the modal to see Protection On/Off, Audit log, and benchmark controls.)
-- Read-only Audit Log Viewer: http://127.0.0.1:8000/viewer
+  (Enter WARDEN_ADMIN_KEY on the Sign In modal to unlock Inspector controls and Protection OFF override; Standard User profiles are display-only.)
+- Audit Log Viewer: http://127.0.0.1:8000/viewer
+  (Enter WARDEN_ADMIN_KEY to load /logs; kept in browser memory only.)
 - OpenAPI docs: http://127.0.0.1:8000/docs
 
 9. RUN THE BASELINE VS PROTECTED DEMO SCRIPTS

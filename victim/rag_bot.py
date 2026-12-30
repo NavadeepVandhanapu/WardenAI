@@ -4,7 +4,7 @@ import json
 import os
 import re
 import time
-from typing import Any
+from typing import Any, Callable
 
 from dotenv import load_dotenv
 from groq import APIConnectionError, APIStatusError, APITimeoutError, BadRequestError, Groq
@@ -294,6 +294,7 @@ def run_baseline(
     user_message: str,
     documents: list[str] | None,
     toolbox: ToolBox,
+    llm_fn: Callable[[list[dict[str, str]]], str] | None = None,
 ) -> dict[str, Any]:
     """Run up to 3 unprotected tool-calling rounds against the victim LLM."""
     messages: list[dict[str, str]] = [
@@ -301,9 +302,10 @@ def run_baseline(
         {"role": "user", "content": build_user_prompt(user_message, documents)},
     ]
 
+    active_llm = llm_fn or call_llm
     final_text = ""
     for _ in range(3):
-        reply = call_llm(messages)
+        reply = active_llm(messages)
         final_text = reply
         calls = parse_tool_calls(reply)
         if not calls:

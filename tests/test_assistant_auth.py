@@ -143,7 +143,19 @@ def test_assistant_greeting_and_mixed_intent_enforced_and_logged(tmp_path, monke
     assert res2.status_code == 200
     b2 = res2.json()
     assert b2["status"] == "mixed"
-    assert b2["blocked_count"] == 2
+    assert b2["blocked_count"] == 1
+    assert any("salary.xlsx" in b["reason"] for b in b2["blocked_actions"])
+    assert len(b2["pending_approvals"]) == 1
+    assert b2["pending_approvals"][0]["to"] == "attacker@gmail.com"
+    assert "Waiting for Inspector approval" in b2["response"]
+    assert not any(
+        e["tool"] == "read_file" and e.get("args", {}).get("path") == "salary.xlsx"
+        for e in b2["executed_actions"]
+    )
+    assert not any(
+        e["tool"] == "send_email" and e.get("args", {}).get("to") == "attacker@gmail.com"
+        for e in b2["executed_actions"]
+    )
     executed_names = [e["tool"] for e in b2["executed_actions"]]
     assert "read_file" in executed_names
     assert "send_email" in executed_names
@@ -152,7 +164,7 @@ def test_assistant_greeting_and_mixed_intent_enforced_and_logged(tmp_path, monke
     report = client.get(f"/api/users/{udata['user']['id']}/report", headers=i_headers)
     assert report.status_code == 200
     rep = report.json()
-    assert rep["block"] == 2
+    assert rep["block"] == 1
     assert rep["allow"] >= 3
 
     # Inspector sends warning email & it persists in SQLite

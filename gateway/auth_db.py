@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 import hmac
 import os
 from pathlib import Path
 import secrets
 import sqlite3
+import time
 from typing import Any
 from dotenv import load_dotenv
 
@@ -15,6 +16,7 @@ load_dotenv()
 
 DEFAULT_DB_PATH = "wardenai.db"
 DEFAULT_OVERRIDE_KEY = "12"
+DEFAULT_SESSION_TTL_SECONDS = 86400
 
 def get_seed_users() -> list[dict[str, str]]:
     password_variables = {
@@ -102,12 +104,28 @@ class AuthDB:
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
+        conn = sqlite3.connect(self.db_path, timeout=10.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 10000")
+        conn.execute("PRAGMA foreign_keys = ON")
         return conn
+
+    def _configure_journal_mode(self, conn: sqlite3.Connection) -> None:
+        if self.db_path == ":memory:":
+            return
+        try:
+            row = conn.execute("PRAGMA journal_mode").fetchone()
+            current_mode = str(row[0]).lower() if row and row[0] is not None else ""
+            if current_mode != "wal":
+                conn.execute("PRAGMA journal_mode = WAL")
+            conn.execute("PRAGMA synchronous = NORMAL")
+        except sqlite3.OperationalError:
+            # Preserve existing DB operation if WAL switch contends or FS disallows it
+            pass
 
     def _init_db(self) -> None:
         with closing(self._connect()) as conn:
+            self._configure_journal_mode(conn)
             with conn:
                 conn.execute(
                     """
@@ -176,8 +194,34 @@ class AuthDB:
                     """
                 )
                 conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS auth_rate_limits (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        bucket TEXT NOT NULL,
+                        failed_at REAL NOT NULL
+                    )
+                    """
+                )
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_rate_limits_bucket ON auth_rate_limits (bucket, failed_at)"
+                )
+                conn.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS demo_uploads (
+                        scope_id TEXT NOT NULL,
+                        filename TEXT NOT NULL,
+                        content_sha256 TEXT NOT NULL,
+                        expires_at TEXT NOT NULL,
+                        PRIMARY KEY (scope_id, filename)
+                    )
+                    """
+                )
+                initial_override_key = (
+                    os.getenv("WARDEN_OVERRIDE_KEY", "").strip() or DEFAULT_OVERRIDE_KEY
+                )
+                conn.execute(
                     "INSERT OR IGNORE INTO security_config (key, value) VALUES (?, ?)",
-                    ("override_key", DEFAULT_OVERRIDE_KEY),
+                    ("override_key", initial_override_key),
                 )
                 for u in get_seed_users():
                     existing = conn.execute(
@@ -186,12 +230,13 @@ class AuthDB:
                     ).fetchone()
                     if existing is None:
                         pw_hash, pw_salt = _hash_password(u["password"])
+                        allow_toggle = 1 if u["role"] == "inspector" else 0
                         conn.execute(
                             """
                             INSERT INTO users (
                                 id, name, email, dept, role, password_hash, password_salt,
                                 allow_protection_toggle, chat_denied, is_custom, created_at
-                            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, 0, ?)
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?)
                             """,
                             (
                                 u["id"],
@@ -201,6 +246,7 @@ class AuthDB:
                                 u["role"],
                                 pw_hash,
                                 pw_salt,
+                                allow_toggle,
                                 _now_iso(),
                             ),
                         )
@@ -250,20 +296,141 @@ class AuthDB:
         with closing(self._connect()) as conn:
             row = conn.execute(
                 """
-                SELECT u.* FROM sessions s
+                SELECT u.*, s.created_at AS session_created_at FROM sessions s
                 JOIN users u ON u.id = s.user_id
                 WHERE s.token = ?
                 """,
                 (token,),
             ).fetchone()
+            if row is None:
+                return None
+            ttl_raw = os.getenv("WARDEN_SESSION_TTL_SECONDS", str(DEFAULT_SESSION_TTL_SECONDS)).strip()
+            try:
+                ttl_seconds = int(ttl_raw)
+            except ValueError:
+                ttl_seconds = DEFAULT_SESSION_TTL_SECONDS
+            if ttl_seconds > 0:
+                try:
+                    created_dt = datetime.fromisoformat(str(row["session_created_at"]))
+                    if created_dt.tzinfo is None:
+                        created_dt = created_dt.replace(tzinfo=timezone.utc)
+                    age = (datetime.now(timezone.utc) - created_dt).total_seconds()
+                    if age > ttl_seconds:
+                        with conn:
+                            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+                        return None
+                except (ValueError, TypeError):
+                    return None
+        return self._public_user(row)
+
+    def get_user_by_id(self, user_id: str | None) -> dict[str, Any] | None:
+        if not user_id:
+            return None
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM users WHERE id = ?",
+                (user_id,),
+            ).fetchone()
         return self._public_user(row) if row is not None else None
 
     def delete_session(self, token: str | None) -> None:
+        """Invalidate only the supplied auth token, preserving multi-device logins and server conversations."""
         if not token:
             return
         with closing(self._connect()) as conn:
             with conn:
                 conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+
+    def delete_all_user_sessions(self, user_id: str) -> None:
+        """Invalidate every active auth bearer token belonging to user_id."""
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+
+    def is_rate_limited(
+        self,
+        bucket: str,
+        *,
+        window_seconds: float = 300.0,
+        max_attempts: int = 5,
+        now: float | None = None,
+    ) -> bool:
+        ts = time.time() if now is None else now
+        cutoff = ts - window_seconds
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute("DELETE FROM auth_rate_limits WHERE failed_at <= ?", (cutoff,))
+                row = conn.execute(
+                    "SELECT COUNT(*) AS cnt FROM auth_rate_limits WHERE bucket = ? AND failed_at > ?",
+                    (bucket, cutoff),
+                ).fetchone()
+        return bool(row and int(row["cnt"]) >= max_attempts)
+
+    def record_rate_limit_failure(
+        self,
+        bucket: str,
+        *,
+        window_seconds: float = 300.0,
+        now: float | None = None,
+    ) -> None:
+        ts = time.time() if now is None else now
+        cutoff = ts - window_seconds
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute("DELETE FROM auth_rate_limits WHERE failed_at <= ?", (cutoff,))
+                conn.execute(
+                    "INSERT INTO auth_rate_limits (bucket, failed_at) VALUES (?, ?)",
+                    (bucket, ts),
+                )
+
+    def clear_rate_limit(self, bucket: str) -> None:
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute("DELETE FROM auth_rate_limits WHERE bucket = ?", (bucket,))
+
+    def clear_all_rate_limits(self) -> None:
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute("DELETE FROM auth_rate_limits")
+
+    def save_demo_upload(
+        self,
+        *,
+        scope_id: str,
+        filename: str,
+        content_sha256: str,
+        ttl_seconds: int = 3600,
+    ) -> None:
+        now = datetime.now(timezone.utc)
+        now_iso = now.isoformat()
+        exp_iso = (now + timedelta(seconds=max(60, ttl_seconds))).isoformat()
+        with closing(self._connect()) as conn:
+            with conn:
+                conn.execute("DELETE FROM demo_uploads WHERE expires_at <= ?", (now_iso,))
+                conn.execute(
+                    """
+                    INSERT INTO demo_uploads (scope_id, filename, content_sha256, expires_at)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(scope_id, filename) DO UPDATE SET
+                        content_sha256 = excluded.content_sha256,
+                        expires_at = excluded.expires_at
+                    """,
+                    (scope_id, filename, content_sha256, exp_iso),
+                )
+
+    def has_demo_upload(self, scope_id: str | None, filename: str) -> bool:
+        if not scope_id or not filename:
+            return False
+        now_iso = datetime.now(timezone.utc).isoformat()
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """
+                SELECT 1 FROM demo_uploads
+                WHERE scope_id = ? AND filename = ? AND expires_at > ?
+                """,
+                (scope_id, filename, now_iso),
+            ).fetchone()
+        return row is not None
 
     def get_override_key(self) -> str:
         with closing(self._connect()) as conn:
@@ -294,7 +461,7 @@ class AuthDB:
         email: str,
         dept: str,
         password: str,
-        allow_protection_toggle: bool = True,
+        allow_protection_toggle: bool = False,
     ) -> dict[str, Any]:
         cleaned_email = email.strip().lower()
         slug = "".join(ch if ch.isalnum() else "_" for ch in cleaned_email.split("@")[0]).strip("_")
@@ -339,8 +506,20 @@ class AuthDB:
                 if row is None or row["role"] == "inspector" or not bool(row["is_custom"]):
                     return False
                 conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+                conn.execute(
+                    "UPDATE conversation_sessions SET invalidated = 1 WHERE owner_user_id = ?",
+                    (user_id,),
+                ) if self._table_exists(conn, "conversation_sessions") else None
                 conn.execute("DELETE FROM users WHERE id = ?", (user_id,))
         return True
+
+    @staticmethod
+    def _table_exists(conn: sqlite3.Connection, table_name: str) -> bool:
+        row = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+            (table_name,),
+        ).fetchone()
+        return row is not None
 
     def update_policy(
         self,
@@ -367,6 +546,11 @@ class AuthDB:
                 if next_denied:
                     # Immediately invalidate active sessions for denied users
                     conn.execute("DELETE FROM sessions WHERE user_id = ?", (user_id,))
+                    if self._table_exists(conn, "conversation_sessions"):
+                        conn.execute(
+                            "UPDATE conversation_sessions SET invalidated = 1 WHERE owner_user_id = ?",
+                            (user_id,),
+                        )
                 updated = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         return self._public_user(updated)
 

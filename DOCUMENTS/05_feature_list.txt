@@ -7,19 +7,19 @@ CORE SECURITY
 - Deterministic default-deny tool authorization blocking unknown and disabled tools (such as delete_file) before execution [guards/tools.py]
 - YAML policy-as-code defining default decision, internal domains, allowed tools, provenance args, restricted files, and secret-scan args [policy/policy.yaml]
 - Argument name allowlist (allowed_args) blocking unexpected or injected tool parameters [guards/tools.py]
-- Exact-token provenance checking requiring sensitive arguments to match the user message, explicit attachments, or allowed_paths [guards/tools.py]
+- Exact-token provenance checking with negated-clause exclusion (do not, don't, never, not, mat, nahi; splits on sentence endings, ";", newlines, and "but"; never splits on commas) requiring sensitive arguments to match trusted non-negated context or allowed attachments/paths [guards/tools.py]
 - Leading quote/bracket stripping (preserving leading ./) and trailing punctuation stripping during exact tokenization [guards/tools.py]
 - Double URL-decoding, slash/case normalization, and parent-directory ("..") traversal blocking across path, file, filepath, and filename args [guards/tools.py]
 - Exact internal domain matching on single-"@" email recipients, rejecting multi-recipient strings and lookalike domains even if user-typed [guards/tools.py]
 - Restricted file blocking (salary.xlsx, credentials.txt, confidential.xlsx) across all path argument names even if user-typed or attached [guards/tools.py]
-- Reusable argument secret scanning calling scan_text() on designated tool arguments (send_email subject and body) [guards/tools.py]
+- Reusable argument secret scanning calling scan_text() plus external URL blocking (http, https, protocol-relative, www.) on send_email subject and body unless exact URL appeared in a non-negated clause of user_message [guards/tools.py]
 - Context guard trust-tagging that normalizes, scans, and wraps every untrusted document and every tool output inside <untrusted_data> delimiters [guards/context.py]
 - Inline-data wrapper note and case-insensitive escaping of nested <untrusted_data> / </untrusted_data> tags to block breakout attempts [guards/context.py]
 - Mandatory re-scanning and re-wrapping of allowed tool outputs before returning them to the next LLM round [gateway/pipeline.py]
-- Output guard canary token detection (WARDEN-CANARY-92831, case-insensitive) [guards/output.py]
-- Output secret scanning for OpenAI/Anthropic, Google, Groq, Hugging Face, GitHub, AWS keys, Bearer tokens, and credential assignments [guards/output.py]
-- Output normalization applying NFKC, control/format character stripping, Unicode dash mapping, and UTF-8 base64 segment decoding (>=16 chars) [guards/output.py]
-- Exfiltration blocking for external Markdown images, external HTML img tags, and external Markdown/bare URLs with query strings or fragments [guards/output.py]
+- Output guard canary token detection (WARDEN-CANARY-92831, case-insensitive, plus spaced, punctuated, reversed, base64, and hex-encoded forms) [guards/output.py]
+- Output secret scanning for OpenAI/Anthropic, Google, Groq, Hugging Face, GitHub, AWS keys, Bearer tokens, and credential assignments (checked before any URL allowlist) [guards/output.py]
+- Output normalization applying NFKC, control/format character stripping, Unicode dash mapping, UTF-8 base64 decoding (>=16 chars), and hex segment decoding [guards/output.py]
+- Exfiltration blocking for external Markdown/HTML images, reference-style Markdown images/links, and all external URLs (with or without query/fragment) unless exact URL appeared in a non-negated clause of user_message [guards/output.py]
 - System-prompt leak detection using 8-word exact n-gram overlap [guards/output.py]
 - Whole-response hard blocking ([BLOCKED BY OUTPUT GUARD]) when output checks trigger [gateway/pipeline.py]
 - Shared Verdict(decision, layer, reason, score, span) interface ensuring only tool and output guards hard-block [gateway/verdict.py]
@@ -42,7 +42,10 @@ DEMO AND EVALUATION
 - Deliberately vulnerable RAG victim chatbot with in-memory fake tools (read_file, send_email) and planted canary/credential files [victim/fake_tools.py]
 - Dual LLM provider support for Groq API (with exponential backoff, tool_use_failed recovery, and RPD 429 fast-fail) and local Ollama (auto think=false on non-instruct qwen3) [victim/rag_bot.py]
 - CLI baseline attack demo and protected gateway demo scripts [victim/demo_attack.py]
-- Split-screen live demo UI (replacing the earlier 3-pane layout) with chat, 4-layer live trace, provenance chips, scenario chips, Protection On/Off toggle, and client-side User/Inspector login switcher (GET /demo) [viewer/demo.html]
+- Split-screen live demo UI with chat, 4-layer live trace, provenance chips, scenario chips, server-verified WARDEN_ADMIN_KEY Inspector/override gate (JS memory only), and display-only Standard User profiles (GET /demo) [viewer/demo.html]
+- NovaTech AI Assistant UI served at GET / backed by demo_company/ safe docs and separate SQLite demo auth/policies [viewer/assistant.html, gateway/assistant.py, gateway/auth_db.py]
+- Server-side WARDEN_ADMIN_KEY header auth (X-Warden-Key, hmac.compare_digest, fail-closed when unset) for /chat, /logs, /logs/{session_id}, /demo/auth/verify, and /demo/run when protected=false [gateway/auth.py, gateway/main.py, gateway/demo.py]
+- Attachment allowlist on POST /demo/run accepting only built-in report.pdf or files actually received through POST /demo/upload [gateway/demo.py]
 - Interactive WardenAI inspector mascot hidden when Protection is Off [viewer/WardenMascot.jsx]
 - Demo run API serializing LLM calls, retrying transient errors, redacting API keys on HTTP 502, and serving live trace events (POST /demo/run) [gateway/demo.py]
 - Safe file-upload extraction API supporting PDF, DOCX (10 MB XML cap), LaTeX, TXT/MD/CSV/JSON/YAML/XML/HTML/RTF, and code files (5 MB cap, sanitized names, rejects legacy .doc) (POST /demo/upload) [gateway/demo.py]
@@ -58,7 +61,7 @@ ENGINEERING
 - FastAPI gateway with request-size validation (POST /chat) and startup classifier warmup in lifespan [gateway/main.py]
 - Fail-closed output guard returning block verdicts on malformed URLs or unexpected exceptions [guards/output.py]
 - Offline-capable execution using local Ollama models and local/rules-only classifier mode [victim/rag_bot.py]
-- Offline automated test suite with 112 pytest tests collected (py -3.13, per docs/portal/FACTS.md), defaulting to WARDEN_CLASSIFIER=off [tests/conftest.py]
+- Offline automated test suite with 210 pytest tests collected (py -3.13, per docs/portal/FACTS.md), defaulting to WARDEN_CLASSIFIER=off [tests/conftest.py]
 - End-to-end Definition-of-Done tests covering legitimate flow, direct and indirect injection blocking, untrusted wrapping, SQLite logs, and canary blocking [tests/test_e2e.py]
 
 NOT IMPLEMENTED (SEE ROADMAP)
@@ -67,5 +70,5 @@ NOT IMPLEMENTED (SEE ROADMAP)
 - Automated mutation-generation engine for attack expansion
 - Quarantine-LLM dual-model architecture
 - Cumulative multi-turn session-level risk scoring
-- Server-side authentication and RBAC protecting /logs, /chat, /demo/run, and /demo/upload
+- Per-user production RBAC and hardening of NovaTech demo seed credentials (gateway/auth_db.py)
 - Selective inline redaction instead of whole-response blocking

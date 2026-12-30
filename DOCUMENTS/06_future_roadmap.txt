@@ -7,9 +7,9 @@ Items below are grouped by priority rather than dates or commitments. Items mark
 
 NOW (POST-HACKATHON HARDENING)
 
-- Server-side authentication and role-based access control: protects /chat, /logs, /demo/run, and /demo/upload with real backend authorization instead of the client-side login switcher used in the demo UI.
+- Production multi-user RBAC and auth hardening: replaces single shared WARDEN_ADMIN_KEY header auth and NovaTech demo seed accounts (gateway/auth_db.py) with per-user server-side accounts, rate limiting, and session expiry across every endpoint (including /demo/upload and browser chatDenied state).
 - Per-argument typed policies and schema validation: enforces strict data types, regex formats, length caps, and value constraints per tool parameter so unexpected or malformed arguments cannot slip past allowlists.
-- Provenance that understands negation: distinguishes "email alice@company.com" from "do not email alice@company.com" so negated mentions in a user message cannot accidentally authorize a blocked action.
+- Broader negation and intent-aware provenance: expands Round 2 clause-level negation (do not, don't, never, not, mat, nahi) to handle verbs like avoid/except/skip, native Indic scripts, and nuanced phrasing without blocking legitimate requests such as "Don't forget to read report.pdf".
 - Subdomain and partner-domain policy support: allows explicit wildcards or approved partner domain lists in policy.yaml so legitimate internal subdomains and external workflows work without lowering protection against lookalike domains.
 - Larger independent attack sets and public-suite benchmarks (AgentDojo-style): replaces small team-authored and AI-reviewed sets with independent blind red-team suites and public benchmarks so risk reduction estimates carry tighter statistical bounds.
 - Multilingual classifier evaluation (Indic scripts and token-based chunking): measures recall and false positives across native Devanagari, Telugu, and code-mixed inputs while chunking on tokenizer limits rather than fixed character counts to avoid splitting malicious spans across boundaries.

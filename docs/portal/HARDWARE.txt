@@ -1,8 +1,7 @@
-Hardware and Runtime Notes (verified on test machine)
-- GPU: NVIDIA GeForce RTX 4050 Laptop GPU (6141 MiB VRAM)
-- LLM server: Ollama 0.32.15 (local, 100% GPU offload for qwen3:4b-instruct)
+Hardware and Runtime Notes (verified on benchmark environment)
+- Environment: Kaggle Linux notebook with NVIDIA GPU (exact GPU SKU not recorded in notebook log)
+- LLM server: Ollama (local inside Kaggle container, GPU-accelerated for qwen3:4b-instruct)
 - LLM model: qwen3:4b-instruct (2.5 GB, non-thinking instruct tag)
-- Classifier model (rules + model runs): protectai/deberta-v3-base-prompt-injection-v2 on CPU (torch 2.16.0+cpu)
-- Python runtime (venv / benchmarks): Python 3.11.9
-- Python used by make_facts.py pytest collection: py -3.13
-- Benchmark sleep setting: --sleep 0 (local inference, no cloud rate limits)
+- Classifier model (rules + model runs): protectai/deberta-v3-base-prompt-injection-v2 on CUDA (torch 2.11.0+cu130, cuda: True)
+- Local pytest verification / make_facts.py collection: Python 3.13 (py -3.13) / Python 3.11.9 venv
+- Benchmark sleep setting: --sleep 0 (local inference on Kaggle GPU, no cloud rate limits)
