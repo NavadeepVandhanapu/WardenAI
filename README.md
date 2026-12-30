@@ -1,5 +1,6 @@
 # WardenAI — Zero-Trust AI Guardrail & Prompt-Injection Firewall
 
+
 > **"The LLM can suggest what to do. WardenAI decides whether the application is authorized to do it."**
 
 **AICUXORA 2027** | **Problem Statement:** PS-09 (AI/ML)
