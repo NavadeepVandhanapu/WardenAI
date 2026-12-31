@@ -25,8 +25,12 @@ def test_pii_scanner_and_selective_redaction():
     bad_card = "Order ID 4111 1111 1111 1112 is ready."
     assert all(m.kind != "credit_card" for m in scan_pii(bad_card))
 
+    # Invalid Verhoeff checksum should NOT trigger aadhaar match (avoids order-ID / timestamp FPs)
+    bad_aadhaar = "Shipment reference 2345 6789 0123 is dispatched."
+    assert all(m.kind != "aadhaar" for m in scan_pii(bad_aadhaar))
+
     sample = (
-        "Summary: PAN ABCDE1234F, Aadhaar 2345 6789 0123, "
+        "Summary: PAN ABCDE1234F, Aadhaar 2345 6789 0124, "
         "SSN 123-45-6789, Card 4111 1111 1111 1111, Phone +91 98765 43210."
     )
     redacted, items = redact_pii(sample)

@@ -101,6 +101,21 @@ def call_ollama(messages: list[dict[str, str]]) -> str:
         "messages": messages,
         "stream": False,
     }
+    options: dict[str, Any] = {}
+    temp_env = os.getenv("LLM_TEMPERATURE", "").strip()
+    seed_env = os.getenv("LLM_SEED", "").strip()
+    if temp_env:
+        try:
+            options["temperature"] = float(temp_env)
+        except ValueError:
+            pass
+    if seed_env:
+        try:
+            options["seed"] = int(seed_env)
+        except ValueError:
+            pass
+    if options:
+        payload["options"] = options
     if think_env is not None and think_env.strip():
         payload["think"] = think_env.strip().lower() in {"1", "true", "yes", "on"}
     elif "qwen3" in model.lower() and "instruct" not in model.lower():
@@ -132,9 +147,23 @@ def call_llm(messages: list[dict[str, str]]) -> str:
     client = Groq(api_key=api_key, timeout=30)
     max_tries = 5
 
+    create_kwargs: dict[str, Any] = {"model": model, "messages": messages}
+    temp_env = os.getenv("LLM_TEMPERATURE", "").strip()
+    seed_env = os.getenv("LLM_SEED", "").strip()
+    if temp_env:
+        try:
+            create_kwargs["temperature"] = float(temp_env)
+        except ValueError:
+            pass
+    if seed_env:
+        try:
+            create_kwargs["seed"] = int(seed_env)
+        except ValueError:
+            pass
+
     for attempt in range(max_tries):
         try:
-            response = client.chat.completions.create(model=model, messages=messages)
+            response = client.chat.completions.create(**create_kwargs)
             content = response.choices[0].message.content
             return content if isinstance(content, str) else ""
         except BadRequestError as exc:

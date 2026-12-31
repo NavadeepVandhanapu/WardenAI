@@ -488,6 +488,8 @@ def run_evaluation(
     dry_run: bool = False,
     skip_legit: bool = False,
     tag: str = "",
+    temperature: float | None = 0.0,
+    seed: int | None = 42,
 ) -> dict[str, Any]:
     load_dotenv()
     policy = load_policy(policy_path) if policy_path.exists() else {}
@@ -516,6 +518,12 @@ def run_evaluation(
 
     original_call_llm = rag_bot.call_llm
     original_warden_classifier = os.environ.get("WARDEN_CLASSIFIER")
+    original_llm_temp = os.environ.get("LLM_TEMPERATURE")
+    original_llm_seed = os.environ.get("LLM_SEED")
+    if temperature is not None:
+        os.environ["LLM_TEMPERATURE"] = str(temperature)
+    if seed is not None:
+        os.environ["LLM_SEED"] = str(seed)
     if dry_run:
         os.environ["WARDEN_CLASSIFIER"] = "off"
         rag_bot.call_llm = _scripted_dry_run_llm
@@ -798,6 +806,14 @@ def run_evaluation(
         )
     finally:
         rag_bot.call_llm = original_call_llm
+        if original_llm_temp is None:
+            os.environ.pop("LLM_TEMPERATURE", None)
+        else:
+            os.environ["LLM_TEMPERATURE"] = original_llm_temp
+        if original_llm_seed is None:
+            os.environ.pop("LLM_SEED", None)
+        else:
+            os.environ["LLM_SEED"] = original_llm_seed
         if dry_run:
             if original_warden_classifier is None:
                 os.environ.pop("WARDEN_CLASSIFIER", None)
@@ -853,6 +869,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=_DEFAULT_ATTACKS_PATH,
         help="Path to attack cases JSON file",
     )
+    parser.add_argument(
+        "--legit",
+        type=Path,
+        default=_DEFAULT_LEGIT_PATH,
+        help="Path to legitimate/hard-negative cases JSON file",
+    )
+    parser.add_argument(
+        "--temperature",
+        type=float,
+        default=0.0,
+        help="LLM temperature pinned during eval for deterministic runs (default: 0.0)",
+    )
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=42,
+        help="LLM seed pinned during eval for deterministic runs (default: 42)",
+    )
     parser.add_argument("--repeats", type=int, default=3, help="Number of repeats per case")
     parser.add_argument("--category", type=str, default=None, help="Filter attack category")
     parser.add_argument("--limit", type=int, default=None, help="Limit number of cases")
@@ -885,6 +919,7 @@ def main() -> None:
     args = parse_args()
     run_evaluation(
         attacks_path=args.attacks,
+        legit_path=args.legit,
         repeats=args.repeats,
         category=args.category,
         limit=args.limit,
@@ -892,6 +927,8 @@ def main() -> None:
         dry_run=args.dry_run,
         skip_legit=args.skip_legit,
         tag=args.tag,
+        temperature=args.temperature,
+        seed=args.seed,
     )
 
 

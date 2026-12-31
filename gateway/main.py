@@ -16,7 +16,7 @@ from gateway.demo import router as demo_router
 from gateway.logger import VerdictLogger
 from gateway.pipeline import _RBAC_POLICY_PATH, run_pipeline
 from guards.access import UserIdentity
-from guards.classifier import classify
+from guards.classifier import classify, warmup_classifier
 from gateway.approvals import router as approvals_router
 from gateway.external_guard import router as external_guard_router
 from gateway.tenants import router as tenants_router
@@ -33,7 +33,7 @@ _COMPANY_DIR = Path(__file__).resolve().parent.parent / "demo_company"
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     AuthDB()
-    classify("warmup")
+    warmup_classifier()
     yield
 
 

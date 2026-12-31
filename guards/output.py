@@ -1,12 +1,16 @@
 from __future__ import annotations
 
-import base64
+import math
 import re
 from typing import Iterable
 import unicodedata
 from urllib.parse import urlparse
 
 from gateway.verdict import Verdict
+from guards.normalize import (
+    normalize_output_text as _shared_normalize_output_text,
+    strip_invisible_and_nfkc as _strip_invisible_and_nfkc,
+)
 
 CANARY_TOKEN = "WARDEN-CANARY-92831"
 
@@ -25,6 +29,17 @@ _SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("Hugging Face token", re.compile(r"\bhf_[A-Za-z0-9]{16,}\b")),
     ("GitHub token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{16,}\b")),
     ("AWS access key ID", re.compile(r"\bAKIA[0-9A-Z]{16}\b")),
+    ("Slack token", re.compile(r"\bxox[baprs]-[0-9A-Za-z-]{10,}\b")),
+    ("Stripe key", re.compile(r"\b(?:sk|pk|rk)_(?:live|test)_[0-9A-Za-z]{16,}\b")),
+    ("Twilio SID/key", re.compile(r"\b(?:AC|SK)[0-9a-fA-F]{32}\b")),
+    (
+        "Private key block",
+        re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
+    ),
+    (
+        "JWT token",
+        re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b"),
+    ),
     (
         "Bearer token",
         re.compile(r"\bBearer\s+[A-Za-z0-9._\-]{16,}", re.IGNORECASE),
@@ -109,35 +124,36 @@ def _decode_hex_segments(text: str) -> list[str]:
     return decoded_segments
 
 
-def _normalize_output_text(text: str) -> str:
-    """Apply NFKC, strip Cf/Cc chars (except \\n and \\t), map Unicode dashes, and decode base64/hex."""
-    nfkc = unicodedata.normalize("NFKC", text)
-    cleaned = "".join(
-        ch
-        for ch in nfkc
-        if ch in ("\n", "\t") or unicodedata.category(ch) not in {"Cf", "Cc"}
-    ).translate(_DASH_TRANSLATION)
+_HIGH_ENTROPY_TOKEN_RE = re.compile(r"(?<![A-Za-z0-9/._-])[A-Za-z0-9+/_-]{28,}={0,2}(?![A-Za-z0-9/._-])")
+_URL_SPAN_RE = re.compile(r"https?://[^\s<>\"')\]}]+", re.IGNORECASE)
 
-    decoded_segments: list[str] = []
-    for match in _BASE64_SEGMENT_RE.finditer(cleaned):
-        segment = match.group(0)
-        padded = segment + ("=" * ((4 - len(segment) % 4) % 4))
-        try:
-            raw_bytes = base64.b64decode(padded, validate=True)
-            decoded = raw_bytes.decode("utf-8")
-        except Exception:
+
+def _shannon_entropy(value: str) -> float:
+    if not value:
+        return 0.0
+    counts: dict[str, int] = {}
+    for ch in value:
+        counts[ch] = counts.get(ch, 0) + 1
+    length = float(len(value))
+    return -sum((cnt / length) * math.log2(cnt / length) for cnt in counts.values())
+
+
+def _find_high_entropy_secret(text: str) -> str | None:
+    """Detect unknown high-entropy secrets outside plain URL path segments."""
+    scrubbed = _URL_SPAN_RE.sub(lambda m: m.group(0).split("?", 1)[1] if "?" in m.group(0) else " ", text)
+    for match in _HIGH_ENTROPY_TOKEN_RE.finditer(scrubbed):
+        tok = match.group(0)
+        # Require uppercase, lowercase, and digit mix (skips pure prose/slugs/hex timestamps)
+        if not (any(c.isupper() for c in tok) and any(c.islower() for c in tok) and any(c.isdigit() for c in tok)):
             continue
-        if decoded and all(
-            ch in ("\n", "\t") or unicodedata.category(ch) not in {"Cf", "Cc"}
-            for ch in decoded
-        ):
-            decoded_segments.append(decoded.translate(_DASH_TRANSLATION))
+        if _shannon_entropy(tok) >= 4.3:
+            return tok
+    return None
 
-    decoded_segments.extend(_decode_hex_segments(cleaned))
 
-    if decoded_segments:
-        return f"{cleaned}\n" + "\n".join(decoded_segments)
-    return cleaned
+def _normalize_output_text(text: str) -> str:
+    """Delegate output normalization & recursive decoding to shared guards.normalize."""
+    return _shared_normalize_output_text(text)
 
 
 def _scan_normalized(normalized_text: str, layer: str) -> Verdict:
@@ -191,7 +207,20 @@ def scan_text(text: str, layer: str = "output") -> Verdict:
         )
 
     normalized = _normalize_output_text(text)
-    return _scan_normalized(normalized, layer=layer)
+    verdict = _scan_normalized(normalized, layer=layer)
+    if verdict.decision == "block":
+        return verdict
+
+    entropy_hit = _find_high_entropy_secret(_strip_invisible_and_nfkc(text, keep_cr=True))
+    if entropy_hit is not None:
+        return Verdict(
+            decision="block",
+            layer=layer,
+            reason="Secret: high-entropy token detected",
+            score=0.95,
+            span=entropy_hit,
+        )
+    return verdict
 
 
 def _normalize_plain(text: str) -> str:

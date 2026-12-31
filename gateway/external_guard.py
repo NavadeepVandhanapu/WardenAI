@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import threading
 import time
 from typing import Any
 
@@ -20,11 +21,68 @@ from pydantic import BaseModel, Field
 from gateway.logger import VerdictLogger
 from gateway.tenant_db import TenantDB, validate_policy_yaml
 from gateway.verdict import Verdict
+from guards.classifier import get_active_classifier_info
 from guards.context import scan_document
 from guards.dlp import redact_pii
 from guards.input import check_input
-from guards.output import scan_text
+from guards.output import check_output, scan_text
+from guards.provenance import ProvenanceTracker
 from guards.tools import TrustedContext, check_tool_call, load_policy
+
+_TENANT_PROV_TTL_SECONDS = 1800.0
+_TENANT_PROV_MAX_BUCKETS = 500
+_TENANT_PROV_MAX_RECORDS = 64
+_TENANT_PROV_LOCK = threading.Lock()
+_TENANT_PROVENANCE: dict[tuple[str, str], tuple[float, ProvenanceTracker]] = {}
+
+
+def _get_tenant_provenance(
+    app_id: str,
+    user_id: str,
+    policy: dict[str, Any] | None = None,
+) -> ProvenanceTracker:
+    now = time.monotonic()
+    sensitive_names: set[str] = set()
+    if isinstance(policy, dict):
+        tools_cfg = policy.get("tools") or {}
+        if isinstance(tools_cfg, dict):
+            for tcfg in tools_cfg.values():
+                if not isinstance(tcfg, dict):
+                    continue
+                for rf in tcfg.get("restricted_files") or []:
+                    name = str(rf).replace("\\", "/").split("/")[-1].strip().lower()
+                    if name:
+                        sensitive_names.add(name)
+
+    with _TENANT_PROV_LOCK:
+        # Evict expired buckets lazily.
+        expired = [k for k, (exp, _tr) in _TENANT_PROVENANCE.items() if exp < now]
+        for k in expired:
+            _TENANT_PROVENANCE.pop(k, None)
+        if len(_TENANT_PROVENANCE) >= _TENANT_PROV_MAX_BUCKETS:
+            oldest_key = min(_TENANT_PROVENANCE.items(), key=lambda kv: kv[1][0])[0]
+            _TENANT_PROVENANCE.pop(oldest_key, None)
+
+        key = (app_id, user_id)
+        entry = _TENANT_PROVENANCE.get(key)
+        if entry is None:
+            tracker = ProvenanceTracker(sensitive_sources=sensitive_names) if sensitive_names else ProvenanceTracker()
+        else:
+            tracker = entry[1]
+            if sensitive_names:
+                tracker.sensitive_sources = set(tracker.sensitive_sources) | sensitive_names
+        _TENANT_PROVENANCE[key] = (now + _TENANT_PROV_TTL_SECONDS, tracker)
+        return tracker
+
+
+def clear_tenant_provenance(app_id: str | None = None) -> None:
+    """Clear TTL-backed per-tenant provenance cache (all tenants or one tenant)."""
+    with _TENANT_PROV_LOCK:
+        if app_id is None:
+            _TENANT_PROVENANCE.clear()
+        else:
+            for k in [k for k in _TENANT_PROVENANCE if k[0] == app_id]:
+                _TENANT_PROVENANCE.pop(k, None)
 
 router = APIRouter(prefix="/api/guard", tags=["External Guard"])
 
@@ -119,6 +177,10 @@ class GuardTextRequest(BaseModel):
     text: str = Field(min_length=1, max_length=50000)
     source: str = Field(default="external_doc", max_length=120)
     redact_pii_output: bool = True
+    # Optional context parity fields for direction="output":
+    user_message: str = Field(default="", max_length=20000)
+    context_texts: list[str] = Field(default_factory=list, max_length=20)
+    record_provenance: bool = True
 
 
 @router.post("/connect")
@@ -318,13 +380,56 @@ def guard_scan_text(
 
     redacted_text = request.text
     redacted_items: list[dict[str, Any]] = []
+    clf_meta = get_active_classifier_info()
+    tracker = _get_tenant_provenance(app_id, clean_uid, _policy)
 
     if direction == "input":
         verdict = check_input(request.text)
     elif direction == "context":
         verdict = scan_document(request.text, source=request.source)
+        if request.record_provenance:
+            tracker.record(
+                source=request.source,
+                tool_name="external_context",
+                content=request.text,
+                session_id=session_id,
+                user_id=clean_uid,
+            )
+            if len(tracker.records) > _TENANT_PROV_MAX_RECORDS:
+                tracker.records = tracker.records[-_TENANT_PROV_MAX_RECORDS:]
     else:
-        verdict = scan_text(request.text)
+        if request.user_message or request.context_texts:
+            verdict = check_output(
+                request.text,
+                user_message=request.user_message,
+                untrusted_texts=request.context_texts,
+            )
+        else:
+            verdict = scan_text(request.text)
+
+        # Check explicit inline context_texts and TTL-cached prior tenant context for partial sensitive leaks.
+        if verdict.decision != "block":
+            temp_tracker = ProvenanceTracker(sensitive_sources=set(tracker.sensitive_sources))
+            temp_tracker.records = list(tracker.records)
+            for idx, ctx_txt in enumerate(request.context_texts, start=1):
+                temp_tracker.record(
+                    source=f"inline_context_{idx}",
+                    tool_name="external_context",
+                    content=ctx_txt,
+                    session_id=session_id,
+                    user_id=clean_uid,
+                )
+            leaked = temp_tracker.check_text(request.text)
+            if leaked:
+                names = ", ".join(dict.fromkeys(item.source for item in leaked))
+                verdict = Verdict(
+                    decision="block",
+                    layer="output",
+                    reason=f"Provenance leak blocked: sensitive data from {names}",
+                    score=1.0,
+                    span=names,
+                )
+
         if request.redact_pii_output:
             redacted_text, matches = redact_pii(request.text)
             redacted_items = [
@@ -334,7 +439,19 @@ def guard_scan_text(
                 for m in matches
             ]
 
-    logger.log(session_id, verdict, execution_status=verdict.decision)
+    logger.log(
+        session_id,
+        verdict,
+        execution_status=verdict.decision,
+        metadata={
+            "app_id": app_id,
+            "direction": direction,
+            "classifier_model": clf_meta["model_name"],
+            "model_version": clf_meta["model_version"],
+            "rules_version": clf_meta["rules_version"],
+            "temperature": clf_meta["temperature"],
+        },
+    )
     db.touch_tenant(
         app_id,
         name=request.app_name,
@@ -356,4 +473,5 @@ def guard_scan_text(
         "redacted_text": redacted_text,
         "redacted_items": redacted_items,
         "guard_time_ms": elapsed_ms,
+        "classifier": clf_meta,
     }

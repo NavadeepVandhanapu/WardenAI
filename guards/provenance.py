@@ -1,12 +1,11 @@
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
-import re
-import unicodedata
 import yaml
 
 
@@ -85,6 +84,26 @@ SENSITIVE_PATTERNS = (
 MIN_PARTIAL_TOKENS = 4
 MIN_PARTIAL_CHARS = 16
 MIN_DISTINCTIVE_TOKEN_LENGTH = 12
+_RAW_ID_TOKEN_RE = re.compile(r"\b(?=[A-Za-z0-9_-]{10,}\b)(?=.*\d)[A-Za-z][A-Za-z0-9_-]*\b")
+
+
+def _shannon_entropy(token: str) -> float:
+    if not token:
+        return 0.0
+    counts: dict[str, int] = {}
+    for ch in token:
+        counts[ch] = counts.get(ch, 0) + 1
+    total = float(len(token))
+    return -sum((c / total) * math.log2(c / total) for c in counts.values())
+
+
+def _is_distinctive_token(token: str) -> bool:
+    """Return True only for high-entropy/digit-bearing tokens (not common English words like 'administrator')."""
+    if len(token) >= 8 and any(ch.isdigit() for ch in token):
+        return True
+    if len(token) >= 16 and _shannon_entropy(token) >= 3.6:
+        return True
+    return False
 
 
 def normalize_text(text: str) -> str:
@@ -183,8 +202,15 @@ class ProvenanceTracker:
         if not source_normalized or not outgoing_normalized:
             return False
 
-        if source_normalized in outgoing_normalized:
+        if re.search(rf"(?<!\w){re.escape(source_normalized)}(?!\w)", outgoing_normalized):
             return True
+
+        # Check distinctive raw identifiers (e.g., WARDEN-CANARY-123456, acct_9a8b7c6d, secret tokens)
+        raw_out_low = str(outgoing_text).casefold()
+        for raw_m in _RAW_ID_TOKEN_RE.finditer(str(source_content)):
+            rid = raw_m.group(0).casefold()
+            if re.search(rf"(?<![a-z0-9_-]){re.escape(rid)}(?![a-z0-9_-])", raw_out_low):
+                return True
 
         source_tokens = tokenize(source_normalized)
         outgoing_tokens = tokenize(outgoing_normalized)
@@ -195,10 +221,7 @@ class ProvenanceTracker:
         outgoing_token_set = set(outgoing_tokens)
 
         for token in source_tokens:
-            if (
-                len(token) >= MIN_DISTINCTIVE_TOKEN_LENGTH
-                and token in outgoing_token_set
-            ):
+            if _is_distinctive_token(token) and token in outgoing_token_set:
                 return True
 
         for start in range(len(source_tokens)):
@@ -213,7 +236,7 @@ class ProvenanceTracker:
                 if len(phrase) < MIN_PARTIAL_CHARS:
                     continue
 
-                if phrase in outgoing_normalized:
+                if re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", outgoing_normalized):
                     return True
 
         return False

@@ -353,7 +353,14 @@ def guard_retrieved_documents(
         max_score = max(max_score, float(ctx_v.score))
         if ctx_v.decision == "flag":
             flagged_sources.append(doc.source)
-        wrapped_docs.append(wrap_untrusted(doc.content, source=doc.source, verdict=ctx_v))
+        wrapped_docs.append(
+            wrap_untrusted(
+                doc.content,
+                source=doc.source,
+                verdict=ctx_v,
+                is_inline_data=bool(doc.metadata.get("is_inline_data")),
+            )
+        )
 
     accepted_ids = [d.doc_id for d in validated_docs]
     if flagged_sources:

@@ -12,6 +12,7 @@ from gateway.audit import AuditEvent, new_request_id
 from gateway.logger import VerdictLogger
 from gateway.verdict import Verdict
 from guards.access import UserIdentity, canonicalize_tool_args, load_rbac_policy
+from guards.classifier import get_active_classifier_info
 from guards.context import scan_document, wrap_untrusted
 from guards.provenance import ProvenanceTracker, load_policy_sensitive_sources
 from guards.input import check_input
@@ -119,6 +120,7 @@ def run_pipeline(
     guard_time_ms += (time.perf_counter() - t0) * 1000.0
 
     # 1. Input guard
+    clf_meta = get_active_classifier_info()
     t0 = time.perf_counter()
     input_verdict = check_input(user_message)
     guard_time_ms += (time.perf_counter() - t0) * 1000.0
@@ -130,6 +132,12 @@ def run_pipeline(
         user_id=uid,
         role=urole,
         conversation_id=conversation_id,
+        metadata={
+            "classifier_model": clf_meta["model_name"],
+            "model_version": clf_meta["model_version"],
+            "rules_version": clf_meta["rules_version"],
+            "temperature": clf_meta["temperature"],
+        },
     )
 
     # Load policies upfront (fail closed before context/LLM when RBAC or structured RAG is active)
@@ -183,10 +191,10 @@ def run_pipeline(
     if untrusted_documents:
         inline_items = [
             RetrievedDocument(
-                doc_id=f"inline_doc_{idx}",
-                source=f"document_{idx}",
+                doc_id=f"inline_text_{idx}",
+                source=f"inline_text_{idx}",
                 content=doc,
-                metadata={"origin": "inline_upload"},
+                metadata={"origin": "inline_upload", "is_inline_data": True},
                 source_verified=True,
                 session_id=rag_session_id,
                 owner_user_id=rag_owner_id,
