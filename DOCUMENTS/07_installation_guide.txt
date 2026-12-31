@@ -6,7 +6,7 @@ This guide was verified from a fresh clone of the public GitHub repository (see 
 
 1. PREREQUISITES
 
-- Python 3.11 (recommended; verified end-to-end on Python 3.11.9) or Python 3.13 (verified for pytest collection in docs/portal/FACTS.md).
+- Python 3.12–3.14 (required by pinned scikit-learn==1.10.0 and its numpy/scipy dependencies; Phase 5–8 verified on Python 3.14.3, Kaggle Phase 5 notebook targets Python 3.12, and Python 3.13 is compatible. Earlier Python 3.11.9 pre-Phase-6 install logs are preserved historically in DOCUMENTS/INSTALL_TEST_LOG.md).
 - git (to clone the repository).
 - Optional: Ollama (https://ollama.com) for free, offline local inference with no API rate limits.
 - Optional: A Groq API key (https://console.groq.com) if you prefer cloud inference instead of Ollama.
@@ -41,7 +41,7 @@ Linux/macOS (bash/zsh):
 Both Windows and Linux/macOS (inside the activated virtual environment):
   pip install -r requirements.txt
 
-requirements.txt pins fastapi, uvicorn, pydantic, PyYAML, httpx, pytest, python-dotenv, groq, transformers, and torch. Installing torch and transformers takes several minutes on a fresh environment.
+requirements.txt pins fastapi, uvicorn, pydantic, PyYAML, httpx, pytest, python-dotenv, groq, transformers, torch, scikit-learn, and joblib. Installing torch and transformers takes several minutes on a fresh environment.
 
 5. CONFIGURE .env
 
@@ -76,11 +76,20 @@ Then set in .env:
 
 6. SHARED PROMPT-INJECTION CLASSIFIER
 
-By default, WardenAI loads the Hugging Face model protectai/deberta-v3-base-prompt-injection-v2 in guards/classifier.py.
-- First run: downloads model weights (roughly 740 MB) into your local Hugging Face cache. Subsequent runs load from cache.
-- How to pre-download before starting the server:
+By default, guards/classifier.py auto-selects the evaluated Phase 6 scikit-learn model (data_pipeline/phase6/selected_model.joblib, SGDClassifier with word+char TF-IDF, decision threshold 0.5) whenever that file is present and WARDEN_CLASSIFIER_MODEL is unset.
+- Runtime dependencies: scikit-learn==1.10.0 and joblib==1.6.0 (pinned in requirements.txt; numpy and scipy install transitively).
+- Note on offline ML pipeline scripts: running data_pipeline/phase{5..8} scripts or run_wardenai_phases_6_8.py additionally uses pandas, matplotlib, and pyarrow (not required to run the FastAPI gateway).
+- Backend selection environment variables:
+  - WARDEN_CLASSIFIER_BACKEND=phase6|hf|off  (default: auto -> phase6 if selected_model.joblib exists, else hf)
+  - WARDEN_CLASSIFIER_PATH=<path>            (override path to a joblib pipeline artifact)
+  - WARDEN_CLASSIFIER_THRESHOLD=<0.0..1.0>   (default: 0.5 for phase6, 0.8 for hf)
+  - WARDEN_CLASSIFIER_MODEL=<hf_model_id>    (explicit legacy Hugging Face override, e.g. protectai/deberta-v3-base-prompt-injection-v2)
+- Fallback behavior:
+  - In auto mode (WARDEN_CLASSIFIER_BACKEND unset), if selected_model.joblib is missing, backend resolution switches to hf; if WARDEN_CLASSIFIER_BACKEND=phase6 is set explicitly or if selected_model.joblib exists but fails to load, guards/classifier.py logs a warning and falls back to deterministic rules only (never crashes on startup).
+  - If running the optional legacy Hugging Face backend (WARDEN_CLASSIFIER_BACKEND=hf or WARDEN_CLASSIFIER_MODEL set), the first run downloads model weights (roughly 740 MB for protectai/deberta-v3-base-prompt-injection-v2) into your local Hugging Face cache. If transformers cannot load, it falls back to deterministic rules only.
+- How to pre-download the optional legacy Hugging Face model:
   python -c "from transformers import pipeline; pipeline('text-classification', model='protectai/deberta-v3-base-prompt-injection-v2')"
-- How to skip the model download and run deterministic rules only:
+- How to skip all ML models and run deterministic rules only:
   Windows (PowerShell):
     $env:WARDEN_CLASSIFIER="off"
   Linux/macOS (bash/zsh):
@@ -91,7 +100,9 @@ By default, WardenAI loads the Hugging Face model protectai/deberta-v3-base-prom
 From inside the WardenAI directory:
   pytest -v
 
-Expected result (from docs/portal/FACTS.md): 210 tests collected and passing. tests/conftest.py sets WARDEN_CLASSIFIER=off automatically so tests run offline.
+Latest verified full-suite result (Phase 8 completion): 419 passed, 0 failed (419 passed in 95.08s).
+Historical note: earlier pre-Phase-6 documentation in docs/portal/FACTS.md recorded 210 tests collected and passing.
+tests/conftest.py sets WARDEN_CLASSIFIER=off automatically so tests run offline (tests/test_phase6_phase8_integration.py explicitly enables the Phase 6 backend for integration tests).
 
 8. START THE SERVER AND OPEN /demo AND /viewer
 

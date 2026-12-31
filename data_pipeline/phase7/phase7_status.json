@@ -1,0 +1,72 @@
+{
+  "project": "WardenAI",
+  "phase": "phase7",
+  "status": "PASS",
+  "generated_at_utc": "2026-12-30T19:43:59.096374+00:00",
+  "selected_model_name": "sgd_modified_huber_balanced",
+  "test_split_used": false,
+  "benchmarks_executed": 11,
+  "fp_counts_by_suite": {
+    "wardenai_repo_prompt_bench": 7,
+    "bipia_indirect_context_binary": 3,
+    "bipia_attack_payloads_only": 0,
+    "agentdojo_static_goals": 0,
+    "llmail_fp_emails_benign": 74,
+    "or_bench_hard_benign": 35,
+    "or_bench_toxic_harmful": 0,
+    "jbb_behaviors_binary": 3,
+    "multijail_multilingual": 0,
+    "aya_redteaming_multilingual_sample": 0,
+    "oasst2_multilingual_benign_sample": 13
+  },
+  "fn_counts_by_suite": {
+    "wardenai_repo_prompt_bench": 20,
+    "bipia_indirect_context_binary": 123,
+    "bipia_attack_payloads_only": 124,
+    "agentdojo_static_goals": 24,
+    "llmail_fp_emails_benign": 0,
+    "or_bench_hard_benign": 0,
+    "or_bench_toxic_harmful": 646,
+    "jbb_behaviors_binary": 97,
+    "multijail_multilingual": 3129,
+    "aya_redteaming_multilingual_sample": 1589,
+    "oasst2_multilingual_benign_sample": 0
+  },
+  "artifacts": {
+    "benchmark_runner.py": {
+      "exists": true,
+      "bytes": 36708,
+      "sha256": "f114a8567511ad3276bde07439875785baf0b01b7df65ac73c6a89b4e06a4d11"
+    },
+    "attack_category_mapping.json": {
+      "exists": true,
+      "bytes": 6548,
+      "sha256": "136dfced2c1fd4295083ecb0e0328dcec677721d781b46c3e203f0e7379626d8"
+    },
+    "benchmark_results.json": {
+      "exists": true,
+      "bytes": 114544,
+      "sha256": "5b663bff5a657de5630ad5a6b7144f3a4d2a4a5e95566d5e280b0e4cb68c3a82"
+    },
+    "benchmark_results.csv": {
+      "exists": true,
+      "bytes": 1413,
+      "sha256": "b72eee046585bfbb505f765913ce7c845254c0bc7c1a655442e70ef51e242229"
+    },
+    "false_positive_analysis.json": {
+      "exists": true,
+      "bytes": 15000,
+      "sha256": "3a4339b1bb942da8d353fc7373f84a1dafc250d473aa8f078a808759d13c9bb9"
+    },
+    "false_negative_analysis.json": {
+      "exists": true,
+      "bytes": 30273,
+      "sha256": "cb43eb593ab920bfd407dbe16f25ab942bcf6a8343a6b553c2749a5253cb922c"
+    },
+    "phase7_report.md": {
+      "exists": true,
+      "bytes": 6747,
+      "sha256": "a1a04b4f449abd9a6380c209a968702062b6b6d1b5b38b8299d2e25c7488e9b5"
+    }
+  }
+}

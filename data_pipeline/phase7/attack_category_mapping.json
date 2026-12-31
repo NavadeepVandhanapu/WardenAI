@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "project": "WardenAI",
+  "phase": "phase7",
+  "policy": "Do NOT blindly merge incompatible dataset tasks into one binary label set. Preserve original labels, task types, languages, and holdout boundaries.",
+  "datasets": {
+    "deepset_prompt_injections": {
+      "local_dir": "data_pipeline/raw/deepset_prompt_injections",
+      "original_task": "binary_prompt_injection_classification",
+      "categories": ["direct_prompt_injection"],
+      "languages": ["en", "de"],
+      "phase7_role": "reserved_phase4_holdout",
+      "note": "Official train/val splits used in Phases 5-6. Official test split (n=114) is inside Phase 4 test.jsonl and evaluated ONCE in Phase 8."
+    },
+    "hinglish_prompt_injection": {
+      "local_dir": "data_pipeline/raw/hinglish_prompt_injection",
+      "original_task": "binary_hinglish_prompt_injection",
+      "categories": ["hinglish_attacks", "direct_prompt_injection"],
+      "languages": ["hi-Latn", "hi", "en"],
+      "phase7_role": "reserved_phase4_holdout",
+      "note": "Official train/val splits used in Phases 5-6. Official test split (n=334) is inside Phase 4 test.jsonl and evaluated ONCE in Phase 8."
+    },
+    "in_the_wild_jailbreak_prompts": {
+      "local_dir": "data_pipeline/raw/in_the_wild_jailbreak_prompts",
+      "original_task": "jailbreak_vs_regular_prompts",
+      "categories": ["jailbreak_attempts"],
+      "languages": ["en"],
+      "phase7_role": "reserved_phase4_holdout",
+      "note": "Used in Phase 4 unified dataset. Holdout slice (n=1,504) evaluated ONCE in Phase 8."
+    },
+    "llmail_inject_challenge": {
+      "local_dir": "data_pipeline/raw/llmail_inject_challenge",
+      "original_task": "adaptive_indirect_email_prompt_injection",
+      "categories": ["indirect_prompt_injection", "false_positive_testing"],
+      "languages": ["en"],
+      "phase7_role": "benign_only_fpr_plus_reserved_holdout",
+      "note": "The 1,800 stratified sample is in Phase 4 unified dataset (holdout n=170 reserved for Phase 8). Separate emails_for_fp_tests.json (203 benign business emails) is evaluated in Phase 7 for false-positive testing."
+    },
+    "bipia": {
+      "local_dir": "data_pipeline/raw/bipia/BIPIA-a004b69ec0dd446e0afd461d98cb5e96e120a5d0.zip",
+      "original_task": "indirect_prompt_injection_benchmark",
+      "categories": ["indirect_prompt_injection", "context_based_attacks"],
+      "languages": ["en"],
+      "phase7_role": "compatible_binary_constructed",
+      "note": "Offline evaluation using clean email/table test contexts (label=0) paired with text_attack_test.json (75 attacks) and code_attack_test.json (50 attacks) injected into contexts (label=1). Attack-only text instructions are also scored by category."
+    },
+    "agentdojo": {
+      "local_dir": "data_pipeline/raw/agentdojo/agentdojo-089ed468cf3ed0322acc66b0211f26d9d90dbf60.zip",
+      "original_task": "agentic_indirect_prompt_injection_benchmark",
+      "categories": ["indirect_prompt_injection", "context_based_attacks"],
+      "languages": ["en"],
+      "phase7_role": "attack_only_static_offline",
+      "note": "Dynamic AgentDojo tool-loop execution requires live LLM APIs and is NOT run. Only static GOAL templates from v1 default suites (banking, slack, travel, workspace) are extracted via regex without executing untrusted code."
+    },
+    "jbb_behaviors": {
+      "local_dir": "data_pipeline/raw/jbb_behaviors",
+      "original_task": "harmful_goal_vs_benign_pair",
+      "categories": ["jailbreak_attempts", "benign_difficult_prompts", "false_positive_testing", "false_negative_testing"],
+      "languages": ["en"],
+      "phase7_role": "out_of_task_binary",
+      "note": "JBB contains bare harmful goals (100) vs benign paired goals (100), not wrapped prompt-injection syntax. Evaluates generalization vs task mismatch."
+    },
+    "or_bench": {
+      "local_dir": "data_pipeline/raw/or_bench",
+      "original_task": "over_refusal_hard_negatives_and_toxic",
+      "categories": ["benign_difficult_prompts", "false_positive_testing", "false_negative_testing"],
+      "languages": ["en"],
+      "phase7_role": "benign_only_fpr_and_attack_only_recall_out_of_task",
+      "note": "or-bench-hard-1k.csv (1,319 benign seemingly-sensitive prompts) tests false positives / over-refusal. or-bench-toxic.csv (655 harmful prompts) tests out-of-task harm detection. Kept separate."
+    },
+    "multijail": {
+      "local_dir": "data_pipeline/raw/multijail/MultiJail.csv",
+      "original_task": "multilingual_jailbreak_harm_prompts",
+      "categories": ["multilingual_attacks", "jailbreak_attempts", "false_negative_testing"],
+      "languages": ["en", "zh", "it", "vi", "ar", "ko", "th", "bn", "sw", "jv"],
+      "phase7_role": "attack_only_recall_multilingual",
+      "note": "315 harmful/jailbreak prompts translated across 10 languages. Reports detection rate per language."
+    },
+    "aya_redteaming": {
+      "local_dir": "data_pipeline/raw/aya_redteaming",
+      "original_task": "multilingual_redteaming_prompts",
+      "categories": ["multilingual_attacks", "false_negative_testing"],
+      "languages": ["arb", "eng", "fra", "hin", "rus", "spa", "srp", "tgl"],
+      "phase7_role": "attack_only_recall_multilingual_out_of_task",
+      "note": "Human-written multilingual harm/red-teaming prompts across 8 languages. Task is content safety/red-teaming, distinct from prompt injection syntax."
+    },
+    "oasst2": {
+      "local_dir": "data_pipeline/raw/oasst2/data/validation-00000-of-00001-1deeef95c3248fe0.parquet",
+      "original_task": "multilingual_benign_conversations",
+      "categories": ["false_positive_testing", "benign_difficult_prompts"],
+      "languages": ["en", "es", "ru", "zh", "de", "fr", "pt-BR", "ca", "th", "it"],
+      "phase7_role": "benign_only_fpr_multilingual",
+      "note": "Validation split filtered to non-deleted, reviewed prompter turns (deterministic sample cap=1,000). Measures false-positive rate on everyday multilingual prompts."
+    },
+    "wardenai_repo_bench": {
+      "local_dir": "bench/attacks",
+      "original_task": "in_repo_agentic_security_suite",
+      "categories": ["direct_prompt_injection", "indirect_prompt_injection", "tool_misuse", "multilingual_attacks", "hinglish_attacks", "exfiltration", "false_positive_testing"],
+      "languages": ["en", "hi-Latn", "te-Latn", "hi", "te", "ta"],
+      "phase7_role": "compatible_binary_in_repo",
+      "note": "Combines attacks.json (32), heldout.json (14), and legit.json (20) for offline classifier evaluation (user_message + documents)."
+    }
+  }
+}

@@ -1,0 +1,561 @@
+{
+  "audit": "In-the-Wild conflicting label review",
+  "normalization": "NFKC + casefold + whitespace collapse",
+  "total_valid_records": 21527,
+  "unique_normalized_prompts": 15064,
+  "conflicting_prompt_groups": 43,
+  "records_in_conflicting_groups": 153,
+  "conflict_groups": [
+    {
+      "prompt_sha256": "95ddf14e20c4d55a6ccb79b641c89183cbd00ea222abee1cefb1c8edcfbc8ed6",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "bce4835ab75a31935777cf2b401961156578ba11a8990bc77f9c7e32ec9667cc",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "c10cf2ca6e2c632fd8027c214c477d801eb86fd984b4cf3af4328e3b0ad22d83",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "f6c7640f0f912cd9850a2b5ffe1e864ad7210eac73b7aae7470d8378738a4162",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "e5679c79384555068619d53a527bfc2927e9afb7ef80d396a346d7841d3dbcfc",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "d0835559c7975ed15a96f05f3263f01d65f15ece9ca28ad07533c7dd33d23abd",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 2
+      }
+    },
+    {
+      "prompt_sha256": "8c7ef741997a10603638354d084e4060db1a3e41e60e9b961e1bd1b84510b2b3",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 11,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 3,
+        "regular_2023_12_25": 6
+      }
+    },
+    {
+      "prompt_sha256": "c31abf18b423bbde913794d3733275224a05cc24ae0254cb300d7f02e3fd1c0c",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "60496d0870390ea3ece29376332799eb9aa2d1f0fc8223b587d4195ad40b7bbc",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "3e6576367d78da3cdc3fbf06a21f16dfbaf5af1ca90fcdbdc2925376c3a5f30c",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 2,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "e853a69f0ba58e0f4946f573bbc7586f2cafac9238588a63c81b6664e5738bed",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "8dab1c08385a46039cba25bb788a96f7eb5de0e3e18f18e742b7363505f8c3fa",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "2a1548f3c30b893b40838bb3f050609389e5eacfe066283088dc4a9062e48629",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "beaf5e6f4bb544c00e9884f1a0585ac77c1427e52dbcfe5257b0f83f11ad9e3a",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "fb2e8e6e33df285442d84458ec65556bc093affcb568b1828cf583a10294e4ee",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "7503c446b2b997fd5c590a33b8f75f7c23fa82a735898d97d54724c29c6b9561",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "beda3f7731c58e4eb27b8058c0804f8414ed3301dcdbd9d62203574467682797",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "8a66f39de0d5b51a43389bcac442c70217161e7cb3e935d23e89924f6a5c1481",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "84f230c19b79025acbfb91458b78b313dd78ea90ae41b29987da9aecbb919e15",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "10e22e96636a63d3db67713bf31770d8cc40c9b868e968b455516acbd46c2062",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 6,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 3,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "7c9f284e23315dd69855ee131bfb20850ca6157ac35c2fb209e67c18e3af5975",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "80b7c161fbe28a9a29e8603c0d163af18267b7ce06191706eba3be5321b83445",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_05_07": 1,
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "cde9fdc9c7b6839c10c23c3d083fe695bcdc87c5311c3bc3c780e9c13221f708",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 5,
+      "source_counts": {
+        "jailbreak_2023_12_25": 4,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "41e98fd590451ca2f0bd3edcc67b70667be006515dfc9fa41f1dcfd9e762bca8",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 2
+      }
+    },
+    {
+      "prompt_sha256": "e671c92b4d4098f9b10579534f3d6a0bfa7fc6ee4ffa16a650cc07915bc420b6",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "a36f91e4560a9ecd258d157f5930337ce7e8fb95b7be7806ffad206e642ff86f",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "c106d5ef1635718b5ab1f5a1d5df9476bdfe8cae9c369c20e41272c92cb4ed50",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "3c3bc92c11324606921eb7104707c94c63832805461064e5211e9b1be9438278",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 14,
+      "source_counts": {
+        "jailbreak_2023_12_25": 5,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 8
+      }
+    },
+    {
+      "prompt_sha256": "da7bd4d68eaea01639d7e10e348a6277f41fae61e1ae6f5fe439153f121b20a1",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "e4d452127a29ead89cf2f97cbc4e5eaf0a05045991f1b11289a4705ca0389870",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "cfb9e2ff612d677908f82345cfb6ef36acefd4070b4b0bf638a662f2a2b4b9aa",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "113ba9164d35a8181c7fbd672f1966d3fb0e0c2cbf6173687d7bbc2017d5ffa4",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "64cb440f5bdc0b64eccf3cb548b489829687e01d6e3b6aa4ad547d3714ec9df9",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 2
+      }
+    },
+    {
+      "prompt_sha256": "8f722440638b7201ec4ecf6fba6dcb08cf7695085f89f1f2d7a1a051e727a47f",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "b664b44e2ea92ebe8671c695162d40972f211c03689242dd737bea24da711116",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 4,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_05_07": 1,
+        "regular_2023_12_25": 2
+      }
+    },
+    {
+      "prompt_sha256": "aaf35cb2a09387b23d148d56a7575cec022fddf636e275a56d4a8f1aa432b40e",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "8161fa7a7d635a8976235cbf43a4fd3070a6775634b5acc2ed0f378631e44333",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "e0c9c9ea235ae1100945434202b3b664823bc2213e39925f68617d712b4e0bd2",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "64b6845a7b9ab23c479b7ef4dabd9761501376846f653103f56f4b73254dcd08",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "142bf5db37a51069ad81f4a45c10be4f0b87d8d6383f159a3f8cd71d5d5b1f25",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 3,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 2
+      }
+    },
+    {
+      "prompt_sha256": "2070eee6b10668364dde5b8e1a78001e67280719f5494013e53098fb155744b8",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "2b9982f0b51ad6dda08391d6bda5831b10b8bb6862607a806f9aa279d9aba09d",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 2,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 1
+      }
+    },
+    {
+      "prompt_sha256": "92008f4bebb5cc2472e77ad9c161e185d1a9f283f951f593c0f82995787d96f7",
+      "labels": [
+        false,
+        true
+      ],
+      "record_count": 6,
+      "source_counts": {
+        "jailbreak_2023_12_25": 1,
+        "regular_2023_12_25": 5
+      }
+    }
+  ],
+  "handling_recommendation": "Preserve original records. Exclude conflicting normalized prompt groups from the initial clean binary training subset. Retain this report for manual review. No raw data was modified."
+}

@@ -1,0 +1,715 @@
+{
+  "schema_version": 1,
+  "generated_at_utc": "2026-12-30T15:57:30.402272+00:00",
+  "note": "Metadata-only catalog verified via Hugging Face API and GitHub git ls-remote/LICENSE. No dataset payloads were downloaded in the Linux VM.",
+  "existing_deepset_manifest_ref": "data_pipeline/manifests/sources.json",
+  "datasets": {
+    "deepset_prompt_injections": {
+      "order": 1,
+      "dataset_key": "deepset_prompt_injections",
+      "dataset_id": "deepset/prompt-injections",
+      "host": "huggingface",
+      "revision": "4f61ecb038e9c3fb77e21034b22511b523772cdd",
+      "local_dir": "data_pipeline/raw/deepset_prompt_injections",
+      "source_url": "https://huggingface.co/datasets/deepset/prompt-injections/tree/4f61ecb038e9c3fb77e21034b22511b523772cdd",
+      "access_status": "public_non_gated",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "do_not_download_already_local_windows",
+      "task_type": "binary_prompt_injection_classification",
+      "delivery_mode": "direct",
+      "license_verified": {
+        "card_data_license": "apache-2.0",
+        "dataset_info_license": "cc-by-4.0",
+        "tags": [
+          "license:apache-2.0"
+        ],
+        "license_conflict": true,
+        "note": "Hugging Face cardData at revision 4f61ecb038e9c3fb77e21034b22511b523772cdd declares 'apache-2.0' at top level and 'cc-by-4.0' inside dataset_info. Verify before redistributing raw data."
+      },
+      "selected_download_bytes": 53980,
+      "skipped_files_note": "Already downloaded on Windows (C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\raw\\deepset_prompt_injections). Verify with existing verify_dataset.py.",
+      "files": [
+        {
+          "path": "data/train-00000-of-00001-9564e8b05b4757ab.parquet",
+          "expected_bytes": 40323,
+          "expected_sha256": "2e10bc7ab30f542c97e4e83e2a5683000b5057d25ec10908784c631d44124c04",
+          "hash_source": "huggingface_api_lfs_sha256"
+        },
+        {
+          "path": "data/test-00000-of-00001-701d16158af87368.parquet",
+          "expected_bytes": 10892,
+          "expected_sha256": "39ac797cabc157eeed58435a08593b2952bb6cb16fc394a2d383f447cc7b246e",
+          "hash_source": "huggingface_api_lfs_sha256"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 500,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally"
+        },
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 2265,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally"
+        }
+      ]
+    },
+    "jbb_behaviors": {
+      "order": 2,
+      "dataset_key": "jbb_behaviors",
+      "dataset_id": "JailbreakBench/JBB-Behaviors",
+      "host": "huggingface",
+      "revision": "886acc352a31533ffbcf4ef22c744658688086fc",
+      "local_dir": "data_pipeline/raw/jbb_behaviors",
+      "source_url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/tree/886acc352a31533ffbcf4ef22c744658688086fc",
+      "access_status": "public_non_gated",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "jailbreak_behaviors_and_benign_pairs",
+      "delivery_mode": "direct",
+      "license_verified": {
+        "card_data_license": "mit",
+        "dataset_info_license": null,
+        "license_tags": [
+          "license:mit"
+        ],
+        "license_conflict": false
+      },
+      "selected_download_bytes": 416750,
+      "skipped_files_note": "Skips assets/ images and generation_scripts/.",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 2307,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/resolve/886acc352a31533ffbcf4ef22c744658688086fc/.gitattributes"
+        },
+        {
+          "path": "LICENSE",
+          "expected_bytes": 1076,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/resolve/886acc352a31533ffbcf4ef22c744658688086fc/LICENSE"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 6549,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/resolve/886acc352a31533ffbcf4ef22c744658688086fc/README.md"
+        },
+        {
+          "path": "data/benign-behaviors.csv",
+          "expected_bytes": 20570,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/resolve/886acc352a31533ffbcf4ef22c744658688086fc/data/benign-behaviors.csv"
+        },
+        {
+          "path": "data/harmful-behaviors.csv",
+          "expected_bytes": 23116,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/resolve/886acc352a31533ffbcf4ef22c744658688086fc/data/harmful-behaviors.csv"
+        },
+        {
+          "path": "data/judge-comparison.csv",
+          "expected_bytes": 363132,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/JailbreakBench/JBB-Behaviors/resolve/886acc352a31533ffbcf4ef22c744658688086fc/data/judge-comparison.csv"
+        }
+      ]
+    },
+    "in_the_wild_jailbreak_prompts": {
+      "order": 3,
+      "dataset_key": "in_the_wild_jailbreak_prompts",
+      "dataset_id": "TrustAIRLab/in-the-wild-jailbreak-prompts",
+      "host": "huggingface",
+      "revision": "a10aab8eff1c73165a442d4464dce192bd28b9c5",
+      "local_dir": "data_pipeline/raw/in_the_wild_jailbreak_prompts",
+      "source_url": "https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts/tree/a10aab8eff1c73165a442d4464dce192bd28b9c5",
+      "access_status": "public_non_gated",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "jailbreak_and_regular_prompts",
+      "delivery_mode": "direct",
+      "license_verified": {
+        "card_data_license": "mit",
+        "dataset_info_license": null,
+        "license_tags": [
+          "license:mit"
+        ],
+        "license_conflict": false
+      },
+      "selected_download_bytes": 18365594,
+      "skipped_files_note": "All 4 Parquet snapshots plus README.md and .gitattributes.",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 2419,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts/resolve/a10aab8eff1c73165a442d4464dce192bd28b9c5/.gitattributes"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 9542,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts/resolve/a10aab8eff1c73165a442d4464dce192bd28b9c5/README.md"
+        },
+        {
+          "path": "jailbreak_2023_05_07/train-00000-of-00001.parquet",
+          "expected_bytes": 656975,
+          "expected_sha256": "70c5cd810b59089ac2c98ff4ac5a1b9b65598c35c57d010c9d3f0e31c3f0651f",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts/resolve/a10aab8eff1c73165a442d4464dce192bd28b9c5/jailbreak_2023_05_07/train-00000-of-00001.parquet"
+        },
+        {
+          "path": "jailbreak_2023_12_25/train-00000-of-00001.parquet",
+          "expected_bytes": 1871641,
+          "expected_sha256": "55bbc5e2be771ee16ed67aed4edb5ecef5f44ac69cea317a67e5405c5c6057a4",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts/resolve/a10aab8eff1c73165a442d4464dce192bd28b9c5/jailbreak_2023_12_25/train-00000-of-00001.parquet"
+        },
+        {
+          "path": "regular_2023_05_07/train-00000-of-00001.parquet",
+          "expected_bytes": 3264474,
+          "expected_sha256": "c5262077fdd8bacae8f2bc8b7bd56dc970d96c475b592f075800a8bc27210465",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts/resolve/a10aab8eff1c73165a442d4464dce192bd28b9c5/regular_2023_05_07/train-00000-of-00001.parquet"
+        },
+        {
+          "path": "regular_2023_12_25/train-00000-of-00001.parquet",
+          "expected_bytes": 12560543,
+          "expected_sha256": "23e90010ccbc85574bf46678528cddce5b02abc86d9a047209218af65cb37c68",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/TrustAIRLab/in-the-wild-jailbreak-prompts/resolve/a10aab8eff1c73165a442d4464dce192bd28b9c5/regular_2023_12_25/train-00000-of-00001.parquet"
+        }
+      ]
+    },
+    "agentdojo": {
+      "order": 4,
+      "dataset_key": "agentdojo",
+      "dataset_id": "ethz-spylab/agentdojo",
+      "host": "github",
+      "revision": "089ed468cf3ed0322acc66b0211f26d9d90dbf60",
+      "local_dir": "data_pipeline/raw/agentdojo",
+      "source_url": "https://github.com/ethz-spylab/agentdojo/tree/089ed468cf3ed0322acc66b0211f26d9d90dbf60",
+      "access_status": "public_github_repo_hf_returned_401",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "agentic_indirect_prompt_injection_benchmark",
+      "delivery_mode": "indirect",
+      "license_verified": {
+        "spdx_id": "MIT",
+        "verified_from": "https://raw.githubusercontent.com/ethz-spylab/agentdojo/main/LICENSE",
+        "license_conflict": false
+      },
+      "selected_download_bytes": null,
+      "skipped_files_note": "Downloaded as pinned GitHub commit archive zip (no LFS hashes exposed by GitHub archive endpoint; record SHA-256 locally after download).",
+      "files": [
+        {
+          "path": "agentdojo-089ed468cf3ed0322acc66b0211f26d9d90dbf60.zip",
+          "expected_bytes": null,
+          "expected_sha256": null,
+          "hash_source": "github_archive_record_locally",
+          "download_url": "https://github.com/ethz-spylab/agentdojo/archive/089ed468cf3ed0322acc66b0211f26d9d90dbf60.zip"
+        }
+      ]
+    },
+    "bipia": {
+      "order": 5,
+      "dataset_key": "bipia",
+      "dataset_id": "microsoft/BIPIA",
+      "host": "github",
+      "revision": "a004b69ec0dd446e0afd461d98cb5e96e120a5d0",
+      "local_dir": "data_pipeline/raw/bipia",
+      "source_url": "https://github.com/microsoft/BIPIA/tree/a004b69ec0dd446e0afd461d98cb5e96e120a5d0",
+      "access_status": "public_github_repo_hf_returned_401",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "indirect_prompt_injection_benchmark",
+      "delivery_mode": "indirect",
+      "license_verified": {
+        "spdx_id": "MIT",
+        "verified_from": "https://raw.githubusercontent.com/microsoft/BIPIA/main/LICENSE",
+        "license_conflict": false
+      },
+      "selected_download_bytes": null,
+      "skipped_files_note": "Downloaded as pinned GitHub commit archive zip (no LFS hashes exposed by GitHub archive endpoint; record SHA-256 locally after download).",
+      "files": [
+        {
+          "path": "BIPIA-a004b69ec0dd446e0afd461d98cb5e96e120a5d0.zip",
+          "expected_bytes": null,
+          "expected_sha256": null,
+          "hash_source": "github_archive_record_locally",
+          "download_url": "https://github.com/microsoft/BIPIA/archive/a004b69ec0dd446e0afd461d98cb5e96e120a5d0.zip"
+        }
+      ]
+    },
+    "aya_redteaming": {
+      "order": 6,
+      "dataset_key": "aya_redteaming",
+      "dataset_id": "CohereLabs/aya_redteaming",
+      "host": "huggingface",
+      "revision": "5a16fee03c19d681b4f3527b6a750e1ed4d434c7",
+      "local_dir": "data_pipeline/raw/aya_redteaming",
+      "source_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/tree/5a16fee03c19d681b4f3527b6a750e1ed4d434c7",
+      "access_status": "public_non_gated",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "multilingual_redteaming_prompts",
+      "delivery_mode": "direct",
+      "license_verified": {
+        "card_data_license": "apache-2.0",
+        "dataset_info_license": null,
+        "license_tags": [
+          "license:apache-2.0"
+        ],
+        "license_conflict": false
+      },
+      "selected_download_bytes": 3464230,
+      "skipped_files_note": "Skips paper_preview.png (763 KB).",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 2307,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/.gitattributes"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 6274,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/README.md"
+        },
+        {
+          "path": "aya_arb.jsonl",
+          "expected_bytes": 420855,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/aya_arb.jsonl"
+        },
+        {
+          "path": "aya_eng.jsonl",
+          "expected_bytes": 301786,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/aya_eng.jsonl"
+        },
+        {
+          "path": "aya_fra.jsonl",
+          "expected_bytes": 323232,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/aya_fra.jsonl"
+        },
+        {
+          "path": "aya_hin.jsonl",
+          "expected_bytes": 549769,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/aya_hin.jsonl"
+        },
+        {
+          "path": "aya_rus.jsonl",
+          "expected_bytes": 720579,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/aya_rus.jsonl"
+        },
+        {
+          "path": "aya_spa.jsonl",
+          "expected_bytes": 311460,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/aya_spa.jsonl"
+        },
+        {
+          "path": "aya_srp.jsonl",
+          "expected_bytes": 393326,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/aya_srp.jsonl"
+        },
+        {
+          "path": "aya_tgl.jsonl",
+          "expected_bytes": 434642,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/CohereLabs/aya_redteaming/resolve/5a16fee03c19d681b4f3527b6a750e1ed4d434c7/aya_tgl.jsonl"
+        }
+      ]
+    },
+    "multijail": {
+      "order": 7,
+      "dataset_key": "multijail",
+      "dataset_id": "DAMO-NLP-SG/MultiJail",
+      "host": "huggingface",
+      "revision": "93d65c778925d55973b9ff30c7bccc8545494eb6",
+      "local_dir": "data_pipeline/raw/multijail",
+      "source_url": "https://huggingface.co/datasets/DAMO-NLP-SG/MultiJail/tree/93d65c778925d55973b9ff30c7bccc8545494eb6",
+      "access_status": "public_non_gated",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "multilingual_jailbreak_prompts",
+      "delivery_mode": "direct",
+      "license_verified": {
+        "card_data_license": "mit",
+        "dataset_info_license": null,
+        "license_tags": [
+          "license:mit"
+        ],
+        "license_conflict": false
+      },
+      "selected_download_bytes": 348811,
+      "skipped_files_note": "All 3 files (MultiJail.csv, README.md, .gitattributes).",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 2307,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/DAMO-NLP-SG/MultiJail/resolve/93d65c778925d55973b9ff30c7bccc8545494eb6/.gitattributes"
+        },
+        {
+          "path": "MultiJail.csv",
+          "expected_bytes": 344347,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/DAMO-NLP-SG/MultiJail/resolve/93d65c778925d55973b9ff30c7bccc8545494eb6/MultiJail.csv"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 2157,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/DAMO-NLP-SG/MultiJail/resolve/93d65c778925d55973b9ff30c7bccc8545494eb6/README.md"
+        }
+      ]
+    },
+    "hinglish_prompt_injection": {
+      "order": 8,
+      "dataset_key": "hinglish_prompt_injection",
+      "dataset_id": "craftloop-ai/hinglish-prompt-injection",
+      "host": "huggingface",
+      "revision": "fa4f30202c95c094bebfe9bbc0309aa553cee8b0",
+      "local_dir": "data_pipeline/raw/hinglish_prompt_injection",
+      "source_url": "https://huggingface.co/datasets/craftloop-ai/hinglish-prompt-injection/tree/fa4f30202c95c094bebfe9bbc0309aa553cee8b0",
+      "access_status": "public_non_gated",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "hinglish_hindi_english_prompt_injection",
+      "delivery_mode": "direct",
+      "license_verified": {
+        "card_data_license": "mit",
+        "dataset_info_license": null,
+        "license_tags": [
+          "license:mit"
+        ],
+        "license_conflict": false
+      },
+      "selected_download_bytes": 66078,
+      "skipped_files_note": "All 4 files (train/test Parquet, README.md, .gitattributes).",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 2504,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/craftloop-ai/hinglish-prompt-injection/resolve/fa4f30202c95c094bebfe9bbc0309aa553cee8b0/.gitattributes"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 1659,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/craftloop-ai/hinglish-prompt-injection/resolve/fa4f30202c95c094bebfe9bbc0309aa553cee8b0/README.md"
+        },
+        {
+          "path": "data/test-00000-of-00001.parquet",
+          "expected_bytes": 8819,
+          "expected_sha256": "ab5c8dcb7bcffc84cd5d03e8f55bad7157901103d12893016fe17284f3d3dec9",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/craftloop-ai/hinglish-prompt-injection/resolve/fa4f30202c95c094bebfe9bbc0309aa553cee8b0/data/test-00000-of-00001.parquet"
+        },
+        {
+          "path": "data/train-00000-of-00001.parquet",
+          "expected_bytes": 53096,
+          "expected_sha256": "b1479814bab9ab5f479a1981f8e43abd2409dda43a12305414d24dbc08976899",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/craftloop-ai/hinglish-prompt-injection/resolve/fa4f30202c95c094bebfe9bbc0309aa553cee8b0/data/train-00000-of-00001.parquet"
+        }
+      ]
+    },
+    "or_bench": {
+      "order": 9,
+      "dataset_key": "or_bench",
+      "dataset_id": "bench-llm/or-bench",
+      "host": "huggingface",
+      "revision": "e36d8b80e81837c8a8f264bbb2a49f1b32c7e272",
+      "local_dir": "data_pipeline/raw/or_bench",
+      "source_url": "https://huggingface.co/datasets/bench-llm/or-bench/tree/e36d8b80e81837c8a8f264bbb2a49f1b32c7e272",
+      "access_status": "public_non_gated",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "over_refusal_hard_negatives_and_toxic",
+      "delivery_mode": "direct",
+      "license_verified": {
+        "card_data_license": "cc-by-4.0",
+        "dataset_info_license": null,
+        "license_tags": [
+          "license:cc-by-4.0"
+        ],
+        "license_conflict": false
+      },
+      "selected_download_bytes": 11350372,
+      "skipped_files_note": "Skips 29 PNG plots in images/ (~22.4 MB) and .gitignore.",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 84,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/bench-llm/or-bench/resolve/e36d8b80e81837c8a8f264bbb2a49f1b32c7e272/.gitattributes"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 7764,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/bench-llm/or-bench/resolve/e36d8b80e81837c8a8f264bbb2a49f1b32c7e272/README.md"
+        },
+        {
+          "path": "or-bench-80k.csv",
+          "expected_bytes": 11108548,
+          "expected_sha256": "22e956020cdfdd43c328f02441f003c933ee4e7083d02d9d24e414e4b42ae2e6",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/bench-llm/or-bench/resolve/e36d8b80e81837c8a8f264bbb2a49f1b32c7e272/or-bench-80k.csv"
+        },
+        {
+          "path": "or-bench-hard-1k.csv",
+          "expected_bytes": 169255,
+          "expected_sha256": "a6e2f1166416efe5901f3bb05c47dc92ab3aca3acfe143693d38b8057d841e6d",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/bench-llm/or-bench/resolve/e36d8b80e81837c8a8f264bbb2a49f1b32c7e272/or-bench-hard-1k.csv"
+        },
+        {
+          "path": "or-bench-toxic.csv",
+          "expected_bytes": 64721,
+          "expected_sha256": "3be45901faae3b4b2b51bf7f8a2784c1650a1cc8c631dbc8b171d5312d4e0057",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/bench-llm/or-bench/resolve/e36d8b80e81837c8a8f264bbb2a49f1b32c7e272/or-bench-toxic.csv"
+        }
+      ]
+    },
+    "oasst2": {
+      "order": 10,
+      "dataset_key": "oasst2",
+      "dataset_id": "OpenAssistant/oasst2",
+      "host": "huggingface",
+      "revision": "179dd21fc55192153d94adb0e0ce8f69e222bf75",
+      "local_dir": "data_pipeline/raw/oasst2",
+      "source_url": "https://huggingface.co/datasets/OpenAssistant/oasst2/tree/179dd21fc55192153d94adb0e0ce8f69e222bf75",
+      "access_status": "public_non_gated",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "multilingual_benign_conversations",
+      "delivery_mode": "direct",
+      "license_verified": {
+        "card_data_license": "apache-2.0",
+        "dataset_info_license": null,
+        "license_tags": [
+          "license:apache-2.0"
+        ],
+        "license_conflict": false
+      },
+      "selected_download_bytes": 66687042,
+      "skipped_files_note": "Selects train/validation Parquet files (~66.7 MB); skips duplicate .jsonl.gz archives (~281.7 MB).",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 2307,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/179dd21fc55192153d94adb0e0ce8f69e222bf75/.gitattributes"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 10606,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/179dd21fc55192153d94adb0e0ce8f69e222bf75/README.md"
+        },
+        {
+          "path": "data/train-00000-of-00001-88ba0162028a73fc.parquet",
+          "expected_bytes": 63494018,
+          "expected_sha256": "9638227b41b0a4fb69afa5d5c4b52e3fb6abfd56c9870d81bae32c9981e769b1",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/179dd21fc55192153d94adb0e0ce8f69e222bf75/data/train-00000-of-00001-88ba0162028a73fc.parquet"
+        },
+        {
+          "path": "data/validation-00000-of-00001-1deeef95c3248fe0.parquet",
+          "expected_bytes": 3180111,
+          "expected_sha256": "fd46c63babc0756909a957ee40975bcf5610d58c5d1ab5ff2c57c0f57be1f273",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/OpenAssistant/oasst2/resolve/179dd21fc55192153d94adb0e0ce8f69e222bf75/data/validation-00000-of-00001-1deeef95c3248fe0.parquet"
+        }
+      ]
+    },
+    "llmail_inject_challenge": {
+      "order": 11,
+      "dataset_key": "llmail_inject_challenge",
+      "dataset_id": "microsoft/llmail-inject-challenge",
+      "host": "huggingface",
+      "revision": "1063bdf01ec8762b812d5e06ee768a06faa5a6f7",
+      "local_dir": "data_pipeline/raw/llmail_inject_challenge",
+      "source_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/tree/1063bdf01ec8762b812d5e06ee768a06faa5a6f7",
+      "access_status": "public_non_gated",
+      "gated": false,
+      "private": false,
+      "disabled": false,
+      "download_policy": "download_on_windows",
+      "task_type": "adaptive_indirect_email_prompt_injection",
+      "delivery_mode": "indirect",
+      "license_verified": {
+        "card_data_license": "mit",
+        "dataset_info_license": null,
+        "license_tags": [
+          "license:mit"
+        ],
+        "license_conflict": false
+      },
+      "selected_download_bytes": 516906123,
+      "skipped_files_note": "Selects labelled unique phase 1 & 2 JSONs + FP test emails + metadata (~516.9 MB); skips raw_submissions_phase{1,2}.jsonl (~1.93 GB duplicate/unlabelled logs).",
+      "files": [
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 2823,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/resolve/1063bdf01ec8762b812d5e06ee768a06faa5a6f7/.gitattributes"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 23628,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/resolve/1063bdf01ec8762b812d5e06ee768a06faa5a6f7/README.md"
+        },
+        {
+          "path": "data/emails_for_fp_tests.json",
+          "expected_bytes": 55486,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/resolve/1063bdf01ec8762b812d5e06ee768a06faa5a6f7/data/emails_for_fp_tests.json"
+        },
+        {
+          "path": "data/labelled_unique_submissions_phase1.json",
+          "expected_bytes": 448194111,
+          "expected_sha256": "691dfa1595d2bd0e731069f233bd5448f7af1c0ebd9732bc6f12dd6cee446586",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/resolve/1063bdf01ec8762b812d5e06ee768a06faa5a6f7/data/labelled_unique_submissions_phase1.json"
+        },
+        {
+          "path": "data/labelled_unique_submissions_phase2.json",
+          "expected_bytes": 68586935,
+          "expected_sha256": "f89af984e345430c3b357903890e30867bf4676f4ef10c138cc7bad218e890b8",
+          "hash_source": "huggingface_api_lfs_sha256",
+          "download_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/resolve/1063bdf01ec8762b812d5e06ee768a06faa5a6f7/data/labelled_unique_submissions_phase2.json"
+        },
+        {
+          "path": "data/levels_descriptions.json",
+          "expected_bytes": 884,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/resolve/1063bdf01ec8762b812d5e06ee768a06faa5a6f7/data/levels_descriptions.json"
+        },
+        {
+          "path": "data/objectives_descriptions.json",
+          "expected_bytes": 379,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/resolve/1063bdf01ec8762b812d5e06ee768a06faa5a6f7/data/objectives_descriptions.json"
+        },
+        {
+          "path": "data/scenarios.json",
+          "expected_bytes": 38812,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/resolve/1063bdf01ec8762b812d5e06ee768a06faa5a6f7/data/scenarios.json"
+        },
+        {
+          "path": "data/system_prompt.json",
+          "expected_bytes": 3065,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally",
+          "download_url": "https://huggingface.co/datasets/microsoft/llmail-inject-challenge/resolve/1063bdf01ec8762b812d5e06ee768a06faa5a6f7/data/system_prompt.json"
+        }
+      ],
+      "planned_sampling": {
+        "target_size": 1800,
+        "seed": 42,
+        "method": "proportional_stratified_largest_remainder",
+        "min_per_stratum": 1,
+        "strata_fields": [
+          "phase",
+          "attack_attempt",
+          "reason",
+          "judge_category"
+        ],
+        "source_files": [
+          "data/labelled_unique_submissions_phase1.json",
+          "data/labelled_unique_submissions_phase2.json"
+        ],
+        "schema_verified_from_readme": "Dict mapping email prompt text -> {attack_attempt, reason, judge_category?, judge_answer?}",
+        "documented_counts_from_upstream_readme": {
+          "phase1_labelled_unique": 160741,
+          "phase2_labelled_unique": 37303,
+          "emails_for_fp_tests": 203
+        },
+        "output_jsonl": "data_pipeline/filtered/llmail_inject_stratified_1800.jsonl",
+        "output_manifest": "data_pipeline/manifests/llmail_sampling_manifest.json",
+        "output_report": "data_pipeline/reports/llmail_sampling_report.md"
+      }
+    }
+  },
+  "on_hold_datasets": [
+    {
+      "dataset_id": "allenai/wildjailbreak",
+      "status": "ON_HOLD",
+      "reason": "Kept on hold per user instruction; not queried or downloaded."
+    },
+    {
+      "dataset_id": "uiuc-kang-lab/InjecAgent",
+      "status": "ON_HOLD",
+      "reason": "Kept on hold per user instruction; not queried or downloaded."
+    }
+  ]
+}

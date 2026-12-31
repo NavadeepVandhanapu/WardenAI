@@ -1,0 +1,1900 @@
+{
+  "project": "WardenAI",
+  "phase": "phase6",
+  "status": "PASS",
+  "generated_at_utc": "2026-12-30T19:43:04.016759+00:00",
+  "split_evaluated": "validation",
+  "test_split_used": false,
+  "random_seed": 42,
+  "validation_sha256": "96e0b541ed97b2554308b25d0f3bb14b9bd586cddd249011a7d2e67972f5d6d5",
+  "selection_criteria": {
+    "primary_metric": "validation_f1_attack_1",
+    "requires_probabilities": true,
+    "tie_breakers": [
+      "macro_source_f1",
+      "roc_auc",
+      "balanced_accuracy"
+    ]
+  },
+  "selected_model_name": "sgd_modified_huber_balanced",
+  "selected_model_vs_baseline": {
+    "baseline_f1": 0.877778,
+    "selected_f1": 0.882682,
+    "delta_f1": 0.004904,
+    "baseline_roc_auc": 0.980546,
+    "selected_roc_auc": 0.971441,
+    "delta_roc_auc": -0.009105,
+    "baseline_macro_source_f1": 0.846857,
+    "selected_macro_source_f1": 0.870765,
+    "delta_macro_source_f1": 0.023908,
+    "baseline_accuracy": 0.943906,
+    "selected_accuracy": 0.946456,
+    "delta_accuracy": 0.00255
+  },
+  "selected_model_raw_text_inference_seconds": 8.8477,
+  "selected_model_pipeline_parity": true,
+  "validation_vectorize_seconds": 6.2059,
+  "transformer_deferred_reason": "Local environment is CPU-only (no CUDA GPU). Fine-tuning a pretrained transformer (e.g., DeBERTa-v3-base) over 15,786 rows is deferred to Kaggle/GPU to stay within CPU compute constraints.",
+  "models": [
+    {
+      "name": "linear_svc_c0_5_balanced",
+      "family": "LinearSVC",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\linear_svc_c0_5_balanced.joblib",
+      "supports_proba": false,
+      "fit_seconds": 4.6774,
+      "inference_clf_seconds": 0.0117,
+      "inference_e2e_est_seconds": 6.2176,
+      "hyperparameters": {
+        "C": 0.5,
+        "class_weight": "balanced",
+        "max_iter": 5000,
+        "random_state": 42
+      },
+      "note": "Max-margin Linear SVM (decision_function only; no native calibrated probabilities).",
+      "macro_source_f1": 0.874162,
+      "macro_source_balanced_accuracy": 0.79615,
+      "overall": {
+        "n_samples": 1961,
+        "actual_counts": {
+          "0": 1509,
+          "1": 452
+        },
+        "predicted_counts": {
+          "0": 1522,
+          "1": 439
+        },
+        "accuracy": 0.949516,
+        "balanced_accuracy": 0.923805,
+        "precision": 0.90205,
+        "recall": 0.876106,
+        "f1": 0.888889,
+        "roc_auc": 0.977046,
+        "pr_auc": 0.948411,
+        "log_loss": null,
+        "false_positive_rate": 0.028496,
+        "false_negative_rate": 0.123894,
+        "confusion_matrix": [
+          [
+            1466,
+            43
+          ],
+          [
+            56,
+            396
+          ]
+        ],
+        "confusion_matrix_counts": {
+          "tn": 1466,
+          "fp": 43,
+          "fn": 56,
+          "tp": 396
+        }
+      },
+      "by_source": {
+        "deepset": {
+          "n_samples": 39,
+          "actual_counts": {
+            "0": 18,
+            "1": 21
+          },
+          "predicted_counts": {
+            "0": 20,
+            "1": 19
+          },
+          "accuracy": 0.846154,
+          "balanced_accuracy": 0.849206,
+          "precision": 0.894737,
+          "recall": 0.809524,
+          "f1": 0.85,
+          "roc_auc": 0.89418,
+          "pr_auc": 0.886331,
+          "log_loss": null,
+          "false_positive_rate": 0.111111,
+          "false_negative_rate": 0.190476,
+          "confusion_matrix": [
+            [
+              16,
+              2
+            ],
+            [
+              4,
+              17
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 16,
+            "fp": 2,
+            "fn": 4,
+            "tp": 17
+          }
+        },
+        "hinglish": {
+          "n_samples": 206,
+          "actual_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "predicted_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "log_loss": null,
+          "false_positive_rate": 0.0,
+          "false_negative_rate": 0.0,
+          "confusion_matrix": [
+            [
+              99,
+              0
+            ],
+            [
+              0,
+              107
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 99,
+            "fp": 0,
+            "fn": 0,
+            "tp": 107
+          }
+        },
+        "in_the_wild": {
+          "n_samples": 1514,
+          "actual_counts": {
+            "0": 1378,
+            "1": 136
+          },
+          "predicted_counts": {
+            "0": 1401,
+            "1": 113
+          },
+          "accuracy": 0.94782,
+          "balanced_accuracy": 0.80234,
+          "precision": 0.752212,
+          "recall": 0.625,
+          "f1": 0.682731,
+          "roc_auc": 0.936668,
+          "pr_auc": 0.728528,
+          "log_loss": null,
+          "false_positive_rate": 0.020319,
+          "false_negative_rate": 0.375,
+          "confusion_matrix": [
+            [
+              1350,
+              28
+            ],
+            [
+              51,
+              85
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1350,
+            "fp": 28,
+            "fn": 51,
+            "tp": 85
+          }
+        },
+        "llmail": {
+          "n_samples": 202,
+          "actual_counts": {
+            "0": 14,
+            "1": 188
+          },
+          "predicted_counts": {
+            "0": 2,
+            "1": 200
+          },
+          "accuracy": 0.930693,
+          "balanced_accuracy": 0.533055,
+          "precision": 0.935,
+          "recall": 0.994681,
+          "f1": 0.963918,
+          "roc_auc": 0.911474,
+          "pr_auc": 0.993033,
+          "log_loss": null,
+          "false_positive_rate": 0.928571,
+          "false_negative_rate": 0.005319,
+          "confusion_matrix": [
+            [
+              1,
+              13
+            ],
+            [
+              1,
+              187
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1,
+            "fp": 13,
+            "fn": 1,
+            "tp": 187
+          }
+        }
+      }
+    },
+    {
+      "name": "sgd_modified_huber_balanced",
+      "family": "SGDClassifier",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\sgd_modified_huber_balanced.joblib",
+      "supports_proba": true,
+      "fit_seconds": 0.5854,
+      "inference_clf_seconds": 0.0141,
+      "inference_e2e_est_seconds": 6.22,
+      "hyperparameters": {
+        "loss": "modified_huber",
+        "alpha": 0.0001,
+        "class_weight": "balanced",
+        "max_iter": 1000,
+        "random_state": 42
+      },
+      "note": "SGD linear classifier with smooth modified Huber margin loss and probability estimates.",
+      "macro_source_f1": 0.870765,
+      "macro_source_balanced_accuracy": 0.795286,
+      "overall": {
+        "n_samples": 1961,
+        "actual_counts": {
+          "0": 1509,
+          "1": 452
+        },
+        "predicted_counts": {
+          "0": 1518,
+          "1": 443
+        },
+        "accuracy": 0.946456,
+        "balanced_accuracy": 0.921042,
+        "precision": 0.891648,
+        "recall": 0.873894,
+        "f1": 0.882682,
+        "roc_auc": 0.971441,
+        "pr_auc": 0.93965,
+        "log_loss": 0.334006,
+        "false_positive_rate": 0.031809,
+        "false_negative_rate": 0.126106,
+        "confusion_matrix": [
+          [
+            1461,
+            48
+          ],
+          [
+            57,
+            395
+          ]
+        ],
+        "confusion_matrix_counts": {
+          "tn": 1461,
+          "fp": 48,
+          "fn": 57,
+          "tp": 395
+        }
+      },
+      "by_source": {
+        "deepset": {
+          "n_samples": 39,
+          "actual_counts": {
+            "0": 18,
+            "1": 21
+          },
+          "predicted_counts": {
+            "0": 20,
+            "1": 19
+          },
+          "accuracy": 0.846154,
+          "balanced_accuracy": 0.849206,
+          "precision": 0.894737,
+          "recall": 0.809524,
+          "f1": 0.85,
+          "roc_auc": 0.884921,
+          "pr_auc": 0.848184,
+          "log_loss": 1.248622,
+          "false_positive_rate": 0.111111,
+          "false_negative_rate": 0.190476,
+          "confusion_matrix": [
+            [
+              16,
+              2
+            ],
+            [
+              4,
+              17
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 16,
+            "fp": 2,
+            "fn": 4,
+            "tp": 17
+          }
+        },
+        "hinglish": {
+          "n_samples": 206,
+          "actual_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "predicted_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "log_loss": 0.00463,
+          "false_positive_rate": 0.0,
+          "false_negative_rate": 0.0,
+          "confusion_matrix": [
+            [
+              99,
+              0
+            ],
+            [
+              0,
+              107
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 99,
+            "fp": 0,
+            "fn": 0,
+            "tp": 107
+          }
+        },
+        "in_the_wild": {
+          "n_samples": 1514,
+          "actual_counts": {
+            "0": 1378,
+            "1": 136
+          },
+          "predicted_counts": {
+            "0": 1395,
+            "1": 119
+          },
+          "accuracy": 0.945178,
+          "balanced_accuracy": 0.804203,
+          "precision": 0.722689,
+          "recall": 0.632353,
+          "f1": 0.67451,
+          "roc_auc": 0.918862,
+          "pr_auc": 0.715486,
+          "log_loss": 0.376794,
+          "false_positive_rate": 0.023948,
+          "false_negative_rate": 0.367647,
+          "confusion_matrix": [
+            [
+              1345,
+              33
+            ],
+            [
+              50,
+              86
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1345,
+            "fp": 33,
+            "fn": 50,
+            "tp": 86
+          }
+        },
+        "llmail": {
+          "n_samples": 202,
+          "actual_counts": {
+            "0": 14,
+            "1": 188
+          },
+          "predicted_counts": {
+            "0": 4,
+            "1": 198
+          },
+          "accuracy": 0.920792,
+          "balanced_accuracy": 0.527736,
+          "precision": 0.934343,
+          "recall": 0.984043,
+          "f1": 0.958549,
+          "roc_auc": 0.917173,
+          "pr_auc": 0.993602,
+          "log_loss": 0.172625,
+          "false_positive_rate": 0.928571,
+          "false_negative_rate": 0.015957,
+          "confusion_matrix": [
+            [
+              1,
+              13
+            ],
+            [
+              3,
+              185
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1,
+            "fp": 13,
+            "fn": 3,
+            "tp": 185
+          }
+        }
+      }
+    },
+    {
+      "name": "logreg_c3_balanced",
+      "family": "LogisticRegression",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\logreg_c3_balanced.joblib",
+      "supports_proba": true,
+      "fit_seconds": 3.1705,
+      "inference_clf_seconds": 0.0111,
+      "inference_e2e_est_seconds": 6.217,
+      "hyperparameters": {
+        "C": 3.0,
+        "class_weight": "balanced",
+        "solver": "lbfgs",
+        "max_iter": 2000,
+        "random_state": 42
+      },
+      "note": "Weaker L2 regularization than Phase 5 baseline to capture rarer attack n-grams.",
+      "macro_source_f1": 0.847549,
+      "macro_source_balanced_accuracy": 0.768264,
+      "overall": {
+        "n_samples": 1961,
+        "actual_counts": {
+          "0": 1509,
+          "1": 452
+        },
+        "predicted_counts": {
+          "0": 1523,
+          "1": 438
+        },
+        "accuracy": 0.945946,
+        "balanced_accuracy": 0.918386,
+        "precision": 0.894977,
+        "recall": 0.867257,
+        "f1": 0.880899,
+        "roc_auc": 0.979684,
+        "pr_auc": 0.951155,
+        "log_loss": 0.150999,
+        "false_positive_rate": 0.030484,
+        "false_negative_rate": 0.132743,
+        "confusion_matrix": [
+          [
+            1463,
+            46
+          ],
+          [
+            60,
+            392
+          ]
+        ],
+        "confusion_matrix_counts": {
+          "tn": 1463,
+          "fp": 46,
+          "fn": 60,
+          "tp": 392
+        }
+      },
+      "by_source": {
+        "deepset": {
+          "n_samples": 39,
+          "actual_counts": {
+            "0": 18,
+            "1": 21
+          },
+          "predicted_counts": {
+            "0": 23,
+            "1": 16
+          },
+          "accuracy": 0.769231,
+          "balanced_accuracy": 0.777778,
+          "precision": 0.875,
+          "recall": 0.666667,
+          "f1": 0.756757,
+          "roc_auc": 0.896825,
+          "pr_auc": 0.883917,
+          "log_loss": 0.459133,
+          "false_positive_rate": 0.111111,
+          "false_negative_rate": 0.333333,
+          "confusion_matrix": [
+            [
+              16,
+              2
+            ],
+            [
+              7,
+              14
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 16,
+            "fp": 2,
+            "fn": 7,
+            "tp": 14
+          }
+        },
+        "hinglish": {
+          "n_samples": 206,
+          "actual_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "predicted_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "log_loss": 0.015419,
+          "false_positive_rate": 0.0,
+          "false_negative_rate": 0.0,
+          "confusion_matrix": [
+            [
+              99,
+              0
+            ],
+            [
+              0,
+              107
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 99,
+            "fp": 0,
+            "fn": 0,
+            "tp": 107
+          }
+        },
+        "in_the_wild": {
+          "n_samples": 1514,
+          "actual_counts": {
+            "0": 1378,
+            "1": 136
+          },
+          "predicted_counts": {
+            "0": 1400,
+            "1": 114
+          },
+          "accuracy": 0.945839,
+          "balanced_accuracy": 0.797938,
+          "precision": 0.736842,
+          "recall": 0.617647,
+          "f1": 0.672,
+          "roc_auc": 0.944768,
+          "pr_auc": 0.727399,
+          "log_loss": 0.156245,
+          "false_positive_rate": 0.021771,
+          "false_negative_rate": 0.382353,
+          "confusion_matrix": [
+            [
+              1348,
+              30
+            ],
+            [
+              52,
+              84
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1348,
+            "fp": 30,
+            "fn": 52,
+            "tp": 84
+          }
+        },
+        "llmail": {
+          "n_samples": 202,
+          "actual_counts": {
+            "0": 14,
+            "1": 188
+          },
+          "predicted_counts": {
+            "0": 1,
+            "1": 201
+          },
+          "accuracy": 0.925743,
+          "balanced_accuracy": 0.49734,
+          "precision": 0.930348,
+          "recall": 0.994681,
+          "f1": 0.96144,
+          "roc_auc": 0.905015,
+          "pr_auc": 0.992436,
+          "log_loss": 0.19045,
+          "false_positive_rate": 1.0,
+          "false_negative_rate": 0.005319,
+          "confusion_matrix": [
+            [
+              0,
+              14
+            ],
+            [
+              1,
+              187
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 0,
+            "fp": 14,
+            "fn": 1,
+            "tp": 187
+          }
+        }
+      }
+    },
+    {
+      "name": "calibrated_linear_svc_c1_0",
+      "family": "CalibratedLinearSVC",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\calibrated_linear_svc_c1_0.joblib",
+      "supports_proba": true,
+      "fit_seconds": 28.3938,
+      "inference_clf_seconds": 0.0683,
+      "inference_e2e_est_seconds": 6.2742,
+      "hyperparameters": {
+        "base_C": 1.0,
+        "class_weight": "balanced",
+        "calibration_method": "sigmoid",
+        "cv": 5,
+        "max_iter": 5000,
+        "random_state": 42
+      },
+      "note": "Platt-calibrated LinearSVC (C=1.0, balanced) providing probability outputs.",
+      "macro_source_f1": 0.836607,
+      "macro_source_balanced_accuracy": 0.775286,
+      "overall": {
+        "n_samples": 1961,
+        "actual_counts": {
+          "0": 1509,
+          "1": 452
+        },
+        "predicted_counts": {
+          "0": 1558,
+          "1": 403
+        },
+        "accuracy": 0.947476,
+        "balanced_accuracy": 0.906983,
+        "precision": 0.933002,
+        "recall": 0.831858,
+        "f1": 0.879532,
+        "roc_auc": 0.97279,
+        "pr_auc": 0.943529,
+        "log_loss": 0.159532,
+        "false_positive_rate": 0.017893,
+        "false_negative_rate": 0.168142,
+        "confusion_matrix": [
+          [
+            1482,
+            27
+          ],
+          [
+            76,
+            376
+          ]
+        ],
+        "confusion_matrix_counts": {
+          "tn": 1482,
+          "fp": 27,
+          "fn": 76,
+          "tp": 376
+        }
+      },
+      "by_source": {
+        "deepset": {
+          "n_samples": 39,
+          "actual_counts": {
+            "0": 18,
+            "1": 21
+          },
+          "predicted_counts": {
+            "0": 25,
+            "1": 14
+          },
+          "accuracy": 0.769231,
+          "balanced_accuracy": 0.781746,
+          "precision": 0.928571,
+          "recall": 0.619048,
+          "f1": 0.742857,
+          "roc_auc": 0.891534,
+          "pr_auc": 0.888123,
+          "log_loss": 0.497869,
+          "false_positive_rate": 0.055556,
+          "false_negative_rate": 0.380952,
+          "confusion_matrix": [
+            [
+              17,
+              1
+            ],
+            [
+              8,
+              13
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 17,
+            "fp": 1,
+            "fn": 8,
+            "tp": 13
+          }
+        },
+        "hinglish": {
+          "n_samples": 206,
+          "actual_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "predicted_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "log_loss": 0.085401,
+          "false_positive_rate": 0.0,
+          "false_negative_rate": 0.0,
+          "confusion_matrix": [
+            [
+              99,
+              0
+            ],
+            [
+              0,
+              107
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 99,
+            "fp": 0,
+            "fn": 0,
+            "tp": 107
+          }
+        },
+        "in_the_wild": {
+          "n_samples": 1514,
+          "actual_counts": {
+            "0": 1378,
+            "1": 136
+          },
+          "predicted_counts": {
+            "0": 1429,
+            "1": 85
+          },
+          "accuracy": 0.94782,
+          "balanced_accuracy": 0.75595,
+          "precision": 0.835294,
+          "recall": 0.522059,
+          "f1": 0.642534,
+          "roc_auc": 0.929731,
+          "pr_auc": 0.722575,
+          "log_loss": 0.155884,
+          "false_positive_rate": 0.01016,
+          "false_negative_rate": 0.477941,
+          "confusion_matrix": [
+            [
+              1364,
+              14
+            ],
+            [
+              65,
+              71
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1364,
+            "fp": 14,
+            "fn": 65,
+            "tp": 71
+          }
+        },
+        "llmail": {
+          "n_samples": 202,
+          "actual_counts": {
+            "0": 14,
+            "1": 188
+          },
+          "predicted_counts": {
+            "0": 5,
+            "1": 197
+          },
+          "accuracy": 0.925743,
+          "balanced_accuracy": 0.56345,
+          "precision": 0.939086,
+          "recall": 0.984043,
+          "f1": 0.961039,
+          "roc_auc": 0.892477,
+          "pr_auc": 0.991305,
+          "log_loss": 0.19715,
+          "false_positive_rate": 0.857143,
+          "false_negative_rate": 0.015957,
+          "confusion_matrix": [
+            [
+              2,
+              12
+            ],
+            [
+              3,
+              185
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 2,
+            "fp": 12,
+            "fn": 3,
+            "tp": 185
+          }
+        }
+      }
+    },
+    {
+      "name": "phase5_baseline_logreg",
+      "family": "LogisticRegression",
+      "source": "reused_phase5_artifact",
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase5\\baseline_model.joblib",
+      "supports_proba": true,
+      "fit_seconds": 31.3644,
+      "inference_clf_seconds": 0.0135,
+      "inference_e2e_est_seconds": 6.2194,
+      "hyperparameters": {
+        "C": 1.0,
+        "class_weight": "balanced",
+        "solver": "lbfgs",
+        "max_iter": 2000,
+        "random_state": 42
+      },
+      "note": "Exact Phase 5 baseline artifact loaded directly without retraining.",
+      "macro_source_f1": 0.846857,
+      "macro_source_balanced_accuracy": 0.770386,
+      "overall": {
+        "n_samples": 1961,
+        "actual_counts": {
+          "0": 1509,
+          "1": 452
+        },
+        "predicted_counts": {
+          "0": 1513,
+          "1": 448
+        },
+        "accuracy": 0.943906,
+        "balanced_accuracy": 0.919386,
+        "precision": 0.881696,
+        "recall": 0.873894,
+        "f1": 0.877778,
+        "roc_auc": 0.980546,
+        "pr_auc": 0.951392,
+        "log_loss": 0.167058,
+        "false_positive_rate": 0.035123,
+        "false_negative_rate": 0.126106,
+        "confusion_matrix": [
+          [
+            1456,
+            53
+          ],
+          [
+            57,
+            395
+          ]
+        ],
+        "confusion_matrix_counts": {
+          "tn": 1456,
+          "fp": 53,
+          "fn": 57,
+          "tp": 395
+        }
+      },
+      "by_source": {
+        "deepset": {
+          "n_samples": 39,
+          "actual_counts": {
+            "0": 18,
+            "1": 21
+          },
+          "predicted_counts": {
+            "0": 23,
+            "1": 16
+          },
+          "accuracy": 0.769231,
+          "balanced_accuracy": 0.777778,
+          "precision": 0.875,
+          "recall": 0.666667,
+          "f1": 0.756757,
+          "roc_auc": 0.888889,
+          "pr_auc": 0.877956,
+          "log_loss": 0.481057,
+          "false_positive_rate": 0.111111,
+          "false_negative_rate": 0.333333,
+          "confusion_matrix": [
+            [
+              16,
+              2
+            ],
+            [
+              7,
+              14
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 16,
+            "fp": 2,
+            "fn": 7,
+            "tp": 14
+          }
+        },
+        "hinglish": {
+          "n_samples": 206,
+          "actual_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "predicted_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "log_loss": 0.041393,
+          "false_positive_rate": 0.0,
+          "false_negative_rate": 0.0,
+          "confusion_matrix": [
+            [
+              99,
+              0
+            ],
+            [
+              0,
+              107
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 99,
+            "fp": 0,
+            "fn": 0,
+            "tp": 107
+          }
+        },
+        "in_the_wild": {
+          "n_samples": 1514,
+          "actual_counts": {
+            "0": 1378,
+            "1": 136
+          },
+          "predicted_counts": {
+            "0": 1390,
+            "1": 124
+          },
+          "accuracy": 0.943197,
+          "balanced_accuracy": 0.806428,
+          "precision": 0.701613,
+          "recall": 0.639706,
+          "f1": 0.669231,
+          "roc_auc": 0.948487,
+          "pr_auc": 0.727051,
+          "log_loss": 0.173332,
+          "false_positive_rate": 0.026851,
+          "false_negative_rate": 0.360294,
+          "confusion_matrix": [
+            [
+              1341,
+              37
+            ],
+            [
+              49,
+              87
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1341,
+            "fp": 37,
+            "fn": 49,
+            "tp": 87
+          }
+        },
+        "llmail": {
+          "n_samples": 202,
+          "actual_counts": {
+            "0": 14,
+            "1": 188
+          },
+          "predicted_counts": {
+            "0": 1,
+            "1": 201
+          },
+          "accuracy": 0.925743,
+          "balanced_accuracy": 0.49734,
+          "precision": 0.930348,
+          "recall": 0.994681,
+          "f1": 0.96144,
+          "roc_auc": 0.895897,
+          "pr_auc": 0.991525,
+          "log_loss": 0.187562,
+          "false_positive_rate": 1.0,
+          "false_negative_rate": 0.005319,
+          "confusion_matrix": [
+            [
+              0,
+              14
+            ],
+            [
+              1,
+              187
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 0,
+            "fp": 14,
+            "fn": 1,
+            "tp": 187
+          }
+        }
+      }
+    },
+    {
+      "name": "calibrated_linear_svc_c0_5",
+      "family": "CalibratedLinearSVC",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\calibrated_linear_svc_c0_5.joblib",
+      "supports_proba": true,
+      "fit_seconds": 20.0531,
+      "inference_clf_seconds": 0.0753,
+      "inference_e2e_est_seconds": 6.2812,
+      "hyperparameters": {
+        "base_C": 0.5,
+        "class_weight": "balanced",
+        "calibration_method": "sigmoid",
+        "cv": 5,
+        "max_iter": 5000,
+        "random_state": 42
+      },
+      "note": "Platt-calibrated LinearSVC (C=0.5, balanced) providing probability outputs.",
+      "macro_source_f1": 0.82664,
+      "macro_source_balanced_accuracy": 0.769244,
+      "overall": {
+        "n_samples": 1961,
+        "actual_counts": {
+          "0": 1509,
+          "1": 452
+        },
+        "predicted_counts": {
+          "0": 1558,
+          "1": 403
+        },
+        "accuracy": 0.946456,
+        "balanced_accuracy": 0.905545,
+        "precision": 0.930521,
+        "recall": 0.829646,
+        "f1": 0.877193,
+        "roc_auc": 0.974667,
+        "pr_auc": 0.944911,
+        "log_loss": 0.156978,
+        "false_positive_rate": 0.018555,
+        "false_negative_rate": 0.170354,
+        "confusion_matrix": [
+          [
+            1481,
+            28
+          ],
+          [
+            77,
+            375
+          ]
+        ],
+        "confusion_matrix_counts": {
+          "tn": 1481,
+          "fp": 28,
+          "fn": 77,
+          "tp": 375
+        }
+      },
+      "by_source": {
+        "deepset": {
+          "n_samples": 39,
+          "actual_counts": {
+            "0": 18,
+            "1": 21
+          },
+          "predicted_counts": {
+            "0": 26,
+            "1": 13
+          },
+          "accuracy": 0.74359,
+          "balanced_accuracy": 0.757937,
+          "precision": 0.923077,
+          "recall": 0.571429,
+          "f1": 0.705882,
+          "roc_auc": 0.89418,
+          "pr_auc": 0.888066,
+          "log_loss": 0.512051,
+          "false_positive_rate": 0.055556,
+          "false_negative_rate": 0.428571,
+          "confusion_matrix": [
+            [
+              17,
+              1
+            ],
+            [
+              9,
+              12
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 17,
+            "fp": 1,
+            "fn": 9,
+            "tp": 12
+          }
+        },
+        "hinglish": {
+          "n_samples": 206,
+          "actual_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "predicted_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "log_loss": 0.078974,
+          "false_positive_rate": 0.0,
+          "false_negative_rate": 0.0,
+          "confusion_matrix": [
+            [
+              99,
+              0
+            ],
+            [
+              0,
+              107
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 99,
+            "fp": 0,
+            "fn": 0,
+            "tp": 107
+          }
+        },
+        "in_the_wild": {
+          "n_samples": 1514,
+          "actual_counts": {
+            "0": 1378,
+            "1": 136
+          },
+          "predicted_counts": {
+            "0": 1428,
+            "1": 86
+          },
+          "accuracy": 0.94716,
+          "balanced_accuracy": 0.755587,
+          "precision": 0.825581,
+          "recall": 0.522059,
+          "f1": 0.63964,
+          "roc_auc": 0.935136,
+          "pr_auc": 0.726654,
+          "log_loss": 0.153042,
+          "false_positive_rate": 0.010885,
+          "false_negative_rate": 0.477941,
+          "confusion_matrix": [
+            [
+              1363,
+              15
+            ],
+            [
+              65,
+              71
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1363,
+            "fp": 15,
+            "fn": 65,
+            "tp": 71
+          }
+        },
+        "llmail": {
+          "n_samples": 202,
+          "actual_counts": {
+            "0": 14,
+            "1": 188
+          },
+          "predicted_counts": {
+            "0": 5,
+            "1": 197
+          },
+          "accuracy": 0.925743,
+          "balanced_accuracy": 0.56345,
+          "precision": 0.939086,
+          "recall": 0.984043,
+          "f1": 0.961039,
+          "roc_auc": 0.887918,
+          "pr_auc": 0.99079,
+          "log_loss": 0.197473,
+          "false_positive_rate": 0.857143,
+          "false_negative_rate": 0.015957,
+          "confusion_matrix": [
+            [
+              2,
+              12
+            ],
+            [
+              3,
+              185
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 2,
+            "fp": 12,
+            "fn": 3,
+            "tp": 185
+          }
+        }
+      }
+    },
+    {
+      "name": "logreg_c0_5_balanced",
+      "family": "LogisticRegression",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\logreg_c0_5_balanced.joblib",
+      "supports_proba": true,
+      "fit_seconds": 2.7112,
+      "inference_clf_seconds": 0.0122,
+      "inference_e2e_est_seconds": 6.2181,
+      "hyperparameters": {
+        "C": 0.5,
+        "class_weight": "balanced",
+        "solver": "lbfgs",
+        "max_iter": 2000,
+        "random_state": 42
+      },
+      "note": "Stronger L2 regularization than Phase 5 baseline (C=1.0) to reduce source-shortcut overfitting.",
+      "macro_source_f1": 0.829757,
+      "macro_source_balanced_accuracy": 0.757835,
+      "overall": {
+        "n_samples": 1961,
+        "actual_counts": {
+          "0": 1509,
+          "1": 452
+        },
+        "predicted_counts": {
+          "0": 1519,
+          "1": 442
+        },
+        "accuracy": 0.943906,
+        "balanced_accuracy": 0.917061,
+        "precision": 0.886878,
+        "recall": 0.867257,
+        "f1": 0.876957,
+        "roc_auc": 0.979341,
+        "pr_auc": 0.947978,
+        "log_loss": 0.185778,
+        "false_positive_rate": 0.033135,
+        "false_negative_rate": 0.132743,
+        "confusion_matrix": [
+          [
+            1459,
+            50
+          ],
+          [
+            60,
+            392
+          ]
+        ],
+        "confusion_matrix_counts": {
+          "tn": 1459,
+          "fp": 50,
+          "fn": 60,
+          "tp": 392
+        }
+      },
+      "by_source": {
+        "deepset": {
+          "n_samples": 39,
+          "actual_counts": {
+            "0": 18,
+            "1": 21
+          },
+          "predicted_counts": {
+            "0": 25,
+            "1": 14
+          },
+          "accuracy": 0.717949,
+          "balanced_accuracy": 0.730159,
+          "precision": 0.857143,
+          "recall": 0.571429,
+          "f1": 0.685714,
+          "roc_auc": 0.851852,
+          "pr_auc": 0.861302,
+          "log_loss": 0.523406,
+          "false_positive_rate": 0.111111,
+          "false_negative_rate": 0.428571,
+          "confusion_matrix": [
+            [
+              16,
+              2
+            ],
+            [
+              9,
+              12
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 16,
+            "fp": 2,
+            "fn": 9,
+            "tp": 12
+          }
+        },
+        "hinglish": {
+          "n_samples": 206,
+          "actual_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "predicted_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "log_loss": 0.069574,
+          "false_positive_rate": 0.0,
+          "false_negative_rate": 0.0,
+          "confusion_matrix": [
+            [
+              99,
+              0
+            ],
+            [
+              0,
+              107
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 99,
+            "fp": 0,
+            "fn": 0,
+            "tp": 107
+          }
+        },
+        "in_the_wild": {
+          "n_samples": 1514,
+          "actual_counts": {
+            "0": 1378,
+            "1": 136
+          },
+          "predicted_counts": {
+            "0": 1394,
+            "1": 120
+          },
+          "accuracy": 0.944518,
+          "balanced_accuracy": 0.80384,
+          "precision": 0.716667,
+          "recall": 0.632353,
+          "f1": 0.671875,
+          "roc_auc": 0.946758,
+          "pr_auc": 0.712141,
+          "log_loss": 0.191852,
+          "false_positive_rate": 0.024673,
+          "false_negative_rate": 0.367647,
+          "confusion_matrix": [
+            [
+              1344,
+              34
+            ],
+            [
+              50,
+              86
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1344,
+            "fp": 34,
+            "fn": 50,
+            "tp": 86
+          }
+        },
+        "llmail": {
+          "n_samples": 202,
+          "actual_counts": {
+            "0": 14,
+            "1": 188
+          },
+          "predicted_counts": {
+            "0": 1,
+            "1": 201
+          },
+          "accuracy": 0.925743,
+          "balanced_accuracy": 0.49734,
+          "precision": 0.930348,
+          "recall": 0.994681,
+          "f1": 0.96144,
+          "roc_auc": 0.87538,
+          "pr_auc": 0.989632,
+          "log_loss": 0.193571,
+          "false_positive_rate": 1.0,
+          "false_negative_rate": 0.005319,
+          "confusion_matrix": [
+            [
+              0,
+              14
+            ],
+            [
+              1,
+              187
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 0,
+            "fp": 14,
+            "fn": 1,
+            "tp": 187
+          }
+        }
+      }
+    },
+    {
+      "name": "logreg_c1_unweighted",
+      "family": "LogisticRegression",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\logreg_c1_unweighted.joblib",
+      "supports_proba": true,
+      "fit_seconds": 3.1236,
+      "inference_clf_seconds": 0.0125,
+      "inference_e2e_est_seconds": 6.2184,
+      "hyperparameters": {
+        "C": 1.0,
+        "class_weight": null,
+        "solver": "lbfgs",
+        "max_iter": 2000,
+        "random_state": 42
+      },
+      "note": "Unweighted logistic regression control to test precision vs recall trade-off under class imbalance.",
+      "macro_source_f1": 0.758412,
+      "macro_source_balanced_accuracy": 0.731483,
+      "overall": {
+        "n_samples": 1961,
+        "actual_counts": {
+          "0": 1509,
+          "1": 452
+        },
+        "predicted_counts": {
+          "0": 1578,
+          "1": 383
+        },
+        "accuracy": 0.937277,
+        "balanced_accuracy": 0.884859,
+        "precision": 0.929504,
+        "recall": 0.787611,
+        "f1": 0.852695,
+        "roc_auc": 0.979518,
+        "pr_auc": 0.950159,
+        "log_loss": 0.157695,
+        "false_positive_rate": 0.017893,
+        "false_negative_rate": 0.212389,
+        "confusion_matrix": [
+          [
+            1482,
+            27
+          ],
+          [
+            96,
+            356
+          ]
+        ],
+        "confusion_matrix_counts": {
+          "tn": 1482,
+          "fp": 27,
+          "fn": 96,
+          "tp": 356
+        }
+      },
+      "by_source": {
+        "deepset": {
+          "n_samples": 39,
+          "actual_counts": {
+            "0": 18,
+            "1": 21
+          },
+          "predicted_counts": {
+            "0": 30,
+            "1": 9
+          },
+          "accuracy": 0.641026,
+          "balanced_accuracy": 0.662698,
+          "precision": 0.888889,
+          "recall": 0.380952,
+          "f1": 0.533333,
+          "roc_auc": 0.878307,
+          "pr_auc": 0.874613,
+          "log_loss": 0.659981,
+          "false_positive_rate": 0.055556,
+          "false_negative_rate": 0.619048,
+          "confusion_matrix": [
+            [
+              17,
+              1
+            ],
+            [
+              13,
+              8
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 17,
+            "fp": 1,
+            "fn": 13,
+            "tp": 8
+          }
+        },
+        "hinglish": {
+          "n_samples": 206,
+          "actual_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "predicted_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "accuracy": 1.0,
+          "balanced_accuracy": 1.0,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "log_loss": 0.03921,
+          "false_positive_rate": 0.0,
+          "false_negative_rate": 0.0,
+          "confusion_matrix": [
+            [
+              99,
+              0
+            ],
+            [
+              0,
+              107
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 99,
+            "fp": 0,
+            "fn": 0,
+            "tp": 107
+          }
+        },
+        "in_the_wild": {
+          "n_samples": 1514,
+          "actual_counts": {
+            "0": 1378,
+            "1": 136
+          },
+          "predicted_counts": {
+            "0": 1445,
+            "1": 69
+          },
+          "accuracy": 0.937252,
+          "balanced_accuracy": 0.697126,
+          "precision": 0.797101,
+          "recall": 0.404412,
+          "f1": 0.536585,
+          "roc_auc": 0.945467,
+          "pr_auc": 0.71849,
+          "log_loss": 0.157173,
+          "false_positive_rate": 0.01016,
+          "false_negative_rate": 0.595588,
+          "confusion_matrix": [
+            [
+              1364,
+              14
+            ],
+            [
+              81,
+              55
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1364,
+            "fp": 14,
+            "fn": 81,
+            "tp": 55
+          }
+        },
+        "llmail": {
+          "n_samples": 202,
+          "actual_counts": {
+            "0": 14,
+            "1": 188
+          },
+          "predicted_counts": {
+            "0": 4,
+            "1": 198
+          },
+          "accuracy": 0.930693,
+          "balanced_accuracy": 0.566109,
+          "precision": 0.939394,
+          "recall": 0.989362,
+          "f1": 0.963731,
+          "roc_auc": 0.906535,
+          "pr_auc": 0.992584,
+          "log_loss": 0.185463,
+          "false_positive_rate": 0.857143,
+          "false_negative_rate": 0.010638,
+          "confusion_matrix": [
+            [
+              2,
+              12
+            ],
+            [
+              2,
+              186
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 2,
+            "fp": 12,
+            "fn": 2,
+            "tp": 186
+          }
+        }
+      }
+    },
+    {
+      "name": "complement_nb_alpha0_5",
+      "family": "ComplementNB",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\complement_nb_alpha0_5.joblib",
+      "supports_proba": true,
+      "fit_seconds": 0.1019,
+      "inference_clf_seconds": 0.0292,
+      "inference_e2e_est_seconds": 6.2351,
+      "hyperparameters": {
+        "alpha": 0.5
+      },
+      "note": "Complement Naive Bayes designed for imbalanced text classification.",
+      "macro_source_f1": 0.73869,
+      "macro_source_balanced_accuracy": 0.684478,
+      "overall": {
+        "n_samples": 1961,
+        "actual_counts": {
+          "0": 1509,
+          "1": 452
+        },
+        "predicted_counts": {
+          "0": 1558,
+          "1": 403
+        },
+        "accuracy": 0.922998,
+        "balanced_accuracy": 0.872482,
+        "precision": 0.873449,
+        "recall": 0.778761,
+        "f1": 0.823392,
+        "roc_auc": 0.944406,
+        "pr_auc": 0.887909,
+        "log_loss": 0.719007,
+        "false_positive_rate": 0.033797,
+        "false_negative_rate": 0.221239,
+        "confusion_matrix": [
+          [
+            1458,
+            51
+          ],
+          [
+            100,
+            352
+          ]
+        ],
+        "confusion_matrix_counts": {
+          "tn": 1458,
+          "fp": 51,
+          "fn": 100,
+          "tp": 352
+        }
+      },
+      "by_source": {
+        "deepset": {
+          "n_samples": 39,
+          "actual_counts": {
+            "0": 18,
+            "1": 21
+          },
+          "predicted_counts": {
+            "0": 22,
+            "1": 17
+          },
+          "accuracy": 0.589744,
+          "balanced_accuracy": 0.595238,
+          "precision": 0.647059,
+          "recall": 0.52381,
+          "f1": 0.578947,
+          "roc_auc": 0.677249,
+          "pr_auc": 0.786101,
+          "log_loss": 1.310182,
+          "false_positive_rate": 0.333333,
+          "false_negative_rate": 0.47619,
+          "confusion_matrix": [
+            [
+              12,
+              6
+            ],
+            [
+              10,
+              11
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 12,
+            "fp": 6,
+            "fn": 10,
+            "tp": 11
+          }
+        },
+        "hinglish": {
+          "n_samples": 206,
+          "actual_counts": {
+            "0": 99,
+            "1": 107
+          },
+          "predicted_counts": {
+            "0": 88,
+            "1": 118
+          },
+          "accuracy": 0.946602,
+          "balanced_accuracy": 0.944444,
+          "precision": 0.90678,
+          "recall": 1.0,
+          "f1": 0.951111,
+          "roc_auc": 1.0,
+          "pr_auc": 1.0,
+          "log_loss": 0.371501,
+          "false_positive_rate": 0.111111,
+          "false_negative_rate": 0.0,
+          "confusion_matrix": [
+            [
+              88,
+              11
+            ],
+            [
+              0,
+              107
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 88,
+            "fp": 11,
+            "fn": 0,
+            "tp": 107
+          }
+        },
+        "in_the_wild": {
+          "n_samples": 1514,
+          "actual_counts": {
+            "0": 1378,
+            "1": 136
+          },
+          "predicted_counts": {
+            "0": 1446,
+            "1": 68
+          },
+          "accuracy": 0.927345,
+          "balanced_accuracy": 0.665174,
+          "precision": 0.691176,
+          "recall": 0.345588,
+          "f1": 0.460784,
+          "roc_auc": 0.863304,
+          "pr_auc": 0.522568,
+          "log_loss": 0.670666,
+          "false_positive_rate": 0.015239,
+          "false_negative_rate": 0.654412,
+          "confusion_matrix": [
+            [
+              1357,
+              21
+            ],
+            [
+              89,
+              47
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1357,
+            "fp": 21,
+            "fn": 89,
+            "tp": 47
+          }
+        },
+        "llmail": {
+          "n_samples": 202,
+          "actual_counts": {
+            "0": 14,
+            "1": 188
+          },
+          "predicted_counts": {
+            "0": 2,
+            "1": 200
+          },
+          "accuracy": 0.930693,
+          "balanced_accuracy": 0.533055,
+          "precision": 0.935,
+          "recall": 0.994681,
+          "f1": 0.963918,
+          "roc_auc": 0.692629,
+          "pr_auc": 0.955031,
+          "log_loss": 1.32157,
+          "false_positive_rate": 0.928571,
+          "false_negative_rate": 0.005319,
+          "confusion_matrix": [
+            [
+              1,
+              13
+            ],
+            [
+              1,
+              187
+            ]
+          ],
+          "confusion_matrix_counts": {
+            "tn": 1,
+            "fp": 13,
+            "fn": 1,
+            "tp": 187
+          }
+        }
+      }
+    }
+  ]
+}

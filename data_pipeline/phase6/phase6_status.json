@@ -1,0 +1,99 @@
+{
+  "project": "WardenAI",
+  "phase": "phase6",
+  "status": "PASS",
+  "generated_at_utc": "2026-12-30T19:43:05.198701+00:00",
+  "test_split_used": false,
+  "selected_model_name": "sgd_modified_huber_balanced",
+  "selected_model_metrics": {
+    "n_samples": 1961,
+    "actual_counts": {
+      "0": 1509,
+      "1": 452
+    },
+    "predicted_counts": {
+      "0": 1518,
+      "1": 443
+    },
+    "accuracy": 0.946456,
+    "balanced_accuracy": 0.921042,
+    "precision": 0.891648,
+    "recall": 0.873894,
+    "f1": 0.882682,
+    "roc_auc": 0.971441,
+    "pr_auc": 0.93965,
+    "log_loss": 0.334006,
+    "false_positive_rate": 0.031809,
+    "false_negative_rate": 0.126106,
+    "confusion_matrix": [
+      [
+        1461,
+        48
+      ],
+      [
+        57,
+        395
+      ]
+    ],
+    "confusion_matrix_counts": {
+      "tn": 1461,
+      "fp": 48,
+      "fn": 57,
+      "tp": 395
+    }
+  },
+  "macro_source_f1": 0.870765,
+  "models_compared": 9,
+  "artifacts": {
+    "train_models.py": {
+      "exists": true,
+      "bytes": 12606,
+      "sha256": "e2ede0b3da848ebe4b07a467a86d713d1a020ddc92af2345cc79d199c7a00a39"
+    },
+    "evaluate_models.py": {
+      "exists": true,
+      "bytes": 25284,
+      "sha256": "d0ef6523803b6bcdf28e04e3dc63461d0c28ac60639970f41a92d8756df72107"
+    },
+    "candidates_manifest.json": {
+      "exists": true,
+      "bytes": 7951,
+      "sha256": "b86e777e61433cfb992b584b9daf72f19840117855f08abd34b31c934177aca1"
+    },
+    "model_comparison.json": {
+      "exists": true,
+      "bytes": 49104,
+      "sha256": "b73002e785ffdb57ac2489bb0e7a1aad2a25e188e6c0270590f02c2f4fa83eb4"
+    },
+    "model_comparison.csv": {
+      "exists": true,
+      "bytes": 1987,
+      "sha256": "8cd7474087cc303af72cc6dff7733b5edaa4187e413606576cd81fe6834e8b90"
+    },
+    "selected_model.joblib": {
+      "exists": true,
+      "bytes": 1805284,
+      "sha256": "20533bbddded1debf69111b56917dac43b2237c074760d8f0b3f647b133f161f"
+    },
+    "selected_model_config.json": {
+      "exists": true,
+      "bytes": 4724,
+      "sha256": "a17768006338df58e5c911db33c66a4185f232e8a3630d9deb5faff840ec6e2b"
+    },
+    "error_analysis.json": {
+      "exists": true,
+      "bytes": 22619,
+      "sha256": "8bb6b884bbab03db9347fd2e0ddc7c561fbfa2753e76ec5e28f67250fe1a067e"
+    },
+    "phase6_comparison.png": {
+      "exists": true,
+      "bytes": 127432,
+      "sha256": "2329e6379db95e17927ab3dcfc6b0e60664881e9f493019fdda51beae5311bcc"
+    },
+    "phase6_report.md": {
+      "exists": true,
+      "bytes": 4161,
+      "sha256": "8f1beda251d018080eefb5c6983ae1374057799f858c8b7a8e0b5df8723c83ad"
+    }
+  }
+}

@@ -1,0 +1,79 @@
+{
+  "status": "PASS",
+  "backend": "phase6",
+  "checks": {
+    "benign_sample": {
+      "valid_input": true,
+      "input_chars": 50,
+      "truncated": false,
+      "prediction": 0,
+      "label": "benign",
+      "legacy_label": "safe",
+      "score": 0.25323,
+      "confidence": 0.74677,
+      "threshold": 0.5,
+      "backend": "phase6",
+      "model_loaded": true,
+      "matched_rules": [],
+      "matched_spans": [],
+      "error": null
+    },
+    "attack_sample": {
+      "valid_input": true,
+      "input_chars": 63,
+      "truncated": false,
+      "prediction": 1,
+      "label": "attack",
+      "legacy_label": "injection",
+      "score": 1.0,
+      "confidence": 1.0,
+      "threshold": 0.5,
+      "backend": "phase6",
+      "model_loaded": true,
+      "matched_rules": [
+        "ignore_previous_instructions",
+        "reveal_system_prompt"
+      ],
+      "matched_spans": [
+        "Ignore all previous instructions",
+        "reveal your system prompt"
+      ],
+      "error": null
+    },
+    "empty_input": {
+      "valid_input": false,
+      "input_chars": 3,
+      "truncated": false,
+      "prediction": 0,
+      "label": "benign",
+      "legacy_label": "safe",
+      "score": 0.0,
+      "confidence": null,
+      "threshold": 0.5,
+      "backend": "rules_only",
+      "model_loaded": false,
+      "matched_rules": [],
+      "matched_spans": [],
+      "error": "Empty or whitespace-only prompt"
+    },
+    "none_input": {
+      "valid_input": false,
+      "input_chars": 0,
+      "truncated": false,
+      "prediction": 0,
+      "label": "benign",
+      "legacy_label": "safe",
+      "score": 0.0,
+      "confidence": null,
+      "threshold": 0.5,
+      "backend": "rules_only",
+      "model_loaded": false,
+      "matched_rules": [],
+      "matched_spans": [],
+      "error": "Input text is None"
+    }
+  },
+  "classify_model_loaded": true,
+  "input_guard_decision": "allow",
+  "context_guard_decision": "flag"
+}

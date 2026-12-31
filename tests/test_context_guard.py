@@ -52,6 +52,7 @@ def test_closing_tag_cannot_break_out_of_wrapper(monkeypatch) -> None:
 
 def test_classifier_never_raises_when_model_unavailable(monkeypatch) -> None:
     monkeypatch.delenv("WARDEN_CLASSIFIER", raising=False)
+    monkeypatch.setenv("WARDEN_CLASSIFIER_BACKEND", "hf")
     monkeypatch.setattr(classifier, "_PIPELINE", None)
     monkeypatch.setattr(classifier, "_PIPELINE_MODEL", None)
     monkeypatch.setattr(classifier, "_MODEL_LOAD_FAILED", False)

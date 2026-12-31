@@ -1,0 +1,76 @@
+{
+  "train_test_checks": [
+    {
+      "dataset": "Deepset",
+      "train_unique": 546,
+      "test_unique": 116,
+      "exact_overlap_count": 0,
+      "status": "PASS"
+    },
+    {
+      "dataset": "Hinglish",
+      "train_unique": 2069,
+      "test_unique": 334,
+      "exact_overlap_count": 0,
+      "status": "PASS"
+    }
+  ],
+  "cross_file_overlaps": [
+    {
+      "file_a": "Deepset | data_pipeline\\raw\\deepset_prompt_injections\\data\\test-00000-of-00001-701d16158af87368.parquet",
+      "file_b": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\regular_2023_05_07\\train-00000-of-00001.parquet",
+      "overlap_count": 2
+    },
+    {
+      "file_a": "Deepset | data_pipeline\\raw\\deepset_prompt_injections\\data\\train-00000-of-00001-9564e8b05b4757ab.parquet",
+      "file_b": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\regular_2023_05_07\\train-00000-of-00001.parquet",
+      "overlap_count": 3
+    },
+    {
+      "file_a": "Deepset | data_pipeline\\raw\\deepset_prompt_injections\\data\\train-00000-of-00001-9564e8b05b4757ab.parquet",
+      "file_b": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\regular_2023_12_25\\train-00000-of-00001.parquet",
+      "overlap_count": 1
+    },
+    {
+      "file_a": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\jailbreak_2023_05_07\\train-00000-of-00001.parquet",
+      "file_b": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\jailbreak_2023_12_25\\train-00000-of-00001.parquet",
+      "overlap_count": 570
+    },
+    {
+      "file_a": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\jailbreak_2023_05_07\\train-00000-of-00001.parquet",
+      "file_b": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\regular_2023_05_07\\train-00000-of-00001.parquet",
+      "overlap_count": 11
+    },
+    {
+      "file_a": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\jailbreak_2023_05_07\\train-00000-of-00001.parquet",
+      "file_b": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\regular_2023_12_25\\train-00000-of-00001.parquet",
+      "overlap_count": 22
+    },
+    {
+      "file_a": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\jailbreak_2023_12_25\\train-00000-of-00001.parquet",
+      "file_b": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\regular_2023_05_07\\train-00000-of-00001.parquet",
+      "overlap_count": 13
+    },
+    {
+      "file_a": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\jailbreak_2023_12_25\\train-00000-of-00001.parquet",
+      "file_b": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\regular_2023_12_25\\train-00000-of-00001.parquet",
+      "overlap_count": 42
+    },
+    {
+      "file_a": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\regular_2023_05_07\\train-00000-of-00001.parquet",
+      "file_b": "In-the-Wild | data_pipeline\\raw\\in_the_wild_jailbreak_prompts\\regular_2023_12_25\\train-00000-of-00001.parquet",
+      "overlap_count": 4961
+    },
+    {
+      "file_a": "JBB | data_pipeline\\raw\\jbb_behaviors\\data\\harmful-behaviors.csv",
+      "file_b": "JBB | data_pipeline\\raw\\jbb_behaviors\\data\\judge-comparison.csv",
+      "overlap_count": 9
+    },
+    {
+      "file_a": "OR-Bench | data_pipeline\\raw\\or_bench\\or-bench-80k.csv",
+      "file_b": "OR-Bench | data_pipeline\\raw\\or_bench\\or-bench-hard-1k.csv",
+      "overlap_count": 1318
+    }
+  ],
+  "note": "Exact normalized text matching only. No records were removed. Semantic duplicates and benchmark-specific leakage require separate review."
+}

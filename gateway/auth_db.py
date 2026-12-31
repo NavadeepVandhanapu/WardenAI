@@ -18,6 +18,8 @@ DEFAULT_DB_PATH = "wardenai.db"
 DEFAULT_OVERRIDE_KEY = "12"
 DEFAULT_SESSION_TTL_SECONDS = 86400
 
+SEED_USERS: list[dict[str, str]] = [{'id': 'usr_navadeep_chandanam', 'name': 'Navadeep Chandanam', 'email': 'navadeep.chandanam@company.com', 'dept': 'Security Inspector', 'role': 'inspector'}, {'id': 'usr_roshini_maidam', 'name': 'Roshini Maidam', 'email': 'roshini.maidam@company.com', 'dept': 'Engineering', 'role': 'user'}, {'id': 'usr_tarvani_nandini', 'name': 'Tarvani Nandini', 'email': 'tarvani.nandini@company.com', 'dept': 'Finance', 'role': 'user'}, {'id': 'usr_joginipelly_akshith', 'name': 'Joginipelly Akshith', 'email': 'joginipelly.akshith@company.com', 'dept': 'Operations', 'role': 'user'}, {'id': 'usr_navadeep_vandanapu', 'name': 'Navadeep Vandanapu', 'email': 'navadeep.vandanapu@company.com', 'dept': 'Engineering', 'role': 'user'}]
+
 def get_seed_users() -> list[dict[str, str]]:
     password_variables = {
         "usr_navadeep_chandanam": "SEED_INSPECTOR_PASSWORD",

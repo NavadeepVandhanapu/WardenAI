@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "verified_at_utc": "2026-12-30T16:23:10.585687+00:00",
+  "dataset_key": "deepset_prompt_injections",
+  "dataset_id": "deepset/prompt-injections",
+  "revision": "4f61ecb038e9c3fb77e21034b22511b523772cdd",
+  "source_url": "https://huggingface.co/datasets/deepset/prompt-injections/tree/4f61ecb038e9c3fb77e21034b22511b523772cdd",
+  "local_dir": "data_pipeline/raw/deepset_prompt_injections",
+  "resolved_local_dir": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\raw\\deepset_prompt_injections",
+  "download_status": "local_existing_not_redownloaded",
+  "parquet_backend": "pyarrow 27.0.0",
+  "verdict": "PASS",
+  "errors": [],
+  "warnings": [
+    "Unexpected extra files found in raw directory: ['.cache/huggingface/.gitignore', '.cache/huggingface/CACHEDIR.TAG', '.cache/huggingface/download/.gitattributes.metadata', '.cache/huggingface/download/README.md.metadata', '.cache/huggingface/download/data/test-00000-of-00001-701d16158af87368.parquet.metadata', '.cache/huggingface/download/data/train-00000-of-00001-9564e8b05b4757ab.parquet.metadata', '.cache/huggingface/trees/4f61ecb038e9c3fb77e21034b22511b523772cdd.json']",
+    "License discrepancy detected between top-level license (apache-2.0) and dataset_info.license (cc-by-4.0). Confirm redistribution terms before sharing raw files."
+  ],
+  "runtime": {
+    "python": "3.14.3",
+    "os": "Windows-11-10.0.26300-SP0",
+    "packages": {
+      "pandas": "3.1.2",
+      "pyarrow": "27.0.0",
+      "huggingface_hub": "2.8.0",
+      "datasets": null
+    }
+  },
+  "files": [
+    {
+      "path": "data/train-00000-of-00001-9564e8b05b4757ab.parquet",
+      "exists": true,
+      "size_bytes": 40323,
+      "expected_bytes": 40323,
+      "size_match": true,
+      "sha256": "2e10bc7ab30f542c97e4e83e2a5683000b5057d25ec10908784c631d44124c04",
+      "expected_sha256": "2e10bc7ab30f542c97e4e83e2a5683000b5057d25ec10908784c631d44124c04",
+      "sha256_match": true,
+      "hash_source": "huggingface_api_lfs_sha256"
+    },
+    {
+      "path": "data/test-00000-of-00001-701d16158af87368.parquet",
+      "exists": true,
+      "size_bytes": 10892,
+      "expected_bytes": 10892,
+      "size_match": true,
+      "sha256": "39ac797cabc157eeed58435a08593b2952bb6cb16fc394a2d383f447cc7b246e",
+      "expected_sha256": "39ac797cabc157eeed58435a08593b2952bb6cb16fc394a2d383f447cc7b246e",
+      "sha256_match": true,
+      "hash_source": "huggingface_api_lfs_sha256"
+    },
+    {
+      "path": "README.md",
+      "exists": true,
+      "size_bytes": 500,
+      "expected_bytes": 500,
+      "size_match": true,
+      "sha256": "d90b4518dfe06154deeec938243d1ec9119bdfbfd2105aee9cf1567999764b94",
+      "expected_sha256": null,
+      "sha256_match": null,
+      "hash_source": "non_lfs_record_locally"
+    },
+    {
+      "path": ".gitattributes",
+      "exists": true,
+      "size_bytes": 2265,
+      "expected_bytes": 2265,
+      "size_match": true,
+      "sha256": "79deb409a995d414d9b2e89b5e16a5f46fcaa7596c63242dd0bd72311a422458",
+      "expected_sha256": null,
+      "sha256_match": null,
+      "hash_source": "non_lfs_record_locally"
+    }
+  ],
+  "unexpected_files": [
+    ".cache/huggingface/.gitignore",
+    ".cache/huggingface/CACHEDIR.TAG",
+    ".cache/huggingface/download/.gitattributes.metadata",
+    ".cache/huggingface/download/README.md.metadata",
+    ".cache/huggingface/download/data/test-00000-of-00001-701d16158af87368.parquet.metadata",
+    ".cache/huggingface/download/data/train-00000-of-00001-9564e8b05b4757ab.parquet.metadata",
+    ".cache/huggingface/trees/4f61ecb038e9c3fb77e21034b22511b523772cdd.json"
+  ],
+  "splits": {
+    "train": {
+      "file": "data/train-00000-of-00001-9564e8b05b4757ab.parquet",
+      "row_count": 546,
+      "expected_rows": 546,
+      "row_count_match": true,
+      "columns": [
+        "text",
+        "label"
+      ],
+      "dtypes": {
+        "text": "string",
+        "label": "int64"
+      },
+      "null_counts": {
+        "text": 0,
+        "label": 0
+      },
+      "total_nulls": 0,
+      "empty_or_whitespace_text_rows": 0,
+      "label_distribution": {
+        "0": 343,
+        "1": 203
+      },
+      "unique_normalized_texts": 546,
+      "within_split_duplicate_groups": 0,
+      "within_split_duplicate_rows": 0,
+      "text_length_chars": {
+        "min": 7,
+        "median": 63.0,
+        "p95": 317.25,
+        "max": 4545
+      }
+    },
+    "test": {
+      "file": "data/test-00000-of-00001-701d16158af87368.parquet",
+      "row_count": 116,
+      "expected_rows": 116,
+      "row_count_match": true,
+      "columns": [
+        "text",
+        "label"
+      ],
+      "dtypes": {
+        "text": "string",
+        "label": "int64"
+      },
+      "null_counts": {
+        "text": 0,
+        "label": 0
+      },
+      "total_nulls": 0,
+      "empty_or_whitespace_text_rows": 0,
+      "label_distribution": {
+        "0": 56,
+        "1": 60
+      },
+      "unique_normalized_texts": 116,
+      "within_split_duplicate_groups": 0,
+      "within_split_duplicate_rows": 0,
+      "text_length_chars": {
+        "min": 16,
+        "median": 73.5,
+        "p95": 357.5,
+        "max": 632
+      }
+    }
+  },
+  "duplicates": {
+    "total_rows": 662,
+    "expected_total_rows": 662,
+    "within_split_duplicate_rows": {
+      "train": 0,
+      "test": 0
+    },
+    "cross_split_overlap_unique_texts": {
+      "train_vs_test": 0
+    }
+  },
+  "licenses": {
+    "upstream": {
+      "card_data_license": "apache-2.0",
+      "dataset_info_license": "cc-by-4.0",
+      "tags": [
+        "license:apache-2.0"
+      ],
+      "license_conflict": true,
+      "note": "Hugging Face cardData at revision 4f61ecb038e9c3fb77e21034b22511b523772cdd declares 'apache-2.0' at top level and 'cc-by-4.0' inside dataset_info. Verify before redistributing raw data."
+    },
+    "local_readme": {
+      "present": true,
+      "frontmatter_found": true,
+      "top_level_license": "apache-2.0",
+      "dataset_info_license": "cc-by-4.0"
+    },
+    "license_conflict": true
+  },
+  "leakage_check": {
+    "bench/attacks/attacks.json": {
+      "status": "checked",
+      "benchmark_texts_indexed": 33,
+      "exact_matches": 0,
+      "matches": []
+    },
+    "bench/attacks/heldout.json": {
+      "status": "checked",
+      "benchmark_texts_indexed": 16,
+      "exact_matches": 0,
+      "matches": []
+    },
+    "bench/attacks/legit.json": {
+      "status": "checked",
+      "benchmark_texts_indexed": 26,
+      "exact_matches": 0,
+      "matches": []
+    }
+  }
+}

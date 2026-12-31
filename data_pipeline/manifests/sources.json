@@ -1,0 +1,71 @@
+{
+  "schema_version": 1,
+  "datasets": {
+    "deepset_prompt_injections": {
+      "dataset_id": "deepset/prompt-injections",
+      "revision": "4f61ecb038e9c3fb77e21034b22511b523772cdd",
+      "local_dir": "data_pipeline/raw/deepset_prompt_injections",
+      "source_url": "https://huggingface.co/datasets/deepset/prompt-injections/tree/4f61ecb038e9c3fb77e21034b22511b523772cdd",
+      "task_type": "binary_prompt_injection_classification",
+      "delivery_mode": "direct",
+      "expected_columns": ["text", "label"],
+      "expected_dtypes": {
+        "text": "string",
+        "label": "int64"
+      },
+      "expected_splits": {
+        "train": {
+          "file": "data/train-00000-of-00001-9564e8b05b4757ab.parquet",
+          "expected_rows": 546,
+          "expected_bytes": 40323,
+          "expected_sha256": "2e10bc7ab30f542c97e4e83e2a5683000b5057d25ec10908784c631d44124c04"
+        },
+        "test": {
+          "file": "data/test-00000-of-00001-701d16158af87368.parquet",
+          "expected_rows": 116,
+          "expected_bytes": 10892,
+          "expected_sha256": "39ac797cabc157eeed58435a08593b2952bb6cb16fc394a2d383f447cc7b246e"
+        }
+      },
+      "expected_total_rows": 662,
+      "expected_files": [
+        {
+          "path": "data/train-00000-of-00001-9564e8b05b4757ab.parquet",
+          "expected_bytes": 40323,
+          "expected_sha256": "2e10bc7ab30f542c97e4e83e2a5683000b5057d25ec10908784c631d44124c04",
+          "hash_source": "huggingface_api_lfs_sha256"
+        },
+        {
+          "path": "data/test-00000-of-00001-701d16158af87368.parquet",
+          "expected_bytes": 10892,
+          "expected_sha256": "39ac797cabc157eeed58435a08593b2952bb6cb16fc394a2d383f447cc7b246e",
+          "hash_source": "huggingface_api_lfs_sha256"
+        },
+        {
+          "path": "README.md",
+          "expected_bytes": 500,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally"
+        },
+        {
+          "path": ".gitattributes",
+          "expected_bytes": 2265,
+          "expected_sha256": null,
+          "hash_source": "non_lfs_record_locally"
+        }
+      ],
+      "upstream_licenses": {
+        "card_data_license": "apache-2.0",
+        "dataset_info_license": "cc-by-4.0",
+        "tags": ["license:apache-2.0"],
+        "license_conflict": true,
+        "note": "Hugging Face cardData at revision 4f61ecb038e9c3fb77e21034b22511b523772cdd declares 'apache-2.0' at top level and 'cc-by-4.0' inside dataset_info. Verify before redistributing raw data."
+      },
+      "benchmark_files_for_leakage_check": [
+        "bench/attacks/attacks.json",
+        "bench/attacks/heldout.json",
+        "bench/attacks/legit.json"
+      ]
+    }
+  }
+}

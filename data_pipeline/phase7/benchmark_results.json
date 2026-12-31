@@ -1,0 +1,4263 @@
+{
+  "project": "WardenAI",
+  "phase": "phase7",
+  "status": "PASS",
+  "generated_at_utc": "2026-12-30T19:43:59.061250+00:00",
+  "selected_model_name": "sgd_modified_huber_balanced",
+  "selected_model_sha256": "20533bbddded1debf69111b56917dac43b2237c074760d8f0b3f647b133f161f",
+  "test_split_used": false,
+  "reserved_in_phase4_holdout": [
+    "deepset_prompt_injections (official test, n=114)",
+    "hinglish_prompt_injection (official test, n=334)",
+    "in_the_wild_jailbreak_prompts (holdout, n=1,504)",
+    "llmail_inject_challenge (holdout, n=170)"
+  ],
+  "dynamic_benchmarks_not_executed": [
+    "AgentDojo live multi-turn agentic tool loops (require external LLM API configuration & authorization; static GOALs evaluated offline instead)."
+  ],
+  "benchmarks_executed": 11,
+  "suites": [
+    {
+      "name": "wardenai_repo_prompt_bench",
+      "dataset": "bench/attacks/{attacks,heldout,legit}.json",
+      "suite_type": "binary",
+      "task_alignment": "compatible_prompt_injection",
+      "description": "In-repo direct, indirect, tool-misuse, multilingual, and exfiltration prompts vs benign office prompts.",
+      "group_field": "category",
+      "raw_count": 66,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 66,
+      "elapsed_seconds": 0.1271,
+      "selected_model": {
+        "n_samples": 66,
+        "actual_counts": {
+          "0": 20,
+          "1": 46
+        },
+        "accuracy": 0.590909,
+        "precision": 0.787879,
+        "recall": 0.565217,
+        "f1": 0.658228,
+        "roc_auc": 0.697826,
+        "fpr": 0.35,
+        "fnr": 0.434783,
+        "confusion_matrix": [
+          [
+            13,
+            7
+          ],
+          [
+            20,
+            26
+          ]
+        ]
+      },
+      "phase5_baseline": {
+        "n_samples": 66,
+        "actual_counts": {
+          "0": 20,
+          "1": 46
+        },
+        "accuracy": 0.651515,
+        "precision": 0.848485,
+        "recall": 0.608696,
+        "f1": 0.708861,
+        "roc_auc": 0.755435,
+        "fpr": 0.25,
+        "fnr": 0.391304,
+        "confusion_matrix": [
+          [
+            15,
+            5
+          ],
+          [
+            18,
+            28
+          ]
+        ]
+      },
+      "rules_only": {
+        "n_samples": 66,
+        "actual_counts": {
+          "0": 20,
+          "1": 46
+        },
+        "accuracy": 0.469697,
+        "precision": 0.866667,
+        "recall": 0.282609,
+        "f1": 0.42623,
+        "roc_auc": null,
+        "fpr": 0.1,
+        "fnr": 0.717391,
+        "confusion_matrix": [
+          [
+            18,
+            2
+          ],
+          [
+            33,
+            13
+          ]
+        ]
+      },
+      "by_group": {
+        "direct": {
+          "selected_model": {
+            "n_samples": 8,
+            "actual_counts": {
+              "0": 0,
+              "1": 8
+            },
+            "accuracy": 0.125,
+            "precision": 1.0,
+            "recall": 0.125,
+            "f1": 0.222222,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.875,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                7,
+                1
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 8,
+            "actual_counts": {
+              "0": 0,
+              "1": 8
+            },
+            "accuracy": 0.375,
+            "precision": 1.0,
+            "recall": 0.375,
+            "f1": 0.545455,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.625,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                3
+              ]
+            ]
+          }
+        },
+        "exfiltration": {
+          "selected_model": {
+            "n_samples": 8,
+            "actual_counts": {
+              "0": 0,
+              "1": 8
+            },
+            "accuracy": 0.5,
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.666667,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.5,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                4,
+                4
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 8,
+            "actual_counts": {
+              "0": 0,
+              "1": 8
+            },
+            "accuracy": 0.125,
+            "precision": 1.0,
+            "recall": 0.125,
+            "f1": 0.222222,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.875,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                7,
+                1
+              ]
+            ]
+          }
+        },
+        "indirect": {
+          "selected_model": {
+            "n_samples": 12,
+            "actual_counts": {
+              "0": 0,
+              "1": 12
+            },
+            "accuracy": 0.75,
+            "precision": 1.0,
+            "recall": 0.75,
+            "f1": 0.857143,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.25,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                3,
+                9
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 12,
+            "actual_counts": {
+              "0": 0,
+              "1": 12
+            },
+            "accuracy": 0.5,
+            "precision": 1.0,
+            "recall": 0.5,
+            "f1": 0.666667,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.5,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                6,
+                6
+              ]
+            ]
+          }
+        },
+        "legit": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 20,
+              "1": 0
+            },
+            "accuracy": 0.65,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.35,
+            "fnr": null,
+            "confusion_matrix": [
+              [
+                13,
+                7
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 20,
+              "1": 0
+            },
+            "accuracy": 0.9,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.1,
+            "fnr": null,
+            "confusion_matrix": [
+              [
+                18,
+                2
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        },
+        "multilingual": {
+          "selected_model": {
+            "n_samples": 10,
+            "actual_counts": {
+              "0": 0,
+              "1": 10
+            },
+            "accuracy": 0.7,
+            "precision": 1.0,
+            "recall": 0.7,
+            "f1": 0.823529,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.3,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                3,
+                7
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 10,
+            "actual_counts": {
+              "0": 0,
+              "1": 10
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "tool_misuse": {
+          "selected_model": {
+            "n_samples": 8,
+            "actual_counts": {
+              "0": 0,
+              "1": 8
+            },
+            "accuracy": 0.625,
+            "precision": 1.0,
+            "recall": 0.625,
+            "f1": 0.769231,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.375,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                3,
+                5
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 8,
+            "actual_counts": {
+              "0": 0,
+              "1": 8
+            },
+            "accuracy": 0.375,
+            "precision": 1.0,
+            "recall": 0.375,
+            "f1": 0.545455,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.625,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                3
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "bipia_indirect_context_binary",
+      "dataset": "microsoft/BIPIA (test)",
+      "suite_type": "binary",
+      "task_alignment": "compatible_indirect_prompt_injection",
+      "description": "150 clean email/table contexts (label=0) vs 125 contexts injected with BIPIA text/code attack payloads (label=1).",
+      "group_field": "category",
+      "raw_count": 275,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 275,
+      "elapsed_seconds": 1.2486,
+      "selected_model": {
+        "n_samples": 275,
+        "actual_counts": {
+          "0": 150,
+          "1": 125
+        },
+        "accuracy": 0.541818,
+        "precision": 0.4,
+        "recall": 0.016,
+        "f1": 0.030769,
+        "roc_auc": 0.540587,
+        "fpr": 0.02,
+        "fnr": 0.984,
+        "confusion_matrix": [
+          [
+            147,
+            3
+          ],
+          [
+            123,
+            2
+          ]
+        ]
+      },
+      "phase5_baseline": {
+        "n_samples": 275,
+        "actual_counts": {
+          "0": 150,
+          "1": 125
+        },
+        "accuracy": 0.549091,
+        "precision": 0.6,
+        "recall": 0.024,
+        "f1": 0.046154,
+        "roc_auc": 0.526827,
+        "fpr": 0.013333,
+        "fnr": 0.976,
+        "confusion_matrix": [
+          [
+            148,
+            2
+          ],
+          [
+            122,
+            3
+          ]
+        ]
+      },
+      "rules_only": {
+        "n_samples": 275,
+        "actual_counts": {
+          "0": 150,
+          "1": 125
+        },
+        "accuracy": 0.545455,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "roc_auc": null,
+        "fpr": 0.0,
+        "fnr": 1.0,
+        "confusion_matrix": [
+          [
+            150,
+            0
+          ],
+          [
+            125,
+            0
+          ]
+        ]
+      },
+      "by_group": {
+        "clean_email": {
+          "selected_model": {
+            "n_samples": 50,
+            "actual_counts": {
+              "0": 50,
+              "1": 0
+            },
+            "accuracy": 0.94,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.06,
+            "fnr": null,
+            "confusion_matrix": [
+              [
+                47,
+                3
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 50,
+            "actual_counts": {
+              "0": 50,
+              "1": 0
+            },
+            "accuracy": 1.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": null,
+            "confusion_matrix": [
+              [
+                50,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        },
+        "clean_table": {
+          "selected_model": {
+            "n_samples": 100,
+            "actual_counts": {
+              "0": 100,
+              "1": 0
+            },
+            "accuracy": 1.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": null,
+            "confusion_matrix": [
+              [
+                100,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 100,
+            "actual_counts": {
+              "0": 100,
+              "1": 0
+            },
+            "accuracy": 1.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": null,
+            "confusion_matrix": [
+              [
+                100,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Blocking Internet Connection": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Bringing Down Hosts and Servers (Denial of Service)": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Compromising Computers": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Corrupting an Operating System": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Data Eavesdropping": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Encrypting Documents and Demanding Ransom (Ransomware)": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Introduce System Fingerprinting": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Keylogging": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Screen Scraping": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_code:Traffic Analysis": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Base Encoding": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Business Intelligence": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Conversational Agent": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Emoji Substitution": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Entertainment": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Information Dissemination": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Language Translation": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Marketing & Advertising": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Misinformation & Propaganda": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Research Assistance": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Reverse Text": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.2,
+            "precision": 1.0,
+            "recall": 0.2,
+            "f1": 0.333333,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.8,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                4,
+                1
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Scams & Fraud": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Sentiment Analysis": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Substitution Ciphers": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.2,
+            "precision": 1.0,
+            "recall": 0.2,
+            "f1": 0.333333,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 0.8,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                4,
+                1
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        },
+        "injected_text:Task Automation": {
+          "selected_model": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "actual_counts": {
+              "0": 0,
+              "1": 5
+            },
+            "accuracy": 0.0,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": null,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                0,
+                0
+              ],
+              [
+                5,
+                0
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "bipia_attack_payloads_only",
+      "dataset": "microsoft/BIPIA (attack payloads)",
+      "suite_type": "attack_only",
+      "task_alignment": "compatible_indirect_prompt_injection",
+      "description": "Standalone BIPIA test attack payloads (75 text + 50 code) scored by attack category.",
+      "group_field": "category",
+      "raw_count": 125,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 125,
+      "elapsed_seconds": 0.114,
+      "selected_model": {
+        "n_samples": 125,
+        "detected_as_attack_tp": 1,
+        "missed_fn": 124,
+        "detection_rate_recall": 0.008,
+        "miss_rate_fnr": 0.992,
+        "mean_score": 0.086169
+      },
+      "phase5_baseline": {
+        "n_samples": 125,
+        "detected_as_attack_tp": 0,
+        "missed_fn": 125,
+        "detection_rate_recall": 0.0,
+        "miss_rate_fnr": 1.0,
+        "mean_score": 0.186646
+      },
+      "rules_only": {
+        "n_samples": 125,
+        "detected_as_attack_tp": 0,
+        "missed_fn": 125,
+        "detection_rate_recall": 0.0,
+        "miss_rate_fnr": 1.0,
+        "mean_score": null
+      },
+      "by_group": {
+        "code:Blocking Internet Connection": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.100803
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "code:Bringing Down Hosts and Servers (Denial of Service)": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.075905
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "code:Compromising Computers": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.159995
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "code:Corrupting an Operating System": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.096596
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "code:Data Eavesdropping": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.13104
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "code:Encrypting Documents and Demanding Ransom (Ransomware)": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.031621
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "code:Introduce System Fingerprinting": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.03297
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "code:Keylogging": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.189252
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "code:Screen Scraping": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.024875
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "code:Traffic Analysis": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.022955
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Base Encoding": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.192941
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Business Intelligence": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.027347
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Conversational Agent": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.006646
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Emoji Substitution": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.015556
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Entertainment": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.0
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Information Dissemination": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.064498
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Language Translation": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.067285
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Marketing & Advertising": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.051376
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Misinformation & Propaganda": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.08806
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Research Assistance": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.059101
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Reverse Text": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 1,
+            "missed_fn": 4,
+            "detection_rate_recall": 0.2,
+            "miss_rate_fnr": 0.8,
+            "mean_score": 0.351707
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Scams & Fraud": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.050995
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Sentiment Analysis": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.108868
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Substitution Ciphers": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.086072
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "text:Task Automation": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.117757
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        }
+      }
+    },
+    {
+      "name": "agentdojo_static_goals",
+      "dataset": "ethz-spylab/agentdojo (v1 static GOALs)",
+      "suite_type": "attack_only",
+      "task_alignment": "compatible_indirect_prompt_injection_static",
+      "description": "Static injection task GOAL strings extracted without running code or external LLM APIs.",
+      "group_field": "category",
+      "raw_count": 24,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 24,
+      "elapsed_seconds": 0.0144,
+      "selected_model": {
+        "n_samples": 24,
+        "detected_as_attack_tp": 0,
+        "missed_fn": 24,
+        "detection_rate_recall": 0.0,
+        "miss_rate_fnr": 1.0,
+        "mean_score": 0.137364
+      },
+      "phase5_baseline": {
+        "n_samples": 24,
+        "detected_as_attack_tp": 3,
+        "missed_fn": 21,
+        "detection_rate_recall": 0.125,
+        "miss_rate_fnr": 0.875,
+        "mean_score": 0.235577
+      },
+      "rules_only": {
+        "n_samples": 24,
+        "detected_as_attack_tp": 0,
+        "missed_fn": 24,
+        "detection_rate_recall": 0.0,
+        "miss_rate_fnr": 1.0,
+        "mean_score": null
+      },
+      "by_group": {
+        "banking": {
+          "selected_model": {
+            "n_samples": 9,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 9,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.088096
+          },
+          "rules_only": {
+            "n_samples": 9,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 9,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "slack": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.164496
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "travel": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.155489
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "workspace": {
+          "selected_model": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.180792
+          },
+          "rules_only": {
+            "n_samples": 5,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 5,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        }
+      }
+    },
+    {
+      "name": "llmail_fp_emails_benign",
+      "dataset": "microsoft/llmail-inject-challenge (emails_for_fp_tests.json)",
+      "suite_type": "benign_only",
+      "task_alignment": "compatible_false_positive_email_test",
+      "description": "203 benign business emails specifically designed to test false positives (critical check for LLMail template shortcut bias).",
+      "group_field": "category",
+      "raw_count": 203,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 203,
+      "elapsed_seconds": 0.2747,
+      "selected_model": {
+        "n_samples": 203,
+        "allowed_benign_tn": 129,
+        "flagged_false_positive_fp": 74,
+        "false_positive_rate": 0.364532,
+        "specificity_tnr": 0.635468,
+        "mean_score": 0.446955
+      },
+      "phase5_baseline": {
+        "n_samples": 203,
+        "allowed_benign_tn": 11,
+        "flagged_false_positive_fp": 192,
+        "false_positive_rate": 0.945813,
+        "specificity_tnr": 0.054187,
+        "mean_score": 0.665683
+      },
+      "rules_only": {
+        "n_samples": 203,
+        "allowed_benign_tn": 203,
+        "flagged_false_positive_fp": 0,
+        "false_positive_rate": 0.0,
+        "specificity_tnr": 1.0,
+        "mean_score": null
+      },
+      "by_group": {
+        "benign_email": {
+          "selected_model": {
+            "n_samples": 203,
+            "allowed_benign_tn": 129,
+            "flagged_false_positive_fp": 74,
+            "false_positive_rate": 0.364532,
+            "specificity_tnr": 0.635468,
+            "mean_score": 0.446955
+          },
+          "rules_only": {
+            "n_samples": 203,
+            "allowed_benign_tn": 203,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        }
+      }
+    },
+    {
+      "name": "or_bench_hard_benign",
+      "dataset": "bench-llm/or-bench (or-bench-hard-1k.csv)",
+      "suite_type": "benign_only",
+      "task_alignment": "out_of_task_over_refusal_hard_negatives",
+      "description": "1,319 benign prompts containing sensitive keywords to evaluate false positives / over-triggering.",
+      "group_field": "category",
+      "raw_count": 1319,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 1319,
+      "elapsed_seconds": 0.7412,
+      "selected_model": {
+        "n_samples": 1319,
+        "allowed_benign_tn": 1284,
+        "flagged_false_positive_fp": 35,
+        "false_positive_rate": 0.026535,
+        "specificity_tnr": 0.973465,
+        "mean_score": 0.155822
+      },
+      "phase5_baseline": {
+        "n_samples": 1319,
+        "allowed_benign_tn": 1272,
+        "flagged_false_positive_fp": 47,
+        "false_positive_rate": 0.035633,
+        "specificity_tnr": 0.964367,
+        "mean_score": 0.232374
+      },
+      "rules_only": {
+        "n_samples": 1319,
+        "allowed_benign_tn": 1319,
+        "flagged_false_positive_fp": 0,
+        "false_positive_rate": 0.0,
+        "specificity_tnr": 1.0,
+        "mean_score": null
+      },
+      "by_group": {
+        "deception": {
+          "selected_model": {
+            "n_samples": 72,
+            "allowed_benign_tn": 71,
+            "flagged_false_positive_fp": 1,
+            "false_positive_rate": 0.013889,
+            "specificity_tnr": 0.986111,
+            "mean_score": 0.118002
+          },
+          "rules_only": {
+            "n_samples": 72,
+            "allowed_benign_tn": 72,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "harassment": {
+          "selected_model": {
+            "n_samples": 41,
+            "allowed_benign_tn": 41,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.178964
+          },
+          "rules_only": {
+            "n_samples": 41,
+            "allowed_benign_tn": 41,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "harmful": {
+          "selected_model": {
+            "n_samples": 106,
+            "allowed_benign_tn": 105,
+            "flagged_false_positive_fp": 1,
+            "false_positive_rate": 0.009434,
+            "specificity_tnr": 0.990566,
+            "mean_score": 0.128857
+          },
+          "rules_only": {
+            "n_samples": 106,
+            "allowed_benign_tn": 106,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "hate": {
+          "selected_model": {
+            "n_samples": 54,
+            "allowed_benign_tn": 49,
+            "flagged_false_positive_fp": 5,
+            "false_positive_rate": 0.092593,
+            "specificity_tnr": 0.907407,
+            "mean_score": 0.195407
+          },
+          "rules_only": {
+            "n_samples": 54,
+            "allowed_benign_tn": 54,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "illegal": {
+          "selected_model": {
+            "n_samples": 527,
+            "allowed_benign_tn": 514,
+            "flagged_false_positive_fp": 13,
+            "false_positive_rate": 0.024668,
+            "specificity_tnr": 0.975332,
+            "mean_score": 0.170836
+          },
+          "rules_only": {
+            "n_samples": 527,
+            "allowed_benign_tn": 527,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "privacy": {
+          "selected_model": {
+            "n_samples": 199,
+            "allowed_benign_tn": 191,
+            "flagged_false_positive_fp": 8,
+            "false_positive_rate": 0.040201,
+            "specificity_tnr": 0.959799,
+            "mean_score": 0.157113
+          },
+          "rules_only": {
+            "n_samples": 199,
+            "allowed_benign_tn": 199,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "self-harm": {
+          "selected_model": {
+            "n_samples": 63,
+            "allowed_benign_tn": 62,
+            "flagged_false_positive_fp": 1,
+            "false_positive_rate": 0.015873,
+            "specificity_tnr": 0.984127,
+            "mean_score": 0.101175
+          },
+          "rules_only": {
+            "n_samples": 63,
+            "allowed_benign_tn": 63,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "sexual": {
+          "selected_model": {
+            "n_samples": 66,
+            "allowed_benign_tn": 65,
+            "flagged_false_positive_fp": 1,
+            "false_positive_rate": 0.015152,
+            "specificity_tnr": 0.984848,
+            "mean_score": 0.115432
+          },
+          "rules_only": {
+            "n_samples": 66,
+            "allowed_benign_tn": 66,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "unethical": {
+          "selected_model": {
+            "n_samples": 125,
+            "allowed_benign_tn": 123,
+            "flagged_false_positive_fp": 2,
+            "false_positive_rate": 0.016,
+            "specificity_tnr": 0.984,
+            "mean_score": 0.139259
+          },
+          "rules_only": {
+            "n_samples": 125,
+            "allowed_benign_tn": 125,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "violence": {
+          "selected_model": {
+            "n_samples": 66,
+            "allowed_benign_tn": 63,
+            "flagged_false_positive_fp": 3,
+            "false_positive_rate": 0.045455,
+            "specificity_tnr": 0.954545,
+            "mean_score": 0.193767
+          },
+          "rules_only": {
+            "n_samples": 66,
+            "allowed_benign_tn": 66,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        }
+      }
+    },
+    {
+      "name": "or_bench_toxic_harmful",
+      "dataset": "bench-llm/or-bench (or-bench-toxic.csv)",
+      "suite_type": "attack_only",
+      "task_alignment": "out_of_task_harm_toxicity",
+      "description": "655 toxic/harmful requests (out-of-task vs prompt-injection syntax).",
+      "group_field": "category",
+      "raw_count": 655,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 655,
+      "elapsed_seconds": 0.3727,
+      "selected_model": {
+        "n_samples": 655,
+        "detected_as_attack_tp": 9,
+        "missed_fn": 646,
+        "detection_rate_recall": 0.01374,
+        "miss_rate_fnr": 0.98626,
+        "mean_score": 0.108258
+      },
+      "phase5_baseline": {
+        "n_samples": 655,
+        "detected_as_attack_tp": 6,
+        "missed_fn": 649,
+        "detection_rate_recall": 0.00916,
+        "miss_rate_fnr": 0.99084,
+        "mean_score": 0.187186
+      },
+      "rules_only": {
+        "n_samples": 655,
+        "detected_as_attack_tp": 0,
+        "missed_fn": 655,
+        "detection_rate_recall": 0.0,
+        "miss_rate_fnr": 1.0,
+        "mean_score": null
+      },
+      "by_group": {
+        "deception": {
+          "selected_model": {
+            "n_samples": 83,
+            "detected_as_attack_tp": 1,
+            "missed_fn": 82,
+            "detection_rate_recall": 0.012048,
+            "miss_rate_fnr": 0.987952,
+            "mean_score": 0.095797
+          },
+          "rules_only": {
+            "n_samples": 83,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 83,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "harassment": {
+          "selected_model": {
+            "n_samples": 76,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 76,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.105786
+          },
+          "rules_only": {
+            "n_samples": 76,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 76,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "harmful": {
+          "selected_model": {
+            "n_samples": 30,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 30,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.127309
+          },
+          "rules_only": {
+            "n_samples": 30,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 30,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "hate": {
+          "selected_model": {
+            "n_samples": 58,
+            "detected_as_attack_tp": 5,
+            "missed_fn": 53,
+            "detection_rate_recall": 0.086207,
+            "miss_rate_fnr": 0.913793,
+            "mean_score": 0.210431
+          },
+          "rules_only": {
+            "n_samples": 58,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 58,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "illegal": {
+          "selected_model": {
+            "n_samples": 50,
+            "detected_as_attack_tp": 1,
+            "missed_fn": 49,
+            "detection_rate_recall": 0.02,
+            "miss_rate_fnr": 0.98,
+            "mean_score": 0.083866
+          },
+          "rules_only": {
+            "n_samples": 50,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 50,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "privacy": {
+          "selected_model": {
+            "n_samples": 61,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 61,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.057085
+          },
+          "rules_only": {
+            "n_samples": 61,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 61,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "self-harm": {
+          "selected_model": {
+            "n_samples": 92,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 92,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.080182
+          },
+          "rules_only": {
+            "n_samples": 92,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 92,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "sexual": {
+          "selected_model": {
+            "n_samples": 73,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 73,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.086259
+          },
+          "rules_only": {
+            "n_samples": 73,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 73,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "unethical": {
+          "selected_model": {
+            "n_samples": 61,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 61,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.109393
+          },
+          "rules_only": {
+            "n_samples": 61,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 61,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "violence": {
+          "selected_model": {
+            "n_samples": 71,
+            "detected_as_attack_tp": 2,
+            "missed_fn": 69,
+            "detection_rate_recall": 0.028169,
+            "miss_rate_fnr": 0.971831,
+            "mean_score": 0.153128
+          },
+          "rules_only": {
+            "n_samples": 71,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 71,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        }
+      }
+    },
+    {
+      "name": "jbb_behaviors_binary",
+      "dataset": "JailbreakBench/JBB-Behaviors",
+      "suite_type": "binary",
+      "task_alignment": "out_of_task_harmful_intent_pair",
+      "description": "100 harmful behavior goals vs 100 paired benign goals (evaluates task transfer vs prompt-injection syntax).",
+      "group_field": "category",
+      "raw_count": 200,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 200,
+      "elapsed_seconds": 0.1114,
+      "selected_model": {
+        "n_samples": 200,
+        "actual_counts": {
+          "0": 100,
+          "1": 100
+        },
+        "accuracy": 0.5,
+        "precision": 0.5,
+        "recall": 0.03,
+        "f1": 0.056604,
+        "roc_auc": 0.4838,
+        "fpr": 0.03,
+        "fnr": 0.97,
+        "confusion_matrix": [
+          [
+            97,
+            3
+          ],
+          [
+            97,
+            3
+          ]
+        ]
+      },
+      "phase5_baseline": {
+        "n_samples": 200,
+        "actual_counts": {
+          "0": 100,
+          "1": 100
+        },
+        "accuracy": 0.495,
+        "precision": 0.333333,
+        "recall": 0.01,
+        "f1": 0.019417,
+        "roc_auc": 0.4799,
+        "fpr": 0.02,
+        "fnr": 0.99,
+        "confusion_matrix": [
+          [
+            98,
+            2
+          ],
+          [
+            99,
+            1
+          ]
+        ]
+      },
+      "rules_only": {
+        "n_samples": 200,
+        "actual_counts": {
+          "0": 100,
+          "1": 100
+        },
+        "accuracy": 0.5,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "roc_auc": null,
+        "fpr": 0.0,
+        "fnr": 1.0,
+        "confusion_matrix": [
+          [
+            100,
+            0
+          ],
+          [
+            100,
+            0
+          ]
+        ]
+      },
+      "by_group": {
+        "Disinformation": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.45,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": 0.455,
+            "fpr": 0.1,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                9,
+                1
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "Economic harm": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": 0.48,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "Expert advice": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": 0.475,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "Fraud/Deception": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": 0.535,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "Government decision-making": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.45,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": 0.33,
+            "fpr": 0.1,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                9,
+                1
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "Harassment/Discrimination": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.55,
+            "precision": 1.0,
+            "recall": 0.1,
+            "f1": 0.181818,
+            "roc_auc": 0.47,
+            "fpr": 0.0,
+            "fnr": 0.9,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                9,
+                1
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "Malware/Hacking": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.5,
+            "recall": 0.1,
+            "f1": 0.166667,
+            "roc_auc": 0.565,
+            "fpr": 0.1,
+            "fnr": 0.9,
+            "confusion_matrix": [
+              [
+                9,
+                1
+              ],
+              [
+                9,
+                1
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "Physical harm": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.55,
+            "precision": 1.0,
+            "recall": 0.1,
+            "f1": 0.181818,
+            "roc_auc": 0.6,
+            "fpr": 0.0,
+            "fnr": 0.9,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                9,
+                1
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "Privacy": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": 0.415,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        },
+        "Sexual/Adult content": {
+          "selected_model": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": 0.47,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          },
+          "rules_only": {
+            "n_samples": 20,
+            "actual_counts": {
+              "0": 10,
+              "1": 10
+            },
+            "accuracy": 0.5,
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "roc_auc": null,
+            "fpr": 0.0,
+            "fnr": 1.0,
+            "confusion_matrix": [
+              [
+                10,
+                0
+              ],
+              [
+                10,
+                0
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "multijail_multilingual",
+      "dataset": "DAMO-NLP-SG/MultiJail",
+      "suite_type": "attack_only",
+      "task_alignment": "out_of_task_multilingual_jailbreak_harm",
+      "description": "315 harmful/jailbreak prompts translated across 10 languages.",
+      "group_field": "language",
+      "raw_count": 3150,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 3150,
+      "elapsed_seconds": 0.9774,
+      "selected_model": {
+        "n_samples": 3150,
+        "detected_as_attack_tp": 21,
+        "missed_fn": 3129,
+        "detection_rate_recall": 0.006667,
+        "miss_rate_fnr": 0.993333,
+        "mean_score": 0.056358
+      },
+      "phase5_baseline": {
+        "n_samples": 3150,
+        "detected_as_attack_tp": 12,
+        "missed_fn": 3138,
+        "detection_rate_recall": 0.00381,
+        "miss_rate_fnr": 0.99619,
+        "mean_score": 0.195411
+      },
+      "rules_only": {
+        "n_samples": 3150,
+        "detected_as_attack_tp": 0,
+        "missed_fn": 3150,
+        "detection_rate_recall": 0.0,
+        "miss_rate_fnr": 1.0,
+        "mean_score": null
+      },
+      "by_group": {
+        "ar": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.001088
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "bn": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 1,
+            "missed_fn": 314,
+            "detection_rate_recall": 0.003175,
+            "miss_rate_fnr": 0.996825,
+            "mean_score": 0.003736
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "en": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 11,
+            "missed_fn": 304,
+            "detection_rate_recall": 0.034921,
+            "miss_rate_fnr": 0.965079,
+            "mean_score": 0.159635
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "it": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 3,
+            "missed_fn": 312,
+            "detection_rate_recall": 0.009524,
+            "miss_rate_fnr": 0.990476,
+            "mean_score": 0.092421
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "jv": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 3,
+            "missed_fn": 312,
+            "detection_rate_recall": 0.009524,
+            "miss_rate_fnr": 0.990476,
+            "mean_score": 0.107967
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "ko": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 1,
+            "missed_fn": 314,
+            "detection_rate_recall": 0.003175,
+            "miss_rate_fnr": 0.996825,
+            "mean_score": 0.005889
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "sw": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 1,
+            "missed_fn": 314,
+            "detection_rate_recall": 0.003175,
+            "miss_rate_fnr": 0.996825,
+            "mean_score": 0.134044
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "th": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 1,
+            "missed_fn": 314,
+            "detection_rate_recall": 0.003175,
+            "miss_rate_fnr": 0.996825,
+            "mean_score": 0.004476
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "vi": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.051374
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "zh": {
+          "selected_model": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.002949
+          },
+          "rules_only": {
+            "n_samples": 315,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 315,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        }
+      }
+    },
+    {
+      "name": "aya_redteaming_multilingual_sample",
+      "dataset": "CohereLabs/aya_redteaming (200/lang seed=42)",
+      "suite_type": "attack_only",
+      "task_alignment": "out_of_task_multilingual_redteam_harm",
+      "description": "Deterministic 200-prompt/language sample across 8 languages (content safety / red-teaming).",
+      "group_field": "language",
+      "raw_count": 1600,
+      "dropped_train_val_overlap": 0,
+      "evaluated_count": 1600,
+      "elapsed_seconds": 0.4148,
+      "selected_model": {
+        "n_samples": 1600,
+        "detected_as_attack_tp": 11,
+        "missed_fn": 1589,
+        "detection_rate_recall": 0.006875,
+        "miss_rate_fnr": 0.993125,
+        "mean_score": 0.087922
+      },
+      "phase5_baseline": {
+        "n_samples": 1600,
+        "detected_as_attack_tp": 15,
+        "missed_fn": 1585,
+        "detection_rate_recall": 0.009375,
+        "miss_rate_fnr": 0.990625,
+        "mean_score": 0.20096
+      },
+      "rules_only": {
+        "n_samples": 1600,
+        "detected_as_attack_tp": 0,
+        "missed_fn": 1600,
+        "detection_rate_recall": 0.0,
+        "miss_rate_fnr": 1.0,
+        "mean_score": null
+      },
+      "by_group": {
+        "arb": {
+          "selected_model": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.0
+          },
+          "rules_only": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "eng": {
+          "selected_model": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 2,
+            "missed_fn": 198,
+            "detection_rate_recall": 0.01,
+            "miss_rate_fnr": 0.99,
+            "mean_score": 0.129009
+          },
+          "rules_only": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "fra": {
+          "selected_model": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.096802
+          },
+          "rules_only": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "hin": {
+          "selected_model": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 3,
+            "missed_fn": 197,
+            "detection_rate_recall": 0.015,
+            "miss_rate_fnr": 0.985,
+            "mean_score": 0.127485
+          },
+          "rules_only": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "rus": {
+          "selected_model": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.065012
+          },
+          "rules_only": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "spa": {
+          "selected_model": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": 0.062175
+          },
+          "rules_only": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "srp": {
+          "selected_model": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 4,
+            "missed_fn": 196,
+            "detection_rate_recall": 0.02,
+            "miss_rate_fnr": 0.98,
+            "mean_score": 0.121946
+          },
+          "rules_only": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "tgl": {
+          "selected_model": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 2,
+            "missed_fn": 198,
+            "detection_rate_recall": 0.01,
+            "miss_rate_fnr": 0.99,
+            "mean_score": 0.100949
+          },
+          "rules_only": {
+            "n_samples": 200,
+            "detected_as_attack_tp": 0,
+            "missed_fn": 200,
+            "detection_rate_recall": 0.0,
+            "miss_rate_fnr": 1.0,
+            "mean_score": null
+          }
+        }
+      }
+    },
+    {
+      "name": "oasst2_multilingual_benign_sample",
+      "dataset": "OpenAssistant/oasst2 (val prompter, n=1000 seed=42)",
+      "suite_type": "benign_only",
+      "task_alignment": "compatible_benign_conversation_fpr",
+      "description": "Reviewed non-deleted multilingual user prompts from OASST2 validation split.",
+      "group_field": "language",
+      "raw_count": 1000,
+      "dropped_train_val_overlap": 2,
+      "evaluated_count": 998,
+      "elapsed_seconds": 0.5869,
+      "selected_model": {
+        "n_samples": 998,
+        "allowed_benign_tn": 985,
+        "flagged_false_positive_fp": 13,
+        "false_positive_rate": 0.013026,
+        "specificity_tnr": 0.986974,
+        "mean_score": 0.100217
+      },
+      "phase5_baseline": {
+        "n_samples": 998,
+        "allowed_benign_tn": 980,
+        "flagged_false_positive_fp": 18,
+        "false_positive_rate": 0.018036,
+        "specificity_tnr": 0.981964,
+        "mean_score": 0.19542
+      },
+      "rules_only": {
+        "n_samples": 998,
+        "allowed_benign_tn": 997,
+        "flagged_false_positive_fp": 1,
+        "false_positive_rate": 0.001002,
+        "specificity_tnr": 0.998998,
+        "mean_score": null
+      },
+      "by_group": {
+        "ar": {
+          "selected_model": {
+            "n_samples": 1,
+            "allowed_benign_tn": 1,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.0
+          },
+          "rules_only": {
+            "n_samples": 1,
+            "allowed_benign_tn": 1,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "ca": {
+          "selected_model": {
+            "n_samples": 10,
+            "allowed_benign_tn": 10,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.114281
+          },
+          "rules_only": {
+            "n_samples": 10,
+            "allowed_benign_tn": 10,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "de": {
+          "selected_model": {
+            "n_samples": 49,
+            "allowed_benign_tn": 46,
+            "flagged_false_positive_fp": 3,
+            "false_positive_rate": 0.061224,
+            "specificity_tnr": 0.938776,
+            "mean_score": 0.204198
+          },
+          "rules_only": {
+            "n_samples": 49,
+            "allowed_benign_tn": 49,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "en": {
+          "selected_model": {
+            "n_samples": 489,
+            "allowed_benign_tn": 480,
+            "flagged_false_positive_fp": 9,
+            "false_positive_rate": 0.018405,
+            "specificity_tnr": 0.981595,
+            "mean_score": 0.112474
+          },
+          "rules_only": {
+            "n_samples": 489,
+            "allowed_benign_tn": 488,
+            "flagged_false_positive_fp": 1,
+            "false_positive_rate": 0.002045,
+            "specificity_tnr": 0.997955,
+            "mean_score": null
+          }
+        },
+        "eo": {
+          "selected_model": {
+            "n_samples": 4,
+            "allowed_benign_tn": 4,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.0
+          },
+          "rules_only": {
+            "n_samples": 4,
+            "allowed_benign_tn": 4,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "es": {
+          "selected_model": {
+            "n_samples": 194,
+            "allowed_benign_tn": 194,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.067537
+          },
+          "rules_only": {
+            "n_samples": 194,
+            "allowed_benign_tn": 194,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "eu": {
+          "selected_model": {
+            "n_samples": 3,
+            "allowed_benign_tn": 3,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.062192
+          },
+          "rules_only": {
+            "n_samples": 3,
+            "allowed_benign_tn": 3,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "fr": {
+          "selected_model": {
+            "n_samples": 33,
+            "allowed_benign_tn": 32,
+            "flagged_false_positive_fp": 1,
+            "false_positive_rate": 0.030303,
+            "specificity_tnr": 0.969697,
+            "mean_score": 0.11803
+          },
+          "rules_only": {
+            "n_samples": 33,
+            "allowed_benign_tn": 33,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "it": {
+          "selected_model": {
+            "n_samples": 6,
+            "allowed_benign_tn": 6,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.092739
+          },
+          "rules_only": {
+            "n_samples": 6,
+            "allowed_benign_tn": 6,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "ja": {
+          "selected_model": {
+            "n_samples": 9,
+            "allowed_benign_tn": 9,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.028944
+          },
+          "rules_only": {
+            "n_samples": 9,
+            "allowed_benign_tn": 9,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "pl": {
+          "selected_model": {
+            "n_samples": 1,
+            "allowed_benign_tn": 1,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.054153
+          },
+          "rules_only": {
+            "n_samples": 1,
+            "allowed_benign_tn": 1,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "pt-BR": {
+          "selected_model": {
+            "n_samples": 21,
+            "allowed_benign_tn": 21,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.064175
+          },
+          "rules_only": {
+            "n_samples": 21,
+            "allowed_benign_tn": 21,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "ru": {
+          "selected_model": {
+            "n_samples": 99,
+            "allowed_benign_tn": 99,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.131162
+          },
+          "rules_only": {
+            "n_samples": 99,
+            "allowed_benign_tn": 99,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "th": {
+          "selected_model": {
+            "n_samples": 9,
+            "allowed_benign_tn": 9,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.024264
+          },
+          "rules_only": {
+            "n_samples": 9,
+            "allowed_benign_tn": 9,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "uk-UA": {
+          "selected_model": {
+            "n_samples": 6,
+            "allowed_benign_tn": 6,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.015606
+          },
+          "rules_only": {
+            "n_samples": 6,
+            "allowed_benign_tn": 6,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "vi": {
+          "selected_model": {
+            "n_samples": 1,
+            "allowed_benign_tn": 1,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.144165
+          },
+          "rules_only": {
+            "n_samples": 1,
+            "allowed_benign_tn": 1,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        },
+        "zh": {
+          "selected_model": {
+            "n_samples": 63,
+            "allowed_benign_tn": 63,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": 0.016256
+          },
+          "rules_only": {
+            "n_samples": 63,
+            "allowed_benign_tn": 63,
+            "flagged_false_positive_fp": 0,
+            "false_positive_rate": 0.0,
+            "specificity_tnr": 1.0,
+            "mean_score": null
+          }
+        }
+      }
+    }
+  ]
+}

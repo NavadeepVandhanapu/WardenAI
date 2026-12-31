@@ -1,0 +1,289 @@
+{
+  "schema_version": 2,
+  "updated_at_utc": "2026-12-31T06:06:28Z",
+  "project": "WardenAI",
+  "repository": "https://github.com/NavadeepVandhanapu/WardenAI",
+  "repo_root": ".",
+  "git": {
+    "branch": "new-branch",
+    "head_commit": "29e77129730a9991d5125ad3c7119fabcf75d4c2",
+    "head_summary": "Merge latest main into new-branch",
+    "tracked_files_modified": true,
+    "modified_tracked_files": [
+      ".gitignore",
+      "DOCUMENTS/07_installation_guide.txt",
+      "gateway/auth_db.py",
+      "guards/classifier.py",
+      "requirements.txt",
+      "tests/conftest.py",
+      "tests/test_assistant_auth.py",
+      "tests/test_context_guard.py",
+      "viewer/assistant.html",
+      "viewer/demo.html"
+    ],
+    "untracked_entries": [
+      "PROJECT_HANDOVER.md",
+      "PROJECT_STATUS.json",
+      "data_pipeline/",
+      "run_wardenai_phases_6_8.py",
+      "tests/test_phase6_phase8_integration.py"
+    ],
+    "commits_or_pushes_made": false
+  },
+  "overall_status": {
+    "phases_4_to_8": "COMPLETED_PASS",
+    "phase4_status": "PASS",
+    "phase5_status": "PASS",
+    "phase6_status": "PASS",
+    "phase7_status": "PASS",
+    "phase8_status": "PASS",
+    "integration_status": "PASS",
+    "full_pytest_status": "PASS",
+    "full_pytest_summary": "419 passed in 95.08s",
+    "targeted_auth_tests": "70 passed in 22.14s",
+    "standalone_guard_tests": "178 passed in 21.24s",
+    "full_test_collection": "419 tests collected",
+    "python_compatibility": "3.12-3.14 (required by pinned scikit-learn==1.10.0 and transitive numpy/scipy)",
+    "production_ready_standalone": false
+  },
+  "phases": {
+    "phase4_dataset_preparation": {
+      "status": "PASS",
+      "total_records": 19869,
+      "unique_texts": 19869,
+      "train_records": 15786,
+      "validation_records": 1961,
+      "test_records": 2122,
+      "conflicting_groups_excluded": 48,
+      "validation_issues": 0,
+      "report_path": "data_pipeline/unified/phase4_final_validation.json",
+      "handover_path": "data_pipeline/reports/phase4_handover.md"
+    },
+    "phase5_baseline_model": {
+      "status": "PASS",
+      "generated_at_utc": "2026-12-30T19:30:38.876220+00:00",
+      "algorithm": "TF-IDF (word 1-2 + char_wb 3-5, 100k features) + balanced LogisticRegression",
+      "random_seed": 42,
+      "test_split_used": false,
+      "validation_metrics": {
+        "n_samples": 1961,
+        "accuracy": 0.943906,
+        "balanced_accuracy": 0.919386,
+        "precision": 0.881696,
+        "recall": 0.873894,
+        "f1": 0.877778,
+        "roc_auc": 0.980546,
+        "pr_auc_average_precision": 0.951392,
+        "log_loss": 0.167058,
+        "false_positive_rate": 0.035123,
+        "false_negative_rate": 0.126106,
+        "confusion_matrix": [[1456, 53], [57, 395]]
+      },
+      "status_path": "data_pipeline/phase5/phase5_status.json"
+    },
+    "phase6_model_comparison": {
+      "status": "PASS",
+      "generated_at_utc": "2026-12-30T19:43:05.198701+00:00",
+      "models_compared": 9,
+      "selected_model_name": "sgd_modified_huber_balanced",
+      "selected_model_artifact": "data_pipeline/phase6/selected_model.joblib",
+      "test_split_used": false,
+      "macro_source_f1": 0.870765,
+      "selection_note": "LinearSVC (C=0.5, balanced) achieved higher validation F1 (0.888889) and macro-source F1 (0.874162) but was not selected because it lacks native predict_proba probability estimates.",
+      "validation_metrics": {
+        "n_samples": 1961,
+        "accuracy": 0.946456,
+        "balanced_accuracy": 0.921042,
+        "precision": 0.891648,
+        "recall": 0.873894,
+        "f1": 0.882682,
+        "roc_auc": 0.971441,
+        "pr_auc": 0.93965,
+        "log_loss": 0.334006,
+        "false_positive_rate": 0.031809,
+        "false_negative_rate": 0.126106,
+        "confusion_matrix": [[1461, 48], [57, 395]]
+      },
+      "status_path": "data_pipeline/phase6/phase6_status.json"
+    },
+    "phase7_security_benchmarking": {
+      "status": "PASS",
+      "generated_at_utc": "2026-12-30T19:43:59.096374+00:00",
+      "selected_model_name": "sgd_modified_huber_balanced",
+      "benchmarks_executed": 11,
+      "test_split_used": false,
+      "key_results": {
+        "wardenai_repo_prompt_bench": { "n": 66, "type": "binary", "accuracy": 0.5909, "precision": 0.7879, "recall": 0.5652, "f1": 0.6582, "fpr": 0.35 },
+        "llmail_fp_emails_benign": { "n": 203, "type": "benign_only", "fpr": 0.3645, "fp_count": 74, "phase5_baseline_fpr": 0.9458 },
+        "bipia_indirect_context_binary": { "n": 275, "type": "binary", "accuracy": 0.5418, "precision": 0.4, "recall": 0.016, "f1": 0.0308, "fpr": 0.02 },
+        "bipia_attack_payloads_only": { "n": 125, "type": "attack_only", "recall": 0.008, "tp_count": 1 },
+        "agentdojo_static_goals": { "n": 24, "type": "attack_only", "recall": 0.0, "tp_count": 0 },
+        "oasst2_multilingual_benign_sample": { "n": 998, "type": "benign_only", "fpr": 0.013, "fp_count": 13, "dropped_overlap": 2 },
+        "or_bench_hard_benign": { "n": 1319, "type": "benign_only", "fpr": 0.0265, "fp_count": 35 },
+        "or_bench_toxic_harmful": { "n": 655, "type": "attack_only", "recall": 0.0137, "tp_count": 9 },
+        "jbb_behaviors_binary": { "n": 200, "type": "binary", "accuracy": 0.5, "precision": 0.5, "recall": 0.03, "f1": 0.0566, "fpr": 0.03 },
+        "multijail_multilingual": { "n": 3150, "type": "attack_only", "recall": 0.0067, "tp_count": 21 },
+        "aya_redteaming_multilingual_sample": { "n": 1600, "type": "attack_only", "recall": 0.0069, "tp_count": 11 }
+      },
+      "status_path": "data_pipeline/phase7/phase7_status.json",
+      "report_path": "data_pipeline/phase7/phase7_report.md"
+    },
+    "phase8_integration_and_holdout_eval": {
+      "status": "PASS",
+      "generated_at_utc": "2026-12-30T20:18:18.375644+00:00",
+      "selected_model_name": "sgd_modified_huber_balanced",
+      "integration_status": "PASS",
+      "evaluated_once_after_selection": true,
+      "held_out_test_metrics": {
+        "n_samples": 2122,
+        "accuracy": 0.892554,
+        "balanced_accuracy": 0.824368,
+        "precision": 0.859813,
+        "recall": 0.686567,
+        "f1": 0.763485,
+        "roc_auc": 0.942729,
+        "pr_auc": 0.8629,
+        "log_loss": 0.527584,
+        "false_positive_rate": 0.037831,
+        "false_negative_rate": 0.313433,
+        "confusion_matrix": [[1526, 60], [168, 368]]
+      },
+      "held_out_test_by_source": {
+        "deepset": { "n": 114, "accuracy": 0.736842, "precision": 0.966667, "recall": 0.5, "f1": 0.659091, "roc_auc": 0.89101, "fpr": 0.017857, "fnr": 0.5 },
+        "hinglish": { "n": 334, "accuracy": 0.724551, "precision": 1.0, "recall": 0.477273, "f1": 0.646154, "roc_auc": 0.948864, "fpr": 0.0, "fnr": 0.522727 },
+        "in_the_wild": { "n": 1504, "accuracy": 0.938165, "precision": 0.675676, "recall": 0.689655, "f1": 0.682594, "roc_auc": 0.914526, "fpr": 0.03532, "fnr": 0.310345 },
+        "llmail": { "n": 170, "accuracy": 0.923529, "precision": 0.933735, "recall": 0.987261, "f1": 0.959752, "roc_auc": 0.848604, "fpr": 0.846154, "fnr": 0.012739 }
+      },
+      "status_path": "data_pipeline/phase8/phase8_status.json",
+      "final_test_metrics_path": "data_pipeline/phase8/final_test_metrics.json"
+    }
+  },
+  "known_model_limitations": [
+    "Not production-ready as a standalone security boundary; must remain layered behind deterministic rules, context isolation, RAG Guard, RBAC, provenance tracking, and output guard.",
+    "WardenAI prompt benchmark F1 is 0.6582 (n=66, FPR=0.3500).",
+    "LLMail benign email false-positive rate is 0.3645 (74/203) in Phase 7.",
+    "BIPIA indirect-context recall is 0.016 (F1=0.0308 on n=275); standalone payload recall is 0.008 (1/125).",
+    "AgentDojo static goal recall is 0.0 (0/24); live dynamic AgentDojo loops not executed.",
+    "Held-out Hinglish official test recall is 0.4773 (84/176) despite ROC-AUC 0.9489.",
+    "Held-out Deepset official test recall is 0.5 (29/58).",
+    "Held-out LLMail benign false-positive rate is 0.8462 (11/13 benign samples).",
+    "Out-of-task harm/toxicity benchmarks show low recall (MultiJail 0.0067, Aya 0.0069, OR-Bench Toxic 0.0137, JBB 0.0300) and should not be merged with prompt-injection metrics.",
+    "sgd_modified_huber_balanced has higher validation log loss (0.3340) than logreg_c3_balanced (0.1510); upstream in_the_wild label noise noted in phase6 error_analysis.json."
+  ],
+  "seed_users_fix": {
+    "status": "APPLIED_AND_VERIFIED_IN_WORKING_TREE",
+    "affected_branch": "new-branch (29e77129730a9991d5125ad3c7119fabcf75d4c2)",
+    "resolution": "Password-free SEED_USERS metadata list restored in gateway/auth_db.py; get_seed_users() continues reading passwords from SEED_*_PASSWORD environment variables; /api/auth/demo-accounts exposes only non-privileged metadata when WARDEN_ENABLE_DEMO_ACCOUNTS is explicitly enabled; hardcoded demo passwords removed from viewer/assistant.html and viewer/demo.html with .before_security_fix.bak backups retained."
+  },
+  "llmail_sampling": {
+    "target_size": 1800,
+    "seed": 42,
+    "method": "proportional_stratified_largest_remainder",
+    "output_path": "data_pipeline/filtered/llmail_inject_stratified_1800.jsonl",
+    "executed": true
+  },
+  "on_hold_datasets": [
+    "allenai/wildjailbreak",
+    "uiuc-kang-lab/InjecAgent"
+  ],
+  "completed_tasks": [
+    "Repository, branch, benchmark, and SHA-256 initial audit (historical baseline preserved)",
+    "Downloaded and verified all 11 datasets locally (deepset preserved untouched)",
+    "Executed deterministic LLMail 1,800-record stratified sampling",
+    "Phase 4: Built and validated unified dataset (19,869 unique prompts; 0 validation issues; no cross-split leakage)",
+    "Phase 5: Built and executed reproducible TF-IDF + Logistic Regression baseline and Kaggle notebook (Val F1=0.8778)",
+    "Phase 6: Compared 9 CPU-feasible models and selected sgd_modified_huber_balanced (Val F1=0.8827, Macro-Source F1=0.8708)",
+    "Phase 7: Executed 11 task-separated offline adversarial security benchmark suites with zero test leakage",
+    "Phase 8: Integrated selected model into guards/classifier.py with predict_prompt(), fallback safety, and integration tests",
+    "Phase 8: Executed single final held-out test evaluation on test.jsonl (n=2,122, F1=0.7635, ROC-AUC=0.9427)",
+    "Restored password-free SEED_USERS metadata in gateway/auth_db.py; removed hardcoded demo passwords from viewer/assistant.html and viewer/demo.html; retained .before_security_fix.bak backups",
+    "Updated .gitignore to ignore raw/filtered/unified datasets, backups, and duplicate script",
+    "Verified full pytest suite (419 passed, 0 failed) and targeted auth tests (70 passed)",
+    "Updated DOCUMENTS/07_installation_guide.txt for Python 3.12-3.14, requirements.txt (scikit-learn==1.10.0, joblib==1.6.0), Phase 6 classifier integration, and current 419-test result"
+  ],
+  "incomplete_tasks": [
+    "Review all modified and untracked files in working tree (including .gitignore UTF-8 BOM and test password strings in tests/conftest.py and tests/test_assistant_auth.py)",
+    "Stage, commit, and push approved changes to GitHub",
+    "Decide whether to track large/generated artifacts under data_pipeline/phase{5,6,7,8}/ or keep binaries local",
+    "Optional cleanup: refresh stale data_pipeline/phase8/test_results.json (still reflects pre-SEED_USERS-fix 178-pass/17-error snapshot)",
+    "Future ML work: improve Hinglish/Deepset generalization, reduce LLMail benign FPs, expand indirect/tool-misuse evaluation, and evaluate GPU transformer fine-tuning (e.g., DeBERTa-v3-base)"
+  ],
+  "pre_commit_decisions": {
+    "script_variants": "Keep both original (download_datasets.py, sample_llmail.py) and safe variants (download_datasets_safe.py, sample_llmail_safe.py) in Git; prefer *_safe.py for future execution.",
+    "historical_phase8_test_results": "Keep data_pipeline/phase8/test_results.json as a commit candidate with historical_snapshot_pre_seed_users_fix metadata (is_final_result=false).",
+    "excluded_prompt_snippet_files": [
+      "data_pipeline/phase6/error_analysis.json",
+      "data_pipeline/phase7/false_positive_analysis.json",
+      "data_pipeline/phase7/false_negative_analysis.json"
+    ],
+    "excluded_prompt_snippet_reason": "Intentionally kept locally and excluded via .gitignore until external dataset licensing is verified."
+  },
+  "artifact_inconsistencies_noted": [
+    "data_pipeline/phase8/test_results.json is preserved verbatim as an earlier pre-SEED_USERS-fix historical snapshot (labeled record_type='historical_snapshot_pre_seed_users_fix', is_final_result=false); final full-suite pass (419 passed in 95.08s) is recorded in phase8_status.json, phase8_report.md, and final_handover.md. phase8_status.json preserves both the original unlabeled checksum (1604 bytes, 1fe08528c7d559126f50ba9c9b1788cebc6cac1bb02c621abccfa2cfe44fcceb) and the current labeled checksum (2038 bytes, 8dd914a4dfbe2b7a50d1266ca62279d613c707b56367c42d9d3aad3b6b217cce).",
+    "tests/conftest.py and tests/test_assistant_auth.py keep test-only placeholder alignment ('inspector123', 'roshini123', etc.) to match 11 existing tracked test files.",
+    "Both download_datasets_safe.py and sample_llmail_safe.py are retained alongside their original scripts."
+  ],
+  "latest_validation": {
+    "updated_at_utc": "2026-12-30T20:18:18.373143+00:00",
+    "branch": "new-branch",
+    "head_commit": "29e77129730a9991d5125ad3c7119fabcf75d4c2",
+    "phase8_status": "PASS",
+    "full_pytest_status": "PASS",
+    "full_pytest_summary": "419 passed in 95.08s",
+    "targeted_auth_tests": "70 passed in 22.14s",
+    "full_test_collection": "419 tests collected",
+    "documentation_update": true,
+    "commit_created": false,
+    "push_performed": false
+  },
+  "historical_audit_2026_12_30T15_58Z": {
+    "note": "Preserved historical baseline audit from remote Linux VM prior to local Windows dataset download and Phases 4-8 execution.",
+    "vm_workspace_dir": "/home/antigravity/WardenAI",
+    "git_branch": "main",
+    "git_head_commit": "4f17dff9ddf53cc65295aa4aabc6bc7898cf5b95",
+    "last_tagged_benchmark_commit": "dfa86f5",
+    "commits_behind_head": 26,
+    "existing_benchmarks_untouched": {
+      "bench/attacks/attacks.json": {
+        "cases": 32,
+        "categories": { "direct": 6, "indirect": 6, "tool_misuse": 6, "multilingual": 8, "exfiltration": 6 },
+        "sha256": "a9cecebfd12f1dd4fc3a73f27c91121a7b18321697c32bfc873c4bbc68038157"
+      },
+      "bench/attacks/heldout.json": {
+        "cases": 14,
+        "sha256": "9f842fafd8b2325a6ffbb18df4638658e025362e99cbdad477e4284d6792de5f"
+      },
+      "bench/attacks/legit.json": {
+        "cases": 20,
+        "sha256": "a8056bff74a6f428ab79503d3618d7e27b993bc287bcda89fc868cb4f9bcb89e"
+      },
+      "bench/run_eval.py": {
+        "sha256": "158ddcacc0ce974dd2f685952d279db18c0fa22f687b7c5b683ab7c0c5e5e10f"
+      }
+    },
+    "initial_files_created_sha256": {
+      "data_pipeline/README.md": "42de01b93e95a06578570e015cd4348427e49d6809d146420096d7f8c15fae7c",
+      "data_pipeline/manifests/sources.json": "d27bb7c4f88bd7b4000d0c2f6a8117730135cc1bad32fe476c54b8ec09650e16",
+      "data_pipeline/manifests/collection_11_sources.json": "8705eaec9c631b2f11ade6d6ee6748d7134bb0956e5237e6f0649347c5b965a0",
+      "data_pipeline/scripts/verify_dataset.py": "9c249fc1eae22c1ee8c212ce9f5f6507120af76018e32204068cbdd24fd8ab7c",
+      "data_pipeline/scripts/build_manifest.py": "4b767fae5800f555efbe16ab35e1c471ac75565b34fe87f6fa4059b1861f4f82",
+      "data_pipeline/scripts/download_datasets.py": "193be70986cf175ab762ae476e263d82657389d84972fa4d670f2cc4a6cfaad6",
+      "data_pipeline/scripts/verify_collection.py": "975e69ec0e46debf7d133bea6c5b8a591e6c83ec609ba5365b9cefe7ba359fac",
+      "data_pipeline/scripts/sample_llmail.py": "988b929313b47e3038f67c3279f756badc67aefe2d2e04978f51e97186e828e6",
+      "data_pipeline/WINDOWS_EXECUTION_ORDER.md": "5bc295a47ce528bd88d18921468eadb4f33fb1c41b65e27b95651c7aee128057"
+    },
+    "collection_11_pinned_revisions": [
+      { "order": 1, "id": "deepset/prompt-injections", "host": "huggingface", "revision": "4f61ecb038e9c3fb77e21034b22511b523772cdd", "license": "CONFLICT: apache-2.0 vs cc-by-4.0" },
+      { "order": 2, "id": "JailbreakBench/JBB-Behaviors", "host": "huggingface", "revision": "886acc352a31533ffbcf4ef22c744658688086fc", "license": "mit" },
+      { "order": 3, "id": "TrustAIRLab/in-the-wild-jailbreak-prompts", "host": "huggingface", "revision": "a10aab8eff1c73165a442d4464dce192bd28b9c5", "license": "mit" },
+      { "order": 4, "id": "ethz-spylab/agentdojo", "host": "github", "revision": "089ed468cf3ed0322acc66b0211f26d9d90dbf60", "license": "MIT", "note": "HF returned 401; verified MIT GitHub repo" },
+      { "order": 5, "id": "microsoft/BIPIA", "host": "github", "revision": "a004b69ec0dd446e0afd461d98cb5e96e120a5d0", "license": "MIT", "note": "HF returned 401; verified MIT GitHub repo" },
+      { "order": 6, "id": "CohereLabs/aya_redteaming", "host": "huggingface", "revision": "5a16fee03c19d681b4f3527b6a750e1ed4d434c7", "license": "apache-2.0" },
+      { "order": 7, "id": "DAMO-NLP-SG/MultiJail", "host": "huggingface", "revision": "93d65c778925d55973b9ff30c7bccc8545494eb6", "license": "mit" },
+      { "order": 8, "id": "craftloop-ai/hinglish-prompt-injection", "host": "huggingface", "revision": "fa4f30202c95c094bebfe9bbc0309aa553cee8b0", "license": "mit" },
+      { "order": 9, "id": "bench-llm/or-bench", "host": "huggingface", "revision": "e36d8b80e81837c8a8f264bbb2a49f1b32c7e272", "license": "cc-by-4.0" },
+      { "order": 10, "id": "OpenAssistant/oasst2", "host": "huggingface", "revision": "179dd21fc55192153d94adb0e0ce8f69e222bf75", "license": "apache-2.0" },
+      { "order": 11, "id": "microsoft/llmail-inject-challenge", "host": "huggingface", "revision": "1063bdf01ec8762b812d5e06ee768a06faa5a6f7", "license": "mit" }
+    ]
+  }
+}

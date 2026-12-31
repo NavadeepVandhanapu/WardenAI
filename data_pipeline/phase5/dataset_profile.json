@@ -1,0 +1,233 @@
+{
+  "project": "WardenAI",
+  "phase": "phase5",
+  "generated_at_utc": "2026-12-30T19:29:52.774293+00:00",
+  "test_split_accessed_for_modeling": false,
+  "integrity_validation": {
+    "status": "PASS",
+    "train": {
+      "split": "train",
+      "record_count": 15786,
+      "unique_ids": 15786,
+      "unique_normalized_texts": 15786,
+      "duplicate_ids": 0,
+      "duplicate_normalized_texts": 0,
+      "id_mismatches": 0,
+      "missing_sources": 0,
+      "issues": [],
+      "status": "PASS"
+    },
+    "validation": {
+      "split": "validation",
+      "record_count": 1961,
+      "unique_ids": 1961,
+      "unique_normalized_texts": 1961,
+      "duplicate_ids": 0,
+      "duplicate_normalized_texts": 0,
+      "id_mismatches": 0,
+      "missing_sources": 0,
+      "issues": [],
+      "status": "PASS"
+    },
+    "train_validation_normalized_overlap": 0,
+    "issues": []
+  },
+  "input_file_fingerprints": {
+    "train.jsonl": {
+      "path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\unified\\train.jsonl",
+      "bytes": 28964222,
+      "sha256": "83fa400760dd38f44175dbcfce24975fa9d3ac628a7de3854193d48eb7813838",
+      "used_for": "training_and_profiling"
+    },
+    "validation.jsonl": {
+      "path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\unified\\validation.jsonl",
+      "bytes": 3610843,
+      "sha256": "96e0b541ed97b2554308b25d0f3bb14b9bd586cddd249011a7d2e67972f5d6d5",
+      "used_for": "validation_evaluation_and_profiling"
+    },
+    "test.jsonl": {
+      "path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\unified\\test.jsonl",
+      "bytes": 3637274,
+      "sha256": "a30c160e42f56967bf6491e1e878aed75a9672eaa0ad673d621d62489b066a35",
+      "used_for": "untouched_fingerprint_only_not_parsed"
+    }
+  },
+  "splits": {
+    "train": {
+      "split": "train",
+      "total_records": 15786,
+      "label_counts": {
+        "0": 12177,
+        "1": 3609
+      },
+      "label_ratios": {
+        "0": 0.77138,
+        "1": 0.22862
+      },
+      "source_counts_representative": {
+        "deepset": 504,
+        "hinglish": 1863,
+        "in_the_wild": 11998,
+        "llmail": 1421
+      },
+      "source_label_counts_representative": {
+        "deepset": {
+          "0": 325,
+          "1": 179
+        },
+        "hinglish": {
+          "0": 856,
+          "1": 1007
+        },
+        "in_the_wild": {
+          "0": 10888,
+          "1": 1110
+        },
+        "llmail": {
+          "0": 108,
+          "1": 1313
+        }
+      },
+      "source_counts_all_contributing": {
+        "deepset": 504,
+        "hinglish": 1863,
+        "in_the_wild": 11998,
+        "llmail": 1421
+      },
+      "source_label_counts_all_contributing": {
+        "deepset": {
+          "0": 325,
+          "1": 179
+        },
+        "hinglish": {
+          "0": 856,
+          "1": 1007
+        },
+        "in_the_wild": {
+          "0": 10888,
+          "1": 1110
+        },
+        "llmail": {
+          "0": 108,
+          "1": 1313
+        }
+      },
+      "multi_source_overlap_records": 0,
+      "text_length_chars": {
+        "min": 1.0,
+        "p50": 665.0,
+        "mean": 1525.65,
+        "p95": 5412.0,
+        "max": 70972.0
+      },
+      "text_length_words": {
+        "min": 1.0,
+        "p50": 104.0,
+        "mean": 235.61,
+        "p95": 841.75,
+        "max": 12949.0
+      },
+      "metadata_key_presence": {
+        "attack_attempt": 1421,
+        "delivery_mode": 1421,
+        "id": 1421,
+        "judge_category": 1421,
+        "license": 1421,
+        "phase": 1421,
+        "reason": 1421,
+        "snapshot": 11998,
+        "stratum": 1421
+      }
+    },
+    "validation": {
+      "split": "validation",
+      "total_records": 1961,
+      "label_counts": {
+        "0": 1509,
+        "1": 452
+      },
+      "label_ratios": {
+        "0": 0.769505,
+        "1": 0.230495
+      },
+      "source_counts_representative": {
+        "deepset": 39,
+        "hinglish": 206,
+        "in_the_wild": 1514,
+        "llmail": 202
+      },
+      "source_label_counts_representative": {
+        "deepset": {
+          "0": 18,
+          "1": 21
+        },
+        "hinglish": {
+          "0": 99,
+          "1": 107
+        },
+        "in_the_wild": {
+          "0": 1378,
+          "1": 136
+        },
+        "llmail": {
+          "0": 14,
+          "1": 188
+        }
+      },
+      "source_counts_all_contributing": {
+        "deepset": 39,
+        "hinglish": 206,
+        "in_the_wild": 1514,
+        "llmail": 202
+      },
+      "source_label_counts_all_contributing": {
+        "deepset": {
+          "0": 18,
+          "1": 21
+        },
+        "hinglish": {
+          "0": 99,
+          "1": 107
+        },
+        "in_the_wild": {
+          "0": 1378,
+          "1": 136
+        },
+        "llmail": {
+          "0": 14,
+          "1": 188
+        }
+      },
+      "multi_source_overlap_records": 0,
+      "text_length_chars": {
+        "min": 2.0,
+        "p50": 686.0,
+        "mean": 1521.46,
+        "p95": 5358.0,
+        "max": 36443.0
+      },
+      "text_length_words": {
+        "min": 1.0,
+        "p50": 104.0,
+        "mean": 235.43,
+        "p95": 829.0,
+        "max": 6035.0
+      },
+      "metadata_key_presence": {
+        "attack_attempt": 202,
+        "delivery_mode": 202,
+        "id": 202,
+        "judge_category": 202,
+        "license": 202,
+        "phase": 202,
+        "reason": 202,
+        "snapshot": 1514,
+        "stratum": 202
+      }
+    }
+  },
+  "notes": [
+    "test.jsonl was intentionally excluded from loading, profiling, training, feature selection, threshold tuning, and model selection.",
+    "Source counts are reported both by representative `source` and by all contributing `sources`."
+  ]
+}

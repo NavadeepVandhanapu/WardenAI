@@ -1,0 +1,50 @@
+{
+  "project": "WardenAI",
+  "phase": "phase5",
+  "status": "PASS",
+  "generated_at_utc": "2026-12-30T19:30:38.430571+00:00",
+  "split_evaluated": "validation",
+  "test_split_evaluated": false,
+  "decision_threshold": 0.5,
+  "threshold_tuned": false,
+  "pipeline_predict_parity_at_0_5": true,
+  "validation_file_sha256": "96e0b541ed97b2554308b25d0f3bb14b9bd586cddd249011a7d2e67972f5d6d5",
+  "baseline_model_sha256": "a5cc92756da3b86931d158aa6c94b209a7254398895dbef9c534fbfae1821ab7",
+  "metrics": {
+    "n_samples": 1961,
+    "actual_counts": {
+      "0": 1509,
+      "1": 452
+    },
+    "predicted_counts": {
+      "0": 1513,
+      "1": 448
+    },
+    "accuracy": 0.943906,
+    "balanced_accuracy": 0.919386,
+    "precision": 0.881696,
+    "recall": 0.873894,
+    "f1": 0.877778,
+    "roc_auc": 0.980546,
+    "pr_auc_average_precision": 0.951392,
+    "log_loss": 0.167058,
+    "false_positive_rate": 0.035123,
+    "false_negative_rate": 0.126106,
+    "confusion_matrix": [
+      [
+        1456,
+        53
+      ],
+      [
+        57,
+        395
+      ]
+    ],
+    "confusion_matrix_counts": {
+      "tn": 1456,
+      "fp": 53,
+      "fn": 57,
+      "tp": 395
+    }
+  }
+}

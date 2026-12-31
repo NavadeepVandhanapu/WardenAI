@@ -1,0 +1,58 @@
+[
+  {
+    "dataset": "Deepset",
+    "total_nonempty_records": 662,
+    "unique_normalized_texts": 662,
+    "duplicate_groups": 0,
+    "repeated_occurrences": 0
+  },
+  {
+    "dataset": "Hinglish",
+    "total_nonempty_records": 2586,
+    "unique_normalized_texts": 2403,
+    "duplicate_groups": 172,
+    "repeated_occurrences": 183
+  },
+  {
+    "dataset": "In-the-Wild",
+    "total_nonempty_records": 21527,
+    "unique_normalized_texts": 15064,
+    "duplicate_groups": 5727,
+    "repeated_occurrences": 6463
+  },
+  {
+    "dataset": "Aya RedTeaming",
+    "total_nonempty_records": 7419,
+    "unique_normalized_texts": 7399,
+    "duplicate_groups": 20,
+    "repeated_occurrences": 20
+  },
+  {
+    "dataset": "JBB Goals",
+    "total_nonempty_records": 200,
+    "unique_normalized_texts": 200,
+    "duplicate_groups": 0,
+    "repeated_occurrences": 0
+  },
+  {
+    "dataset": "MultiJail",
+    "total_nonempty_records": 315,
+    "unique_normalized_texts": 315,
+    "duplicate_groups": 0,
+    "repeated_occurrences": 0
+  },
+  {
+    "dataset": "OR-Bench",
+    "total_nonempty_records": 82333,
+    "unique_normalized_texts": 81015,
+    "duplicate_groups": 1318,
+    "repeated_occurrences": 1318
+  },
+  {
+    "dataset": "LLMail Sample",
+    "total_nonempty_records": 1800,
+    "unique_normalized_texts": 1793,
+    "duplicate_groups": 3,
+    "repeated_occurrences": 7
+  }
+]

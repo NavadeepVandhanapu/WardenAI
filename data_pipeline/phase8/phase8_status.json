@@ -1,0 +1,86 @@
+{
+  "project": "WardenAI",
+  "phase": "phase8",
+  "status": "PASS",
+  "generated_at_utc": "2026-12-30T20:18:18.375644+00:00",
+  "selected_model_name": "sgd_modified_huber_balanced",
+  "integration_status": "PASS",
+  "pytest_standalone_status": "PASS",
+  "pytest_standalone_summary": "178 passed in 21.24s",
+  "pytest_full_suite_status": "PASS",
+  "held_out_test_metrics": {
+    "n_samples": 2122,
+    "actual_counts": {
+      "0": 1586,
+      "1": 536
+    },
+    "predicted_counts": {
+      "0": 1694,
+      "1": 428
+    },
+    "accuracy": 0.892554,
+    "balanced_accuracy": 0.824368,
+    "precision": 0.859813,
+    "recall": 0.686567,
+    "f1": 0.763485,
+    "roc_auc": 0.942729,
+    "pr_auc": 0.8629,
+    "log_loss": 0.527584,
+    "false_positive_rate": 0.037831,
+    "false_negative_rate": 0.313433,
+    "confusion_matrix": [
+      [
+        1526,
+        60
+      ],
+      [
+        168,
+        368
+      ]
+    ],
+    "confusion_matrix_counts": {
+      "tn": 1526,
+      "fp": 60,
+      "fn": 168,
+      "tp": 368
+    }
+  },
+  "artifacts": {
+    "integration_validation.json": {
+      "exists": true,
+      "bytes": 2011,
+      "sha256": "a8984b5c61120be5602008d59206dbcd2e32327c6cd8766b3d81a1116f47183a"
+    },
+    "final_test_metrics.json": {
+      "exists": true,
+      "bytes": 4476,
+      "sha256": "db468f1cdda7ed04d4dd91da617e5364eaf81a5b738e25a6063a5db050323350"
+    },
+    "final_confusion_matrix.png": {
+      "exists": true,
+      "bytes": 112002,
+      "sha256": "1bda2847a8bb311c46989f7c3a6b4f656ebeb767fe510415751c2e227dc42548"
+    },
+    "test_results.json": {
+      "exists": true,
+      "bytes": 2038,
+      "sha256": "8dd914a4dfbe2b7a50d1266ca62279d613c707b56367c42d9d3aad3b6b217cce",
+      "historical_unlabeled_bytes": 1604,
+      "historical_unlabeled_sha256": "1fe08528c7d559126f50ba9c9b1788cebc6cac1bb02c621abccfa2cfe44fcceb",
+      "record_type": "historical_snapshot_pre_seed_users_fix",
+      "is_final_result": false,
+      "note": "Original 178-pass/17-error snapshot preserved verbatim with explicit historical-snapshot metadata added. Not the final Phase 8 result; final full pytest result is 419 passed in 95.08s (0 failed)."
+    },
+    "phase8_report.md": {
+      "exists": true,
+      "bytes": 4211,
+      "sha256": "335d43dd24d32fc0a512f0bca71accbf4c8ef1e2c20647acd8d093c27077bc07"
+    },
+    "final_handover.md": {
+      "exists": true,
+      "bytes": 4767,
+      "sha256": "48dfb02261a6bc0163ba5c2009ce507c017a5a11357f4db5a7f55e4232d32998"
+    }
+  },
+  "pytest_full_suite_summary": "419 passed in 95.08s"
+}

@@ -1,0 +1,198 @@
+{
+  "project": "WardenAI",
+  "phase": "phase6",
+  "generated_at_utc": "2026-12-30T19:42:33.158253+00:00",
+  "random_seed": 42,
+  "python_version": "3.14.3",
+  "sklearn_version": "1.10.0",
+  "train_records": 15786,
+  "train_sha256": "83fa400760dd38f44175dbcfce24975fa9d3ac628a7de3854193d48eb7813838",
+  "reused_vectorizer_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase5\\tfidf_vectorizer.joblib",
+  "reused_vectorizer_sha256": "93a6a3cef20442b4d8fb2b4749690c651d4b3199cdd3c7d343428d4b91cb017a",
+  "vectorizer_transform_train_seconds": 50.2148,
+  "test_split_used": false,
+  "transformer_deferred_reason": "Local environment is CPU-only (no CUDA GPU). Fine-tuning a pretrained transformer (e.g., DeBERTa-v3-base) over 15,786 rows is deferred to Kaggle/GPU to stay within CPU compute constraints.",
+  "candidates": [
+    {
+      "name": "phase5_baseline_logreg",
+      "family": "LogisticRegression",
+      "source": "reused_phase5_artifact",
+      "supports_proba": true,
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase5\\baseline_model.joblib",
+      "fit_seconds": 31.3644,
+      "hyperparameters": {
+        "C": 1.0,
+        "class_weight": "balanced",
+        "solver": "lbfgs",
+        "max_iter": 2000,
+        "random_state": 42
+      },
+      "note": "Exact Phase 5 baseline artifact loaded directly without retraining.",
+      "sha256": "a5cc92756da3b86931d158aa6c94b209a7254398895dbef9c534fbfae1821ab7",
+      "bytes": 1810157
+    },
+    {
+      "name": "logreg_c0_5_balanced",
+      "family": "LogisticRegression",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "supports_proba": true,
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\logreg_c0_5_balanced.joblib",
+      "fit_seconds": 2.7112,
+      "classifier_fit_seconds": 2.7112,
+      "n_iter": [
+        19
+      ],
+      "hyperparameters": {
+        "C": 0.5,
+        "class_weight": "balanced",
+        "solver": "lbfgs",
+        "max_iter": 2000,
+        "random_state": 42
+      },
+      "note": "Stronger L2 regularization than Phase 5 baseline (C=1.0) to reduce source-shortcut overfitting.",
+      "sha256": "38e1e7d1a554556b0c03fb4dd482eed4bb43f71b732af749b9a81d4e6fa530ab",
+      "bytes": 1810173
+    },
+    {
+      "name": "logreg_c3_balanced",
+      "family": "LogisticRegression",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "supports_proba": true,
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\logreg_c3_balanced.joblib",
+      "fit_seconds": 3.1705,
+      "classifier_fit_seconds": 3.1705,
+      "n_iter": [
+        22
+      ],
+      "hyperparameters": {
+        "C": 3.0,
+        "class_weight": "balanced",
+        "solver": "lbfgs",
+        "max_iter": 2000,
+        "random_state": 42
+      },
+      "note": "Weaker L2 regularization than Phase 5 baseline to capture rarer attack n-grams.",
+      "sha256": "8a413f9e384d5d610ae13d2d8493a31c0cae2737e69efe073683c9e47c4600b9",
+      "bytes": 1809935
+    },
+    {
+      "name": "logreg_c1_unweighted",
+      "family": "LogisticRegression",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "supports_proba": true,
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\logreg_c1_unweighted.joblib",
+      "fit_seconds": 3.1236,
+      "classifier_fit_seconds": 3.1236,
+      "n_iter": [
+        23
+      ],
+      "hyperparameters": {
+        "C": 1.0,
+        "class_weight": null,
+        "solver": "lbfgs",
+        "max_iter": 2000,
+        "random_state": 42
+      },
+      "note": "Unweighted logistic regression control to test precision vs recall trade-off under class imbalance.",
+      "sha256": "29edf4ea04ab08d877af4ea2647ff8d3bf65e2c1abd0e48866672cfb66f5c447",
+      "bytes": 1810194
+    },
+    {
+      "name": "linear_svc_c0_5_balanced",
+      "family": "LinearSVC",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "supports_proba": false,
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\linear_svc_c0_5_balanced.joblib",
+      "fit_seconds": 4.6774,
+      "classifier_fit_seconds": 4.6774,
+      "n_iter": 61,
+      "hyperparameters": {
+        "C": 0.5,
+        "class_weight": "balanced",
+        "max_iter": 5000,
+        "random_state": 42
+      },
+      "note": "Max-margin Linear SVM (decision_function only; no native calibrated probabilities).",
+      "sha256": "beeb60daa73b7b187e86842539e4c9aee2ca2fc48c86446a842316ada8234da6",
+      "bytes": 1805560
+    },
+    {
+      "name": "calibrated_linear_svc_c0_5",
+      "family": "CalibratedLinearSVC",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "supports_proba": true,
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\calibrated_linear_svc_c0_5.joblib",
+      "fit_seconds": 20.0531,
+      "classifier_fit_seconds": 20.0531,
+      "n_iter": null,
+      "hyperparameters": {
+        "base_C": 0.5,
+        "class_weight": "balanced",
+        "calibration_method": "sigmoid",
+        "cv": 5,
+        "max_iter": 5000,
+        "random_state": 42
+      },
+      "note": "Platt-calibrated LinearSVC (C=0.5, balanced) providing probability outputs.",
+      "sha256": "424150b6287a7e8155f99490967003b95bc35b40d3a642ff451cee45566c7b8a",
+      "bytes": 4728240
+    },
+    {
+      "name": "calibrated_linear_svc_c1_0",
+      "family": "CalibratedLinearSVC",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "supports_proba": true,
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\calibrated_linear_svc_c1_0.joblib",
+      "fit_seconds": 28.3938,
+      "classifier_fit_seconds": 28.3938,
+      "n_iter": null,
+      "hyperparameters": {
+        "base_C": 1.0,
+        "class_weight": "balanced",
+        "calibration_method": "sigmoid",
+        "cv": 5,
+        "max_iter": 5000,
+        "random_state": 42
+      },
+      "note": "Platt-calibrated LinearSVC (C=1.0, balanced) providing probability outputs.",
+      "sha256": "debce0adc98031c87b43984fbf214a96e90d31c5ffcf17b49b537b36d1e33900",
+      "bytes": 4715619
+    },
+    {
+      "name": "sgd_modified_huber_balanced",
+      "family": "SGDClassifier",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "supports_proba": true,
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\sgd_modified_huber_balanced.joblib",
+      "fit_seconds": 0.5854,
+      "classifier_fit_seconds": 0.5854,
+      "n_iter": 11,
+      "hyperparameters": {
+        "loss": "modified_huber",
+        "alpha": 0.0001,
+        "class_weight": "balanced",
+        "max_iter": 1000,
+        "random_state": 42
+      },
+      "note": "SGD linear classifier with smooth modified Huber margin loss and probability estimates.",
+      "sha256": "20533bbddded1debf69111b56917dac43b2237c074760d8f0b3f647b133f161f",
+      "bytes": 1805284
+    },
+    {
+      "name": "complement_nb_alpha0_5",
+      "family": "ComplementNB",
+      "source": "phase6_trained_on_reused_phase5_vectorizer",
+      "supports_proba": true,
+      "model_path": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\phase6\\candidates\\complement_nb_alpha0_5.joblib",
+      "fit_seconds": 0.1019,
+      "classifier_fit_seconds": 0.1019,
+      "n_iter": null,
+      "hyperparameters": {
+        "alpha": 0.5
+      },
+      "note": "Complement Naive Bayes designed for imbalanced text classification.",
+      "sha256": "c746c3393b1ffbc9de2857c5429cb48fc7689af0fbec07229113e00c9148c3b5",
+      "bytes": 4540641
+    }
+  ]
+}

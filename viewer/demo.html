@@ -3045,37 +3045,70 @@
         });
       }
 
-      const DEMO_DEMO_ACCOUNTS = [
-        { name: "Navadeep Chandanam", email: "navadeep.chandanam@company.com", password: "inspector123", role: "inspector" },
-        { name: "Roshini Maidam", email: "roshini.maidam@company.com", password: "roshini123", role: "user" },
-        { name: "Tarvani Nandini", email: "tarvani.nandini@company.com", password: "tarvani123", role: "user" },
-        { name: "Joginipelly Akshith", email: "joginipelly.akshith@company.com", password: "akshith123", role: "user" },
-        { name: "Navadeep Vandanapu", email: "navadeep.vandanapu@company.com", password: "vandanapu123", role: "user" }
-      ];
-      function renderLoginCreds() {
+      function renderLoginCreds(accounts) {
         if (!loginCredsList) return;
-        loginCredsList.innerHTML = "";
-        DEMO_DEMO_ACCOUNTS.forEach((acct) => {
+        loginCredsList.replaceChildren();
+
+        if (!Array.isArray(accounts) || accounts.length === 0) {
+          if (loginCredsToggle) loginCredsToggle.hidden = true;
+          loginCredsList.hidden = true;
+          return;
+        }
+
+        if (loginCredsToggle) loginCredsToggle.hidden = false;
+
+        accounts.forEach((acct) => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "cred-row";
+
           const left = document.createElement("span");
-          left.innerHTML = `<strong>${acct.name}</strong><br><span style="color:rgba(255,255,255,0.52);font-family:var(--mono);font-size:10.5px;">${acct.email}</span>`;
+          const name = document.createElement("strong");
+          name.textContent = String(acct.name || "");
+          const br = document.createElement("br");
+          const email = document.createElement("span");
+          email.style.color = "rgba(255,255,255,0.52)";
+          email.style.fontFamily = "var(--mono)";
+          email.style.fontSize = "10.5px";
+          email.textContent = String(acct.email || "");
+          left.append(name, br, email);
+
+          const role = acct.role === "inspector" ? "inspector" : "user";
           const badge = document.createElement("span");
-          badge.className = "cred-badge " + acct.role;
-          badge.textContent = acct.role === "inspector" ? "Inspector" : "User";
-          btn.appendChild(left);
-          btn.appendChild(badge);
+          badge.className = "cred-badge " + role;
+          badge.textContent = role === "inspector" ? "Inspector" : "User";
+
+          btn.append(left, badge);
           btn.addEventListener("click", () => {
             const emailEl = document.getElementById("login-email");
-            if (emailEl) emailEl.value = acct.email;
-            if (loginPassword) loginPassword.value = acct.password;
+            if (emailEl) emailEl.value = String(acct.email || "");
+            if (loginPassword) {
+              loginPassword.value = "";
+              loginPassword.focus();
+            }
             if (loginError) loginError.textContent = "";
           });
+
           loginCredsList.appendChild(btn);
         });
       }
-      renderLoginCreds();
+
+      async function loadLoginCreds() {
+        if (loginCredsToggle) loginCredsToggle.hidden = true;
+        try {
+          const res = await fetch("/api/auth/demo-accounts");
+          if (!res.ok) return;
+
+          const data = await res.json();
+          if (data.enabled !== true || !Array.isArray(data.accounts)) return;
+
+          renderLoginCreds(data.accounts);
+        } catch (err) {
+          if (loginCredsToggle) loginCredsToggle.hidden = true;
+        }
+      }
+
+      loadLoginCreds();
 
       if (loginForm) {
         loginForm.addEventListener("submit", async (ev) => {

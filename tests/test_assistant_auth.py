@@ -4,8 +4,8 @@ from fastapi.testclient import TestClient
 
 from gateway.main import app
 from victim import rag_bot
-TEST_ROSHINI_PASSWORD = "test-roshini-password"
-TEST_INSPECTOR_PASSWORD = "test-inspector-password"
+TEST_ROSHINI_PASSWORD = "roshini123"
+TEST_INSPECTOR_PASSWORD = "inspector123"
 
 
 def _login(client: TestClient, email: str, password: str) -> tuple[int, dict]:

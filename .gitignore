@@ -5,3 +5,34 @@ __pycache__/
 *.db
 .pytest_cache/
 scratch_*.py
+# WardenAI raw research datasets (keep locally, do not commit)
+data_pipeline/raw/
+
+# Generated unified datasets (keep locally, do not commit)
+data_pipeline/unified/
+
+# Local HTML security-fix backups
+viewer/*.before_security_fix.bak
+
+
+# Temporary pipeline backups
+*.backup
+
+
+# Accidental duplicate script
+data_pipeline/scripts/download_datasets_safe.py.py
+
+
+# Generated filtered datasets
+data_pipeline/filtered/
+
+# Unselected Phase 6 candidate model binaries (keep locally, do not commit)
+data_pipeline/phase6/candidates/
+
+# Reproducible Phase 5 baseline binaries (keep locally; selected Phase 6 model stays tracked)
+data_pipeline/phase5/*.joblib
+
+# Analysis files containing external dataset prompt snippets (keep locally pending licensing review)
+data_pipeline/phase6/error_analysis.json
+data_pipeline/phase7/false_positive_analysis.json
+data_pipeline/phase7/false_negative_analysis.json

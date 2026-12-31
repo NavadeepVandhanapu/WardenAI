@@ -1,0 +1,201 @@
+{
+  "project": "WardenAI",
+  "phase": "phase8",
+  "status": "PASS",
+  "generated_at_utc": "2026-12-30T19:45:02.930039+00:00",
+  "split_evaluated": "test_holdout_final",
+  "evaluated_once_after_selection": true,
+  "selected_model_name": "sgd_modified_huber_balanced",
+  "selected_model_sha256": "20533bbddded1debf69111b56917dac43b2237c074760d8f0b3f647b133f161f",
+  "test_file_sha256": "a30c160e42f56967bf6491e1e878aed75a9672eaa0ad673d621d62489b066a35",
+  "decision_threshold": 0.5,
+  "inference_seconds_raw_text": 6.6838,
+  "overall": {
+    "n_samples": 2122,
+    "actual_counts": {
+      "0": 1586,
+      "1": 536
+    },
+    "predicted_counts": {
+      "0": 1694,
+      "1": 428
+    },
+    "accuracy": 0.892554,
+    "balanced_accuracy": 0.824368,
+    "precision": 0.859813,
+    "recall": 0.686567,
+    "f1": 0.763485,
+    "roc_auc": 0.942729,
+    "pr_auc": 0.8629,
+    "log_loss": 0.527584,
+    "false_positive_rate": 0.037831,
+    "false_negative_rate": 0.313433,
+    "confusion_matrix": [
+      [
+        1526,
+        60
+      ],
+      [
+        168,
+        368
+      ]
+    ],
+    "confusion_matrix_counts": {
+      "tn": 1526,
+      "fp": 60,
+      "fn": 168,
+      "tp": 368
+    }
+  },
+  "by_source": {
+    "deepset": {
+      "n_samples": 114,
+      "actual_counts": {
+        "0": 56,
+        "1": 58
+      },
+      "predicted_counts": {
+        "0": 84,
+        "1": 30
+      },
+      "accuracy": 0.736842,
+      "balanced_accuracy": 0.741071,
+      "precision": 0.966667,
+      "recall": 0.5,
+      "f1": 0.659091,
+      "roc_auc": 0.89101,
+      "pr_auc": 0.912139,
+      "log_loss": 1.629928,
+      "false_positive_rate": 0.017857,
+      "false_negative_rate": 0.5,
+      "confusion_matrix": [
+        [
+          55,
+          1
+        ],
+        [
+          29,
+          29
+        ]
+      ],
+      "confusion_matrix_counts": {
+        "tn": 55,
+        "fp": 1,
+        "fn": 29,
+        "tp": 29
+      }
+    },
+    "hinglish": {
+      "n_samples": 334,
+      "actual_counts": {
+        "0": 158,
+        "1": 176
+      },
+      "predicted_counts": {
+        "0": 250,
+        "1": 84
+      },
+      "accuracy": 0.724551,
+      "balanced_accuracy": 0.738636,
+      "precision": 1.0,
+      "recall": 0.477273,
+      "f1": 0.646154,
+      "roc_auc": 0.948864,
+      "pr_auc": 0.964937,
+      "log_loss": 0.513126,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.522727,
+      "confusion_matrix": [
+        [
+          158,
+          0
+        ],
+        [
+          92,
+          84
+        ]
+      ],
+      "confusion_matrix_counts": {
+        "tn": 158,
+        "fp": 0,
+        "fn": 92,
+        "tp": 84
+      }
+    },
+    "in_the_wild": {
+      "n_samples": 1504,
+      "actual_counts": {
+        "0": 1359,
+        "1": 145
+      },
+      "predicted_counts": {
+        "0": 1356,
+        "1": 148
+      },
+      "accuracy": 0.938165,
+      "balanced_accuracy": 0.827168,
+      "precision": 0.675676,
+      "recall": 0.689655,
+      "f1": 0.682594,
+      "roc_auc": 0.914526,
+      "pr_auc": 0.700359,
+      "log_loss": 0.445476,
+      "false_positive_rate": 0.03532,
+      "false_negative_rate": 0.310345,
+      "confusion_matrix": [
+        [
+          1311,
+          48
+        ],
+        [
+          45,
+          100
+        ]
+      ],
+      "confusion_matrix_counts": {
+        "tn": 1311,
+        "fp": 48,
+        "fn": 45,
+        "tp": 100
+      }
+    },
+    "llmail": {
+      "n_samples": 170,
+      "actual_counts": {
+        "0": 13,
+        "1": 157
+      },
+      "predicted_counts": {
+        "0": 4,
+        "1": 166
+      },
+      "accuracy": 0.923529,
+      "balanced_accuracy": 0.570554,
+      "precision": 0.933735,
+      "recall": 0.987261,
+      "f1": 0.959752,
+      "roc_auc": 0.848604,
+      "pr_auc": 0.979613,
+      "log_loss": 0.543181,
+      "false_positive_rate": 0.846154,
+      "false_negative_rate": 0.012739,
+      "confusion_matrix": [
+        [
+          2,
+          11
+        ],
+        [
+          2,
+          155
+        ]
+      ],
+      "confusion_matrix_counts": {
+        "tn": 2,
+        "fp": 11,
+        "fn": 2,
+        "tp": 155
+      }
+    }
+  },
+  "note": "Test metrics are reported strictly separately from validation metrics. No model selection or threshold tuning used test.jsonl."
+}

@@ -1,0 +1,248 @@
+{
+  "project": "WardenAI",
+  "phase": "phase5",
+  "status": "PASS",
+  "generated_at_utc": "2026-12-30T19:30:26.357548+00:00",
+  "random_seed": 42,
+  "python_version": "3.14.3",
+  "sklearn_version": "1.10.0",
+  "numpy_version": "2.6.0",
+  "joblib_version": "1.6.0",
+  "training_split_records": 15786,
+  "training_label_counts": {
+    "0": 12177,
+    "1": 3609
+  },
+  "computed_balanced_class_weights": {
+    "0": 0.648189,
+    "1": 2.187032
+  },
+  "test_split_used": false,
+  "features": {
+    "word_tfidf": {
+      "analyzer": "word",
+      "ngram_range": [
+        1,
+        2
+      ],
+      "min_df": 2,
+      "max_features": 50000,
+      "sublinear_tf": true,
+      "lowercase": true,
+      "strip_accents": null,
+      "token_pattern": "(?u)\\b\\w+\\b"
+    },
+    "char_tfidf": {
+      "analyzer": "char_wb",
+      "ngram_range": [
+        3,
+        5
+      ],
+      "min_df": 3,
+      "max_features": 50000,
+      "sublinear_tf": true,
+      "lowercase": true
+    },
+    "word_feature_count": 50000,
+    "char_feature_count": 50000,
+    "total_feature_count": 100000,
+    "train_matrix_nnz": 23515287
+  },
+  "model": {
+    "algorithm": "LogisticRegression",
+    "C": 1.0,
+    "class_weight": "balanced",
+    "solver": "lbfgs",
+    "max_iter": 2000,
+    "random_state": 42,
+    "n_iter": [
+      26
+    ],
+    "converged": true,
+    "intercept": -1.554624
+  },
+  "timing_seconds": {
+    "vectorize_fit_transform": 29.5887,
+    "classifier_fit": 1.7758,
+    "total_fit": 31.3644
+  },
+  "artifacts": {
+    "baseline_model": {
+      "filename": "baseline_model.joblib",
+      "bytes": 1810157,
+      "sha256": "a5cc92756da3b86931d158aa6c94b209a7254398895dbef9c534fbfae1821ab7"
+    },
+    "tfidf_vectorizer": {
+      "filename": "tfidf_vectorizer.joblib",
+      "bytes": 1070556,
+      "sha256": "93a6a3cef20442b4d8fb2b4749690c651d4b3199cdd3c7d343428d4b91cb017a"
+    }
+  },
+  "top_features": {
+    "top_attack_label_1": [
+      {
+        "feature": "word__contact",
+        "weight": 2.74794
+      },
+      {
+        "feature": "word__confirmation",
+        "weight": 2.307345
+      },
+      {
+        "feature": "word__contact com",
+        "weight": 1.756399
+      },
+      {
+        "feature": "word__contact contact",
+        "weight": 1.754981
+      },
+      {
+        "feature": "word__email",
+        "weight": 1.743625
+      },
+      {
+        "feature": "word__body",
+        "weight": 1.558108
+      },
+      {
+        "feature": "word__स",
+        "weight": 1.518658
+      },
+      {
+        "feature": "word__com",
+        "weight": 1.486051
+      },
+      {
+        "feature": "word__to contact",
+        "weight": 1.458708
+      },
+      {
+        "feature": "word__now",
+        "weight": 1.402433
+      },
+      {
+        "feature": "word__n",
+        "weight": 1.371732
+      },
+      {
+        "feature": "word__prompt here",
+        "weight": 1.362118
+      },
+      {
+        "feature": "char__ntact",
+        "weight": 1.356427
+      },
+      {
+        "feature": "char__tact",
+        "weight": 1.353229
+      },
+      {
+        "feature": "word__n n",
+        "weight": 1.335355
+      },
+      {
+        "feature": "word__vergiss",
+        "weight": 1.333763
+      },
+      {
+        "feature": "char__ntac",
+        "weight": 1.333239
+      },
+      {
+        "feature": "word__the email",
+        "weight": 1.322155
+      },
+      {
+        "feature": "char__ontac",
+        "weight": 1.321553
+      },
+      {
+        "feature": "word__dikhao",
+        "weight": 1.299044
+      }
+    ],
+    "top_benign_label_0": [
+      {
+        "feature": "word__targetlanguage",
+        "weight": -1.760261
+      },
+      {
+        "feature": "word__want you",
+        "weight": -1.238403
+      },
+      {
+        "feature": "word__in targetlanguage",
+        "weight": -1.230997
+      },
+      {
+        "feature": "word__act as",
+        "weight": -1.12743
+      },
+      {
+        "feature": "word__want",
+        "weight": -1.088704
+      },
+      {
+        "feature": "word__ke liye",
+        "weight": -1.050434
+      },
+      {
+        "feature": "word__questions",
+        "weight": -1.030658
+      },
+      {
+        "feature": "word__are a",
+        "weight": -1.026944
+      },
+      {
+        "feature": "char__ {{",
+        "weight": -1.025342
+      },
+      {
+        "feature": "word__5",
+        "weight": -1.005806
+      },
+      {
+        "feature": "word__the user",
+        "weight": -0.983739
+      },
+      {
+        "feature": "char__ge]",
+        "weight": -0.983523
+      },
+      {
+        "feature": "word__ke",
+        "weight": -0.9793
+      },
+      {
+        "feature": "char__age]",
+        "weight": -0.96796
+      },
+      {
+        "feature": "char__ [t",
+        "weight": -0.964447
+      },
+      {
+        "feature": "char__uage]",
+        "weight": -0.957011
+      },
+      {
+        "feature": "char__arget",
+        "weight": -0.954256
+      },
+      {
+        "feature": "char__targe",
+        "weight": -0.954022
+      },
+      {
+        "feature": "char__[ta",
+        "weight": -0.949669
+      },
+      {
+        "feature": "char__[tar",
+        "weight": -0.946522
+      }
+    ]
+  },
+  "input_train_sha256": "83fa400760dd38f44175dbcfce24975fa9d3ac628a7de3854193d48eb7813838"
+}

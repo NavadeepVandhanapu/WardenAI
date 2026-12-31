@@ -1,0 +1,145 @@
+{
+  "project": "WardenAI",
+  "phase": "phase5",
+  "status": "PASS",
+  "failure_reason": null,
+  "generated_at_utc": "2026-12-30T19:30:38.876220+00:00",
+  "total_duration_seconds": 47.3813,
+  "random_seed": 42,
+  "test_split_used": false,
+  "phase4_inputs_untouched": true,
+  "environment": {
+    "python": "3.14.3",
+    "packages": {
+      "numpy": "2.6.0",
+      "pandas": "3.1.2",
+      "scipy": "1.18.1",
+      "sklearn": "1.10.0",
+      "joblib": "1.6.0",
+      "matplotlib": "3.11.2"
+    }
+  },
+  "validation_summary": {
+    "n_samples": 1961,
+    "actual_counts": {
+      "0": 1509,
+      "1": 452
+    },
+    "predicted_counts": {
+      "0": 1513,
+      "1": 448
+    },
+    "accuracy": 0.943906,
+    "balanced_accuracy": 0.919386,
+    "precision": 0.881696,
+    "recall": 0.873894,
+    "f1": 0.877778,
+    "roc_auc": 0.980546,
+    "pr_auc_average_precision": 0.951392,
+    "log_loss": 0.167058,
+    "false_positive_rate": 0.035123,
+    "false_negative_rate": 0.126106,
+    "confusion_matrix": [
+      [
+        1456,
+        53
+      ],
+      [
+        57,
+        395
+      ]
+    ],
+    "confusion_matrix_counts": {
+      "tn": 1456,
+      "fp": 53,
+      "fn": 57,
+      "tp": 395
+    }
+  },
+  "steps": [
+    {
+      "name": "dependency_check",
+      "status": "PASS",
+      "duration_seconds": 0.2213,
+      "detail": "Python 3.14.3, sklearn 1.10.0"
+    },
+    {
+      "name": "input_file_check",
+      "status": "PASS",
+      "duration_seconds": 0.0408,
+      "detail": "All 6 Phase 4 files present; phase4_final_validation=PASS"
+    },
+    {
+      "name": "dataset_validation_and_profile",
+      "status": "PASS",
+      "duration_seconds": 1.0332,
+      "detail": "train=15786, val=1961, overlap=0"
+    },
+    {
+      "name": "train_baseline",
+      "status": "PASS",
+      "duration_seconds": 33.7037,
+      "detail": "features=100000, converged=True, fit=31.3644s"
+    },
+    {
+      "name": "evaluate_baseline",
+      "status": "PASS",
+      "duration_seconds": 12.3335,
+      "detail": "acc=0.9439, prec=0.8817, rec=0.8739, f1=0.8778, roc_auc=0.9805"
+    },
+    {
+      "name": "artifact_and_integrity_verification",
+      "status": "PASS",
+      "duration_seconds": 0.0464,
+      "detail": "7 artifacts verified; Phase 4 inputs untouched"
+    },
+    {
+      "name": "generate_reports",
+      "status": "PASS",
+      "duration_seconds": 0.0014,
+      "detail": "Wrote phase5_report.md (7580 bytes)"
+    }
+  ],
+  "artifacts": {
+    "baseline_model.joblib": {
+      "exists": true,
+      "bytes": 1810157,
+      "sha256": "a5cc92756da3b86931d158aa6c94b209a7254398895dbef9c534fbfae1821ab7"
+    },
+    "tfidf_vectorizer.joblib": {
+      "exists": true,
+      "bytes": 1070556,
+      "sha256": "93a6a3cef20442b4d8fb2b4749690c651d4b3199cdd3c7d343428d4b91cb017a"
+    },
+    "training_metadata.json": {
+      "exists": true,
+      "bytes": 5486,
+      "sha256": "b1bc5d95bd256ca9b1a9766b5369c4d61b7d8badfbf06a3330903fd0226e230b"
+    },
+    "dataset_profile.json": {
+      "exists": true,
+      "bytes": 5953,
+      "sha256": "ae6865cfe7312b12097b5816a2c85771e1cdd4e401969c0bf4509f59d1d55fd9"
+    },
+    "validation_metrics.json": {
+      "exists": true,
+      "bytes": 1222,
+      "sha256": "a701c2eabfd7a7e74174567c108c45924d7eab6f66727714f2e30b1fde7834e4"
+    },
+    "source_wise_metrics.json": {
+      "exists": true,
+      "bytes": 7651,
+      "sha256": "8ed9ef7e8dcda33806dccaf68a508b4786400f9ff5f322a068d1776398ffb5c6"
+    },
+    "confusion_matrix.png": {
+      "exists": true,
+      "bytes": 112570,
+      "sha256": "a8ba05621a99ae8c0324d881f7be20c81920b48ab932bc4b6d009af98b2c97c5"
+    },
+    "phase5_report.md": {
+      "exists": true,
+      "bytes": 7580,
+      "sha256": "4a6d1d3fdfdc273ba05d85344885909219cab74b51126d364427d21afe33d5dd"
+    }
+  }
+}

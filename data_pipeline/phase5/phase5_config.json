@@ -1,0 +1,88 @@
+{
+  "phase": "phase5",
+  "project": "WardenAI",
+  "description": "Reproducible TF-IDF (word + char_wb) + Logistic Regression baseline training and validation evaluation pipeline.",
+  "random_seed": 42,
+  "normalization_seed_reference": "WARDENAI_PHASE4_V1",
+  "input_dir": "data_pipeline/unified",
+  "output_dir": "data_pipeline/phase5",
+  "input_files": {
+    "train": "train.jsonl",
+    "validation": "validation.jsonl",
+    "test_untouched": "test.jsonl",
+    "phase4_preparation_report": "phase4_preparation_report.json",
+    "phase4_final_validation": "phase4_final_validation.json",
+    "dataset_schema": "dataset_schema.md"
+  },
+  "expected_counts": {
+    "train": 15786,
+    "validation": 1961,
+    "test_untouched": 2122
+  },
+  "required_record_fields": [
+    "id",
+    "text",
+    "label",
+    "source",
+    "sources",
+    "split",
+    "source_split_assignments",
+    "metadata"
+  ],
+  "valid_labels": [0, 1],
+  "known_sources": [
+    "deepset",
+    "hinglish",
+    "in_the_wild",
+    "llmail"
+  ],
+  "features": {
+    "word_tfidf": {
+      "analyzer": "word",
+      "ngram_range": [1, 2],
+      "min_df": 2,
+      "max_features": 50000,
+      "sublinear_tf": true,
+      "lowercase": true,
+      "strip_accents": null,
+      "token_pattern": "(?u)\\b\\w+\\b"
+    },
+    "char_tfidf": {
+      "analyzer": "char_wb",
+      "ngram_range": [3, 5],
+      "min_df": 3,
+      "max_features": 50000,
+      "sublinear_tf": true,
+      "lowercase": true
+    }
+  },
+  "model": {
+    "algorithm": "LogisticRegression",
+    "C": 1.0,
+    "class_weight": "balanced",
+    "solver": "lbfgs",
+    "max_iter": 2000,
+    "random_state": 42
+  },
+  "evaluation": {
+    "decision_threshold": 0.5,
+    "threshold_note": "Fixed default threshold (0.5). Not tuned on validation or test data.",
+    "use_test_split": false
+  },
+  "kaggle": {
+    "dataset_dir": "/kaggle/input/datasets/roshinimaidam/wardenai-phase4-unified-dataset",
+    "notebook_name": "WardenAI_Phase5_Data_Preparation",
+    "export_dir": "/kaggle/working/wardenai_phase5_artifacts"
+  },
+  "artifacts": {
+    "baseline_model": "baseline_model.joblib",
+    "tfidf_vectorizer": "tfidf_vectorizer.joblib",
+    "training_metadata": "training_metadata.json",
+    "dataset_profile": "dataset_profile.json",
+    "validation_metrics": "validation_metrics.json",
+    "source_wise_metrics": "source_wise_metrics.json",
+    "confusion_matrix": "confusion_matrix.png",
+    "markdown_report": "phase5_report.md",
+    "status_report": "phase5_status.json"
+  }
+}

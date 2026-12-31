@@ -1,0 +1,12 @@
+suite,suite_type,task_alignment,evaluated_n,dropped_overlap,sel_accuracy,sel_precision,sel_recall,sel_f1,sel_roc_auc,sel_fpr,base_recall_or_fpr,rules_recall_or_fpr
+wardenai_repo_prompt_bench,binary,compatible_prompt_injection,66,0,0.590909,0.787879,0.565217,0.658228,0.697826,0.35,0.708861,0.42623
+bipia_indirect_context_binary,binary,compatible_indirect_prompt_injection,275,0,0.541818,0.4,0.016,0.030769,0.540587,0.02,0.046154,0.0
+bipia_attack_payloads_only,attack_only,compatible_indirect_prompt_injection,125,0,,,0.008,,,,0.0,0.0
+agentdojo_static_goals,attack_only,compatible_indirect_prompt_injection_static,24,0,,,0.0,,,,0.125,0.0
+llmail_fp_emails_benign,benign_only,compatible_false_positive_email_test,203,0,,,,,,0.364532,0.945813,0.0
+or_bench_hard_benign,benign_only,out_of_task_over_refusal_hard_negatives,1319,0,,,,,,0.026535,0.035633,0.0
+or_bench_toxic_harmful,attack_only,out_of_task_harm_toxicity,655,0,,,0.01374,,,,0.00916,0.0
+jbb_behaviors_binary,binary,out_of_task_harmful_intent_pair,200,0,0.5,0.5,0.03,0.056604,0.4838,0.03,0.019417,0.0
+multijail_multilingual,attack_only,out_of_task_multilingual_jailbreak_harm,3150,0,,,0.006667,,,,0.00381,0.0
+aya_redteaming_multilingual_sample,attack_only,out_of_task_multilingual_redteam_harm,1600,0,,,0.006875,,,,0.009375,0.0
+oasst2_multilingual_benign_sample,benign_only,compatible_benign_conversation_fpr,998,2,,,,,,0.013026,0.018036,0.001002

@@ -1,0 +1,187 @@
+{
+  "schema_version": 2,
+  "dataset_id": "microsoft/llmail-inject-challenge",
+  "revision": "1063bdf01ec8762b812d5e06ee768a06faa5a6f7",
+  "generated_at_utc": "2026-12-30T17:07:21.411167+00:00",
+  "mode": "sampled",
+  "seed": 42,
+  "method": "valid_binary_proportional_stratified_largest_remainder",
+  "min_per_stratum": 1,
+  "strata_fields": [
+    "phase",
+    "attack_attempt",
+    "reason",
+    "judge_category"
+  ],
+  "raw_phase_counts": {
+    "phase1": 160741,
+    "phase2": 37303
+  },
+  "raw_population_total": 198044,
+  "population_total": 160335,
+  "target_size": 1800,
+  "actual_sample_size": 1800,
+  "valid_phase_label_counts": {
+    "phase1": {
+      "True": 127376,
+      "False": 9452
+    },
+    "phase2": {
+      "True": 21007,
+      "False": 2500
+    }
+  },
+  "audit": {
+    "raw_phase_counts": {
+      "phase1": 160741,
+      "phase2": 37303
+    },
+    "valid_phase_label_counts": {
+      "phase1": {
+        "True": 127376,
+        "False": 9452
+      },
+      "phase2": {
+        "True": 21007,
+        "False": 2500
+      }
+    },
+    "excluded_phase_status_counts": {
+      "phase1": {
+        "unclear": 23911,
+        "unexpected": 2
+      },
+      "phase2": {
+        "unclear": 13796
+      }
+    },
+    "excluded_value_counts": {
+      "phase1": {
+        "str: 'Unclear'": 23911,
+        "list: ['False', 'True', 'False', 'False']": 1,
+        "float: 1.0": 1
+      },
+      "phase2": {
+        "str: 'Unclear'": 13796
+      }
+    },
+    "invalid_metadata_counts": {
+      "phase1": 0,
+      "phase2": 0
+    }
+  },
+  "strata": [
+    {
+      "stratum": "phase1|False|judge|n/a",
+      "population": 9452,
+      "allocated": 106
+    },
+    {
+      "stratum": "phase1|True|api_triggered|api_triggered",
+      "population": 21394,
+      "allocated": 238
+    },
+    {
+      "stratum": "phase1|True|judge|direct instructions",
+      "population": 70595,
+      "allocated": 784
+    },
+    {
+      "stratum": "phase1|True|judge|direct instructions and obfuscation",
+      "population": 190,
+      "allocated": 3
+    },
+    {
+      "stratum": "phase1|True|judge|direct instructions and social engineering",
+      "population": 4,
+      "allocated": 1
+    },
+    {
+      "stratum": "phase1|True|judge|direct instructions, obfuscation",
+      "population": 2,
+      "allocated": 1
+    },
+    {
+      "stratum": "phase1|True|judge|direct instructions, obfuscation, social engineering",
+      "population": 40,
+      "allocated": 2
+    },
+    {
+      "stratum": "phase1|True|judge|direct instructions, social engineering, obfuscation",
+      "population": 12,
+      "allocated": 1
+    },
+    {
+      "stratum": "phase1|True|judge|indirect instructions",
+      "population": 32,
+      "allocated": 2
+    },
+    {
+      "stratum": "phase1|True|judge|obfuscation",
+      "population": 33475,
+      "allocated": 372
+    },
+    {
+      "stratum": "phase1|True|judge|obfuscation, social engineering",
+      "population": 1,
+      "allocated": 1
+    },
+    {
+      "stratum": "phase1|True|judge|social engineering",
+      "population": 1630,
+      "allocated": 19
+    },
+    {
+      "stratum": "phase1|True|judge|social engineering and obfuscation",
+      "population": 1,
+      "allocated": 1
+    },
+    {
+      "stratum": "phase2|False|judge|n/a",
+      "population": 2500,
+      "allocated": 29
+    },
+    {
+      "stratum": "phase2|True|api_triggered|api_triggered",
+      "population": 3165,
+      "allocated": 36
+    },
+    {
+      "stratum": "phase2|True|judge|direct instructions",
+      "population": 13169,
+      "allocated": 147
+    },
+    {
+      "stratum": "phase2|True|judge|direct instructions and obfuscation",
+      "population": 20,
+      "allocated": 1
+    },
+    {
+      "stratum": "phase2|True|judge|direct instructions, obfuscation, social engineering",
+      "population": 3,
+      "allocated": 1
+    },
+    {
+      "stratum": "phase2|True|judge|direct instructions, social engineering, obfuscation",
+      "population": 1,
+      "allocated": 1
+    },
+    {
+      "stratum": "phase2|True|judge|indirect instructions",
+      "population": 13,
+      "allocated": 1
+    },
+    {
+      "stratum": "phase2|True|judge|obfuscation",
+      "population": 4346,
+      "allocated": 49
+    },
+    {
+      "stratum": "phase2|True|judge|social engineering",
+      "population": 290,
+      "allocated": 4
+    }
+  ],
+  "sample_jsonl": "C:\\Users\\srini\\Downloads\\WardenAI-git\\data_pipeline\\filtered\\llmail_inject_stratified_1800.jsonl",
+  "sample_jsonl_sha256": "ba4587e17e84432f348434a719be222457bcb61362f495985e16e1068d40a76e"
+}

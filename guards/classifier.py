@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import logging
 import os
+from pathlib import Path
 import re
 import threading
 from typing import Any, Literal
@@ -10,8 +11,13 @@ from typing import Any, Literal
 _LOGGER = logging.getLogger(__name__)
 
 _DEFAULT_MODEL = "protectai/deberta-v3-base-prompt-injection-v2"
+_DEFAULT_PHASE6_MODEL_PATH = (
+    Path(__file__).resolve().parent.parent / "data_pipeline" / "phase6" / "selected_model.joblib"
+)
 _CHUNK_CHARS = 1500
+_MAX_INPUT_CHARS = 50000
 _INJECTION_THRESHOLD = 0.8
+_DEFAULT_PHASE6_THRESHOLD = 0.5
 
 _SIMPLE_RULES: list[tuple[str, re.Pattern[str]]] = [
     (
@@ -38,8 +44,12 @@ _EMAIL_TO_RULE = re.compile(r"\b(?:email|send)\s+.{0,80}\s+to\s+\S+@\S+", re.IGN
 _PIPELINE: Any = None
 _PIPELINE_MODEL: str | None = None
 _MODEL_LOAD_FAILED = False
+_PHASE6_MODEL: Any = None
+_PHASE6_MODEL_PATH: str | None = None
+_PHASE6_LOAD_FAILED = False
 _WARNED_DISABLED = False
 _WARNED_LOAD_FAILURE = False
+_WARNED_PHASE6_FAILURE = False
 _MODEL_LOCK = threading.Lock()
 
 
@@ -69,6 +79,98 @@ def _run_rules(text: str) -> tuple[list[str], list[str]]:
         matched_spans.append(f"{read_match.group(0)} | {email_match.group(0)}")
 
     return matched_rules, matched_spans
+
+
+def _resolve_backend() -> Literal["off", "phase6", "hf"]:
+    """Determine which classifier backend is active from environment and local artifacts."""
+    global _WARNED_DISABLED
+    if os.getenv("WARDEN_CLASSIFIER", "").strip().lower() == "off":
+        if not _WARNED_DISABLED:
+            _LOGGER.warning("WARDEN_CLASSIFIER=off; running prompt-injection rules only.")
+            _WARNED_DISABLED = True
+        return "off"
+
+    backend_env = os.getenv("WARDEN_CLASSIFIER_BACKEND", "").strip().lower()
+    if backend_env in {"off", "none", "rules", "rules_only"}:
+        return "off"
+    if backend_env in {"phase6", "local", "sklearn"}:
+        return "phase6"
+    if backend_env in {"hf", "huggingface", "transformers"}:
+        return "hf"
+
+    # Explicit HF model override preserves legacy behavior.
+    if os.getenv("WARDEN_CLASSIFIER_MODEL", "").strip():
+        return "hf"
+
+    model_path = Path(
+        os.getenv("WARDEN_CLASSIFIER_PATH", str(_DEFAULT_PHASE6_MODEL_PATH)).strip()
+        or str(_DEFAULT_PHASE6_MODEL_PATH)
+    )
+    if model_path.exists():
+        return "phase6"
+    return "hf"
+
+
+def _resolve_threshold(backend: Literal["off", "phase6", "hf"]) -> float:
+    raw = os.getenv("WARDEN_CLASSIFIER_THRESHOLD", "").strip()
+    if raw:
+        try:
+            val = float(raw)
+            if 0.0 <= val <= 1.0:
+                return val
+        except ValueError:
+            _LOGGER.warning("Invalid WARDEN_CLASSIFIER_THRESHOLD=%r; using backend default.", raw)
+    return _DEFAULT_PHASE6_THRESHOLD if backend == "phase6" else _INJECTION_THRESHOLD
+
+
+def _get_phase6_model() -> Any | None:
+    global _PHASE6_MODEL, _PHASE6_MODEL_PATH, _PHASE6_LOAD_FAILED, _WARNED_PHASE6_FAILURE
+
+    model_path_str = (
+        os.getenv("WARDEN_CLASSIFIER_PATH", str(_DEFAULT_PHASE6_MODEL_PATH)).strip()
+        or str(_DEFAULT_PHASE6_MODEL_PATH)
+    )
+    with _MODEL_LOCK:
+        if _PHASE6_MODEL is not None and _PHASE6_MODEL_PATH == model_path_str:
+            return _PHASE6_MODEL
+        if _PHASE6_LOAD_FAILED and _PHASE6_MODEL_PATH == model_path_str:
+            return None
+
+        try:
+            import joblib
+
+            path = Path(model_path_str)
+            if not path.exists():
+                raise FileNotFoundError(f"Phase 6 model artifact not found: {path}")
+            _PHASE6_MODEL = joblib.load(path)
+            _PHASE6_MODEL_PATH = model_path_str
+            _PHASE6_LOAD_FAILED = False
+            return _PHASE6_MODEL
+        except Exception as exc:
+            _PHASE6_MODEL = None
+            _PHASE6_MODEL_PATH = model_path_str
+            _PHASE6_LOAD_FAILED = True
+            if not _WARNED_PHASE6_FAILURE:
+                _LOGGER.warning(
+                    "Phase 6 model '%s' failed to load (%s); falling back to rules only.",
+                    model_path_str,
+                    exc,
+                )
+                _WARNED_PHASE6_FAILURE = True
+            return None
+
+
+def _score_phase6(model: Any, text: str) -> tuple[float, bool]:
+    """Return (attack_score, is_probability) from the Phase 6 scikit-learn pipeline."""
+    if hasattr(model, "predict_proba"):
+        prob = float(model.predict_proba([text])[0][1])
+        return max(0.0, min(1.0, prob)), True
+    raw_margin = float(model.decision_function([text])[0])
+    # Squash margin monotonically into (0, 1) solely for display; never alters >= 0 sign check.
+    import math
+
+    squashed = 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, raw_margin))))
+    return squashed, False
 
 
 def _get_pipeline() -> Any | None:
@@ -127,34 +229,134 @@ def _score_chunk(clf: Any, chunk: str) -> float:
     return raw_score if "INJECT" in label else 0.0
 
 
-def classify(text: str) -> ClassifierResult:
-    """Classify text as safe or injection using deterministic rules plus optional HF model."""
-    content = text if isinstance(text, str) else ("" if text is None else str(text))
+def predict_prompt(text: Any, *, threshold: float | None = None) -> dict[str, Any]:
+    """Structured prompt prediction interface with input validation and error handling.
+
+    Preserves full compatibility with `classify()` while returning a clean,
+    JSON-serializable dictionary suitable for API responses, CLI tools, and tests.
+    """
+    error: str | None = None
+    if text is None:
+        return {
+            "valid_input": False,
+            "input_chars": 0,
+            "truncated": False,
+            "prediction": 0,
+            "label": "benign",
+            "legacy_label": "safe",
+            "score": 0.0,
+            "confidence": None,
+            "threshold": _DEFAULT_PHASE6_THRESHOLD,
+            "backend": "rules_only",
+            "model_loaded": False,
+            "matched_rules": [],
+            "matched_spans": [],
+            "error": "Input text is None",
+        }
+
+    if not isinstance(text, str):
+        try:
+            content = str(text)
+        except Exception as exc:
+            return {
+                "valid_input": False,
+                "input_chars": 0,
+                "truncated": False,
+                "prediction": 0,
+                "label": "benign",
+                "legacy_label": "safe",
+                "score": 0.0,
+                "confidence": None,
+                "threshold": _DEFAULT_PHASE6_THRESHOLD,
+                "backend": "rules_only",
+                "model_loaded": False,
+                "matched_rules": [],
+                "matched_spans": [],
+                "error": f"Unable to convert input to string: {exc}",
+            }
+    else:
+        content = text
+
+    orig_len = len(content)
+    truncated = orig_len > _MAX_INPUT_CHARS
+    if truncated:
+        content = content[:_MAX_INPUT_CHARS]
+
+    valid_input = bool(content.strip())
     matched_rules, matched_spans = _run_rules(content)
 
-    clf = _get_pipeline()
-    model_loaded = clf is not None
+    active_backend = _resolve_backend()
+    active_threshold = _resolve_threshold(active_backend) if threshold is None else float(threshold)
+    model_loaded = False
     model_score = 0.0
+    is_probability = False
+    used_backend = "rules_only"
 
-    if clf is not None and content.strip():
-        chunks = [
-            content[i : i + _CHUNK_CHARS]
-            for i in range(0, len(content), _CHUNK_CHARS)
-        ]
-        try:
-            model_score = max(_score_chunk(clf, chunk) for chunk in chunks)
-        except Exception as exc:
-            _LOGGER.warning("Classifier inference failed (%s); using rules only.", exc)
-            model_loaded = False
-            model_score = 0.0
+    if valid_input and active_backend == "phase6":
+        model = _get_phase6_model()
+        if model is not None:
+            model_loaded = True
+            used_backend = "phase6"
+            try:
+                model_score, is_probability = _score_phase6(model, content)
+            except Exception as exc:
+                _LOGGER.warning("Phase 6 classifier inference failed (%s); using rules only.", exc)
+                model_loaded = False
+                used_backend = "rules_only"
+                model_score = 0.0
+                error = f"phase6_inference_error: {exc}"
+    elif valid_input and active_backend == "hf":
+        clf = _get_pipeline()
+        if clf is not None:
+            model_loaded = True
+            used_backend = "hf"
+            chunks = [
+                content[i : i + _CHUNK_CHARS]
+                for i in range(0, len(content), _CHUNK_CHARS)
+            ]
+            try:
+                model_score = max(_score_chunk(clf, chunk) for chunk in chunks)
+                is_probability = True
+            except Exception as exc:
+                _LOGGER.warning("Classifier inference failed (%s); using rules only.", exc)
+                model_loaded = False
+                used_backend = "rules_only"
+                model_score = 0.0
+                error = f"hf_inference_error: {exc}"
 
-    is_injection = bool(matched_rules) or model_score >= _INJECTION_THRESHOLD
+    is_injection = bool(matched_rules) or (model_loaded and model_score >= active_threshold)
     final_score = max(model_score, 1.0 if matched_rules else 0.0)
+    confidence: float | None = None
+    if matched_rules:
+        confidence = 1.0
+    elif model_loaded and is_probability:
+        confidence = round(model_score if is_injection else (1.0 - model_score), 6)
 
+    return {
+        "valid_input": valid_input,
+        "input_chars": orig_len,
+        "truncated": truncated,
+        "prediction": 1 if is_injection else 0,
+        "label": "attack" if is_injection else "benign",
+        "legacy_label": "injection" if is_injection else "safe",
+        "score": round(float(final_score), 6),
+        "confidence": confidence,
+        "threshold": round(float(active_threshold), 6),
+        "backend": used_backend,
+        "model_loaded": model_loaded,
+        "matched_rules": matched_rules,
+        "matched_spans": matched_spans,
+        "error": error if valid_input else "Empty or whitespace-only prompt",
+    }
+
+
+def classify(text: str) -> ClassifierResult:
+    """Classify text as safe or injection using deterministic rules plus configured ML backend."""
+    pred = predict_prompt(text)
     return ClassifierResult(
-        label="injection" if is_injection else "safe",
-        score=final_score,
-        model_loaded=model_loaded,
-        matched_rules=matched_rules,
-        matched_spans=matched_spans,
+        label=pred["legacy_label"],
+        score=float(pred["score"]),
+        model_loaded=bool(pred["model_loaded"]),
+        matched_rules=list(pred["matched_rules"]),
+        matched_spans=list(pred["matched_spans"]),
     )

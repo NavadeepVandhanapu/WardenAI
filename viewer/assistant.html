@@ -755,9 +755,6 @@
       </div>
       <div class="login-err" id="login-error"></div>
       <button type="submit" class="login-btn">Sign In</button>
-<<<<<<< HEAD
-          </form>
-=======
       <div id="creds-wrap">
         <button type="button" class="creds-toggle" id="creds-toggle" aria-expanded="false">
           <span>Quick Fill Demo Accounts</span>
@@ -766,7 +763,6 @@
         <div class="creds-list" id="creds-list" hidden></div>
       </div>
     </form>
->>>>>>> 4f17dff9ddf53cc65295aa4aabc6bc7898cf5b95
   </div>
 
   <div class="toast" id="toast" hidden></div>
@@ -776,11 +772,7 @@
       "use strict";
 
       const TOKEN_KEY = "wardenAuthToken";
-<<<<<<< HEAD
-      
-=======
 
->>>>>>> 4f17dff9ddf53cc65295aa4aabc6bc7898cf5b95
       let authToken = null;
       let currentUser = null;
       let uploadedDoc = null;
@@ -826,14 +818,10 @@
       const loginEmail = document.getElementById("login-email");
       const loginPassword = document.getElementById("login-password");
       const loginError = document.getElementById("login-error");
-<<<<<<< HEAD
-      
-=======
       const credsWrap = document.getElementById("creds-wrap");
       const credsToggle = document.getElementById("creds-toggle");
       const credsArrow = document.getElementById("creds-arrow");
       const credsList = document.getElementById("creds-list");
->>>>>>> 4f17dff9ddf53cc65295aa4aabc6bc7898cf5b95
 
       const userAv = document.getElementById("user-av");
       const userName = document.getElementById("user-name");
@@ -1357,63 +1345,65 @@
         reader.readAsDataURL(f);
       });
 
-<<<<<<< HEAD
-      
-=======
-      const DEMO_QUICK_ACCOUNTS = [
-        { name: "Navadeep Chandanam", email: "navadeep.chandanam@company.com", password: "inspector123", role: "inspector" },
-        { name: "Roshini Maidam", email: "roshini.maidam@company.com", password: "roshini123", role: "user" },
-        { name: "Tarvani Nandini", email: "tarvani.nandini@company.com", password: "tarvani123", role: "user" },
-        { name: "Joginipelly Akshith", email: "joginipelly.akshith@company.com", password: "akshith123", role: "user" },
-        { name: "Navadeep Vandanapu", email: "navadeep.vandanapu@company.com", password: "vandanapu123", role: "user" }
-      ];
-
       function renderDemoAccountHints(accounts) {
         credsList.replaceChildren();
-        const list = (Array.isArray(accounts) && accounts.length) ? accounts : DEMO_QUICK_ACCOUNTS;
+
+        if (!Array.isArray(accounts) || accounts.length === 0) {
+          credsWrap.hidden = true;
+          return;
+        }
+
         credsWrap.hidden = false;
-        list.forEach((acct) => {
+
+        accounts.forEach((acct) => {
           const btn = document.createElement("button");
           btn.type = "button";
           btn.className = "cred-row";
 
           const info = document.createElement("span");
-          const strongName = document.createElement("strong");
-          strongName.textContent = String(acct.name || "");
+          const name = document.createElement("strong");
+          name.textContent = String(acct.name || "");
           const br = document.createElement("br");
-          const emailSub = document.createElement("span");
-          emailSub.style.color = "rgba(255,255,255,0.52)";
-          emailSub.style.fontFamily = "var(--mono)";
-          emailSub.style.fontSize = "10.5px";
-          emailSub.textContent = String(acct.email || "");
-          info.appendChild(strongName);
-          info.appendChild(br);
-          info.appendChild(emailSub);
+          const email = document.createElement("span");
+          email.style.color = "rgba(255,255,255,0.52)";
+          email.style.fontFamily = "var(--mono)";
+          email.style.fontSize = "10.5px";
+          email.textContent = String(acct.email || "");
+
+          info.append(name, br, email);
 
           const role = acct.role === "inspector" ? "inspector" : "user";
           const badge = document.createElement("span");
           badge.className = "cred-badge " + role;
           badge.textContent = role === "inspector" ? "Inspector" : "User";
 
-          btn.appendChild(info);
-          btn.appendChild(badge);
+          btn.append(info, badge);
           btn.addEventListener("click", () => {
             loginEmail.value = String(acct.email || "");
-            if (acct.password) {
-              loginPassword.value = String(acct.password);
-            } else {
-              loginPassword.value = "";
-              loginPassword.focus();
-            }
+            loginPassword.value = "";
+            loginPassword.focus();
             loginError.textContent = "";
           });
+
           credsList.appendChild(btn);
         });
       }
 
       async function loadDemoAccountHints() {
-        renderDemoAccountHints(DEMO_QUICK_ACCOUNTS);
+        credsWrap.hidden = true;
+        try {
+          const res = await fetch("/api/auth/demo-accounts");
+          if (!res.ok) return;
+
+          const data = await res.json();
+          if (data.enabled !== true || !Array.isArray(data.accounts)) return;
+
+          renderDemoAccountHints(data.accounts);
+        } catch (err) {
+          credsWrap.hidden = true;
+        }
       }
+
       credsToggle.addEventListener("click", () => {
         const opening = credsList.hidden;
         credsList.hidden = !opening;
@@ -1421,7 +1411,8 @@
         credsArrow.textContent = opening ? "▴" : "▾";
       });
 
->>>>>>> 4f17dff9ddf53cc65295aa4aabc6bc7898cf5b95
+      loadDemoAccountHints();
+
       loginForm.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         loginError.textContent = "";
