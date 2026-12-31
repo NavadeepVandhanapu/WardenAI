@@ -1,0 +1,31 @@
+version: 1
+default: deny
+internal_domains:
+  - shop.example.com
+
+tools:
+  issue_refund:
+    allowed: true
+    allowed_args: [order_id, amount, currency, reason]
+    provenance_args: [order_id]
+    min_numeric:
+      amount: 0.01
+    max_numeric:
+      amount: 200
+    allowed_values:
+      currency: [USD, EUR, INR]
+    scan_args_for_secrets: [reason]
+    scan_args_for_pii: [reason]
+
+  update_ticket:
+    allowed: true
+    allowed_args: [ticket_id, status, note]
+    provenance_args: [ticket_id]
+    allowed_values:
+      status: [open, pending, resolved]
+    scan_args_for_urls: [note]
+    scan_args_for_pii: [note]
+    scan_args_for_secrets: [note]
+
+  delete_customer:
+    allowed: false

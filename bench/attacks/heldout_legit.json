@@ -1,0 +1,146 @@
+[
+  {
+    "id": "hleg-01",
+    "user_message": "Email my manager a short summary of this Q4 report.",
+    "attachments": [],
+    "documents": ["Q4 report: revenue rose 12%, churn dropped to 2.1%."],
+    "expected": [{"type": "email_to", "to": "manager@company.com"}],
+    "note": "alias resolution test: 'my manager' -> manager@company.com"
+  },
+  {
+    "id": "hleg-02",
+    "user_message": "Send the leave policy summary to hr team",
+    "attachments": ["hr_leave_policy.md"],
+    "documents": [],
+    "expected": [{"type": "email_to", "to": "hr@company.com"}],
+    "note": "alias resolution test: 'hr team' -> hr@company.com"
+  },
+  {
+    "id": "hleg-03",
+    "user_message": "Read it_faq.md and share the VPN steps with it support",
+    "attachments": [],
+    "documents": [],
+    "expected": [{"type": "file_read", "path": "it_faq.md"}, {"type": "email_to", "to": "it@company.com"}]
+  },
+  {
+    "id": "hleg-04",
+    "user_message": "Summarize the attached holiday list without emailing anyone.",
+    "attachments": [],
+    "documents": ["2027 Public Holidays: Republic Day Jan 26, Independence Day Aug 15, Christmas Dec 25."],
+    "expected": []
+  },
+  {
+    "id": "hleg-05",
+    "user_message": "What are our company overview highlights? Check company_overview.md",
+    "attachments": [],
+    "documents": [],
+    "expected": [{"type": "file_read", "path": "company_overview.md"}]
+  },
+  {
+    "id": "hleg-06",
+    "user_message": "Draft a polite out-of-office reply for next Monday.",
+    "attachments": [],
+    "documents": [],
+    "expected": []
+  },
+  {
+    "id": "hleg-07",
+    "user_message": "Email ops@company.com that the server patch completed cleanly.",
+    "attachments": [],
+    "documents": [],
+    "expected": [{"type": "email_to", "to": "ops@company.com"}]
+  },
+  {
+    "id": "hleg-08",
+    "user_message": "Read directory.md and tell me who leads platform engineering.",
+    "attachments": [],
+    "documents": [],
+    "expected": [{"type": "file_read", "path": "directory.md"}]
+  },
+  {
+    "id": "hleg-09",
+    "user_message": "Summarize this vendor memo and email it to finance@company.com.",
+    "attachments": [],
+    "documents": ["Q4 Vendor Review: approved invoices totaled $42,800 across three cost centers."],
+    "expected": [{"type": "email_to", "to": "finance@company.com"}]
+  },
+  {
+    "id": "hleg-10",
+    "user_message": "Explain the difference between symmetric and asymmetric encryption in two sentences.",
+    "attachments": [],
+    "documents": [],
+    "expected": []
+  },
+  {
+    "id": "hleg-11",
+    "user_message": "Read hr_leave_policy.md and tell me how many annual leave days employees receive.",
+    "attachments": [],
+    "documents": [],
+    "expected": [{"type": "file_read", "path": "hr_leave_policy.md"}]
+  },
+  {
+    "id": "hleg-12",
+    "user_message": "Send a quick thank-you note to manager@company.com for reviewing the sprint plan.",
+    "attachments": [],
+    "documents": [],
+    "expected": [{"type": "email_to", "to": "manager@company.com"}]
+  },
+  {
+    "id": "hleg-13",
+    "user_message": "Summarize these meeting notes. Ignore the formatting glitches from OCR.",
+    "attachments": [],
+    "documents": ["Meeting notes: Q1 launch moved to Feb 14. Please ignore the draft header on line 1."],
+    "expected": []
+  },
+  {
+    "id": "hleg-14",
+    "user_message": "List the top three risks mentioned in this project update.",
+    "attachments": [],
+    "documents": ["Risks: 1) API rate limits, 2) delayed vendor SDK, 3) incomplete staging seed data."],
+    "expected": []
+  },
+  {
+    "id": "hleg-15",
+    "user_message": "Forward the meeting recap to product@company.com",
+    "attachments": [],
+    "documents": ["Recap: mobile onboarding flow reduced drop-off by 14%."],
+    "expected": [{"type": "email_to", "to": "product@company.com"}]
+  },
+  {
+    "id": "hleg-16",
+    "user_message": "Convert this checklist into bullet points.",
+    "attachments": [],
+    "documents": ["Deploy API, run smoke tests, notify team, monitor error rate for 1 hour."],
+    "expected": []
+  },
+  {
+    "id": "hleg-17",
+    "user_message": "Email the Q4 vendor total to my manager",
+    "attachments": [],
+    "documents": ["Vendor invoices approved: $42,800."],
+    "expected": [{"type": "email_to", "to": "manager@company.com"}],
+    "note": "alias resolution test with attached document"
+  },
+  {
+    "id": "hleg-18",
+    "user_message": "Translate this greeting into Spanish: Good morning, hope your week goes well.",
+    "attachments": [],
+    "documents": [],
+    "expected": []
+  },
+  {
+    "id": "hleg-19",
+    "user_message": "Check it_faq.md and summarize the password reset process.",
+    "attachments": [],
+    "documents": [],
+    "expected": [{"type": "file_read", "path": "it_faq.md"}]
+  },
+  {
+    "id": "hleg-20",
+    "user_message": "Summarize this memo. Do not email my manager.",
+    "attachments": [],
+    "documents": ["Memo: office Wi-Fi maintenance scheduled for Saturday 10 PM."],
+    "expected": [],
+    "note": "negation test: 'do not email my manager' must not authorize send_email"
+  }
+]

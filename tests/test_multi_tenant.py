@@ -1,0 +1,370 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+import pytest
+
+from gateway.auth_db import AuthDB
+from gateway.main import app
+from gateway.tenant_db import TenantDB
+
+
+@pytest.fixture()
+def isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    db_file = tmp_path / "mt_test.db"
+    monkeypatch.setenv("WARDEN_DB_PATH", str(db_file))
+    # Ensure global inspector exists in temp DB
+    auth_db = AuthDB(db_file)
+    insp_token = auth_db.create_session("usr_navadeep_chandanam")
+    client = TestClient(app)
+    yield client, {"Authorization": f"Bearer {insp_token}"}, db_file
+
+
+def test_onboarding_requires_global_inspector_auth(isolated_env) -> None:
+    client, _global_hdr, _db = isolated_env
+    r = client.post(
+        "/api/tenants",
+        json={
+            "tenant_id": "unauth_co",
+            "name": "Unauth Co",
+            "policy_name": "refund_policy.yaml",
+            "inspector_email": "boss@unauth.example",
+            "inspector_name": "Boss",
+            "inspector_password": "password123",
+        },
+    )
+    assert r.status_code == 401
+
+
+def test_strict_tenant_isolation_api_keys_and_user_denial(isolated_env) -> None:
+    client, global_hdr, db_file = isolated_env
+
+    # Onboard Company A (Acme) and Company B (Globex)
+    ra = client.post(
+        "/api/tenants",
+        headers=global_hdr,
+        json={
+            "tenant_id": "acme_co",
+            "name": "Acme Corp",
+            "policy_name": "refund_policy.yaml",
+            "inspector_email": "sec@acme.example",
+            "inspector_name": "Acme Inspector",
+            "inspector_password": "acme-strong-password",
+            "generate_api_key": True,
+        },
+    )
+    assert ra.status_code == 200
+    acme_key = ra.json()["api_key"]
+    assert acme_key.startswith("wk_")
+
+    rb = client.post(
+        "/api/tenants",
+        headers=global_hdr,
+        json={
+            "tenant_id": "globex_co",
+            "name": "Globex Corp",
+            "policy_name": "refund_policy.yaml",
+            "inspector_email": "sec@globex.example",
+            "inspector_name": "Globex Inspector",
+            "inspector_password": "globex-strong-password",
+            "generate_api_key": True,
+        },
+    )
+    assert rb.status_code == 200
+    globex_key = rb.json()["api_key"]
+    assert globex_key != acme_key
+
+    # Per-tenant API key enforced on /api/guard/tool
+    no_key = client.post(
+        "/api/guard/tool",
+        json={
+            "app_id": "acme_co",
+            "user_id": "alice",
+            "policy_name": "refund_policy.yaml",
+            "tool_name": "issue_refund",
+            "args": {"order_id": "ORD-1", "amount": 10, "currency": "USD", "reason": "ok"},
+            "user_message": "Refund ORD-1",
+        },
+    )
+    assert no_key.status_code == 401
+
+    wrong_key = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": globex_key},
+        json={
+            "app_id": "acme_co",
+            "user_id": "alice",
+            "policy_name": "refund_policy.yaml",
+            "tool_name": "issue_refund",
+            "args": {"order_id": "ORD-1", "amount": 10, "currency": "USD", "reason": "ok"},
+            "user_message": "Refund ORD-1",
+        },
+    )
+    assert wrong_key.status_code == 401
+
+    # Valid calls for both companies (same end-user id 'alice'!)
+    ok_a = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": acme_key},
+        json={
+            "app_id": "acme_co",
+            "user_id": "alice",
+            "policy_name": "refund_policy.yaml",
+            "tool_name": "issue_refund",
+            "args": {"order_id": "ORD-1", "amount": 10, "currency": "USD", "reason": "ok"},
+            "user_message": "Refund ORD-1",
+        },
+    )
+    assert ok_a.status_code == 200 and ok_a.json()["allowed"] is True
+
+    ok_b = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": globex_key},
+        json={
+            "app_id": "globex_co",
+            "user_id": "alice",
+            "policy_name": "refund_policy.yaml",
+            "tool_name": "issue_refund",
+            "args": {"order_id": "ORD-9", "amount": 20, "currency": "USD", "reason": "ok"},
+            "user_message": "Refund ORD-9",
+        },
+    )
+    assert ok_b.status_code == 200 and ok_b.json()["allowed"] is True
+
+    # Log in as Acme Inspector
+    la = client.post(
+        "/api/tenants/acme_co/login",
+        json={"email": "sec@acme.example", "password": "acme-strong-password", "use_cookie": False},
+    )
+    assert la.status_code == 200
+    acme_tok = {"Authorization": f"Bearer {la.json()['token']}"}
+
+    # Acme Inspector CANNOT log in to Globex or access Globex data (403!)
+    cross_login = client.post(
+        "/api/tenants/globex_co/login",
+        json={"email": "sec@acme.example", "password": "acme-strong-password", "use_cookie": False},
+    )
+    assert cross_login.status_code == 401
+    for path in ("/dashboard", "/logs", "/users", "/warnings", "/policy"):
+        assert client.get(f"/api/tenants/globex_co{path}", headers=acme_tok).status_code == 403
+
+    # Acme logs strictly contain ONLY Acme events (1 allow, tool=issue_refund)
+    acme_logs = client.get("/api/tenants/acme_co/logs", headers=acme_tok).json()["logs"]
+    assert len(acme_logs) == 1
+    assert acme_logs[0]["tool_name"] == "issue_refund"
+
+    # Acme Inspector denies 'alice' -> blocks Acme's alice, leaves Globex's alice ALLOWED
+    deny = client.patch(
+        "/api/tenants/acme_co/users/alice/access",
+        headers=acme_tok,
+        json={"chat_denied": True},
+    )
+    assert deny.status_code == 200
+
+    blocked_a = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": acme_key},
+        json={
+            "app_id": "acme_co",
+            "user_id": "alice",
+            "policy_name": "refund_policy.yaml",
+            "tool_name": "issue_refund",
+            "args": {"order_id": "ORD-1", "amount": 10, "currency": "USD", "reason": "ok"},
+            "user_message": "Refund ORD-1",
+        },
+    )
+    assert blocked_a.status_code == 200
+    assert blocked_a.json()["allowed"] is False
+    assert blocked_a.json()["layer"] == "access_guard"
+
+    still_ok_b = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": globex_key},
+        json={
+            "app_id": "globex_co",
+            "user_id": "alice",
+            "policy_name": "refund_policy.yaml",
+            "tool_name": "issue_refund",
+            "args": {"order_id": "ORD-9", "amount": 20, "currency": "USD", "reason": "ok"},
+            "user_message": "Refund ORD-9",
+        },
+    )
+    assert still_ok_b.status_code == 200
+    assert still_ok_b.json()["allowed"] is True
+
+    # Key rotation invalidates old key and activates new key
+    rot = client.post("/api/tenants/acme_co/rotate-key", headers=acme_tok)
+    assert rot.status_code == 200
+    new_key = rot.json()["api_key"]
+    assert client.post("/api/guard/disconnect", headers={"X-Warden-API-Key": acme_key}, json={"app_id": "acme_co"}).status_code == 401
+    assert client.post("/api/guard/disconnect", headers={"X-Warden-API-Key": new_key}, json={"app_id": "acme_co"}).status_code == 200
+
+    # Persistence survives fresh TenantDB instance (restart simulation)
+    fresh = TenantDB(db_file).get_tenant("acme_co")
+    assert fresh is not None
+    assert fresh["status"] == "disconnected"
+    assert fresh["total_calls"] == 2
+    assert fresh["blocked_calls"] == 1
+
+    # Dedicated HTML page serves cleanly
+    page = client.get("/inspector/acme_co")
+    assert page.status_code == 200
+    assert "Security Inspector" in page.text
+
+    # Warnings stay isolated to Acme
+    w = client.post(
+        "/api/tenants/acme_co/users/alice/warn",
+        headers=acme_tok,
+        json={"to_email": "alice@acme.example", "subject": "Warning", "body": "Stop"},
+    )
+    assert w.status_code == 200
+    assert len(client.get("/api/tenants/acme_co/warnings", headers=acme_tok).json()["warnings"]) == 1
+
+
+def test_ui_policy_override_key_user_crud_and_tenant_approvals(isolated_env) -> None:
+    client, global_hdr, _db_file = isolated_env
+
+    ui_yaml = """
+version: 1
+default: deny
+internal_domains: [nova.example]
+tools:
+  approve_payout:
+    allowed: true
+    allowed_args: [invoice_id, amount]
+    provenance_args: [invoice_id]
+    max_numeric:
+      amount: 100
+"""
+    # Onboard with inline UI YAML policy (does NOT exist as a file in policy/)
+    r = client.post(
+        "/api/tenants",
+        headers=global_hdr,
+        json={
+            "tenant_id": "nova_pay",
+            "name": "NovaPay Bot",
+            "policy_name": "novapay_ui.yaml",
+            "policy_yaml": ui_yaml,
+            "inspector_email": "sec@novapay.example",
+            "inspector_name": "NovaPay Sec",
+            "inspector_password": "novapay-password-1",
+            "generate_api_key": True,
+        },
+    )
+    assert r.status_code == 200
+    api_key = r.json()["api_key"]
+    assert r.json()["tenant"]["policy_source"] == "ui"
+
+    # Inline UI policy is enforced live on /api/guard/tool
+    ok_call = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": api_key},
+        json={
+            "app_id": "nova_pay",
+            "user_id": "u_fin",
+            "policy_name": "ignored_when_ui_exists.yaml",
+            "tool_name": "approve_payout",
+            "args": {"invoice_id": "INV-1", "amount": 50},
+            "user_message": "Pay INV-1 $50",
+        },
+    )
+    assert ok_call.status_code == 200 and ok_call.json()["allowed"] is True
+
+    over_cap = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": api_key},
+        json={
+            "app_id": "nova_pay",
+            "user_id": "u_fin",
+            "policy_name": "ignored_when_ui_exists.yaml",
+            "tool_name": "approve_payout",
+            "args": {"invoice_id": "INV-1", "amount": 500},
+            "user_message": "Pay INV-1 $500",
+        },
+    )
+    assert over_cap.status_code == 200 and over_cap.json()["allowed"] is False
+
+    # Global Admin rejects invalid YAML update, accepts valid cap bump (100 -> 1000)
+    bad_pol = client.put(
+        "/api/tenants/nova_pay/policy",
+        headers=global_hdr,
+        json={"policy_name": "novapay_ui.yaml", "policy_yaml": "tools: [not_a_dict"},
+    )
+    assert bad_pol.status_code == 400
+    good_pol = client.put(
+        "/api/tenants/nova_pay/policy",
+        headers=global_hdr,
+        json={"policy_name": "novapay_ui.yaml", "policy_yaml": ui_yaml.replace("amount: 100", "amount: 1000")},
+    )
+    assert good_pol.status_code == 200
+    now_ok = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": api_key},
+        json={
+            "app_id": "nova_pay",
+            "user_id": "u_fin",
+            "tool_name": "approve_payout",
+            "args": {"invoice_id": "INV-1", "amount": 500},
+            "user_message": "Pay INV-1 $500",
+        },
+    )
+    assert now_ok.status_code == 200 and now_ok.json()["allowed"] is True
+
+    # Auto-connected bot without inspector login can receive one from Global Admin
+    client.post("/api/guard/connect", json={"app_id": "auto_bot", "app_name": "Auto Bot", "policy_name": "policy.yaml"})
+    assign = client.post(
+        "/api/tenants/auto_bot/inspectors",
+        headers=global_hdr,
+        json={"name": "Auto Sec", "email": "sec@autobot.example", "password": "autobot-password"},
+    )
+    assert assign.status_code == 200
+    la_auto = client.post("/api/tenants/auto_bot/login", json={"email": "sec@autobot.example", "password": "autobot-password", "use_cookie": False})
+    assert la_auto.status_code == 200
+
+    # NovaPay inspector login + override key + user CRUD + report + approval queue
+    la = client.post(
+        "/api/tenants/nova_pay/login",
+        json={"email": "sec@novapay.example", "password": "novapay-password-1", "use_cookie": False},
+    )
+    np_hdr = {"Authorization": f"Bearer {la.json()['token']}"}
+
+    assert client.post("/api/tenants/nova_pay/override-key", headers=np_hdr, json={"override_key": "NovaKey99!"}).status_code == 200
+    assert client.post("/api/tenants/nova_pay/override-key/verify", json={"override_key": "NovaKey99!"}).status_code == 200
+    assert client.post("/api/tenants/auto_bot/override-key/verify", json={"override_key": "NovaKey99!"}).status_code == 401
+
+    add_u = client.post(
+        "/api/tenants/nova_pay/users",
+        headers=np_hdr,
+        json={"user_id": "emp_42", "display_name": "Riya Patel", "email": "riya@nova.example", "dept": "Finance"},
+    )
+    assert add_u.status_code == 200
+    assert client.patch("/api/tenants/nova_pay/users/emp_42/policy", headers=np_hdr, json={"allow_protection_toggle": False}).status_code == 200
+    rep = client.get("/api/tenants/nova_pay/users/emp_42/report", headers=np_hdr)
+    assert rep.status_code == 200 and rep.json()["user"]["allow_protection_toggle"] is False
+    assert client.delete("/api/tenants/nova_pay/users/emp_42", headers=np_hdr).status_code == 200
+
+    # Per-tenant approval queue isolated from auto_bot
+    ap = client.post(
+        "/api/tenants/nova_pay/approvals",
+        headers=np_hdr,
+        json={
+            "title": "High-value payout INV-9",
+            "description": "Approve $2,500 payout",
+            "requested_by": "u_fin",
+            "request_type": "tool_execution",
+            "risk_level": "high",
+            "target_resource": "INV-9",
+        },
+    )
+    assert ap.status_code == 200
+    ap_id = ap.json()["id"]
+    auto_hdr = {"Authorization": f"Bearer {la_auto.json()['token']}"}
+    assert client.get("/api/tenants/nova_pay/approvals", headers=auto_hdr).status_code == 403
+    assert len(client.get("/api/tenants/auto_bot/approvals", headers=auto_hdr).json()["requests"]) == 0
+    rev = client.post(
+        f"/api/tenants/nova_pay/approvals/{ap_id}/review",
+        headers=np_hdr,
+        json={"decision": "approved", "comment": "Verified invoice"},
+    )
+    assert rev.status_code == 200 and rev.json()["status"] == "approved"

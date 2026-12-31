@@ -1317,8 +1317,8 @@
       <div class="brand">
         <div class="brand-mark">W</div>
         <div>
-          <h1>WardenAI Security Log Viewer</h1>
-          <p class="subtitle">Zero-Trust AI Gateway Telemetry &amp; Policy Verdict Audit</p>
+          <h1>WardenAI Global Admin</h1>
+          <p class="subtitle">Company Onboarding, Policy Management &amp; Per-Company Inspector Control Plane</p>
         </div>
       </div>
       <div class="inspector-bar-right">
@@ -1327,6 +1327,26 @@
       </div>
     </header>
 
+    <section class="users-panel" id="connected-apps-panel" aria-label="Connected External Chatbots">
+      <div class="panel-header">
+        <h2 class="panel-title">Connected Companies (Chatbots)</h2>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="panel-meta" id="connected-apps-count">0 connected</span>
+          <button type="button" class="add-user-btn" id="onboard-tenant-btn">+ Onboard Company</button>
+          <button type="button" class="clear-live-btn" id="connected-apps-refresh-btn">Refresh Apps</button>
+        </div>
+      </div>
+      <div id="connected-apps-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;">
+        <div class="clean-label">No companies connected yet. Click "+ Onboard Company" to register a company with a UI YAML policy and dedicated Security Inspector.</div>
+      </div>
+    </section>
+
+    <button type="button" class="raw-logs-toggle" id="legacy-global-toggle" aria-expanded="false" style="margin-top:12px;">
+      <span>Show Legacy Global / NovaTech Audit View</span>
+      <span class="meta">Collapsed — each company now uses its own isolated /inspector/&lt;company_id&gt;</span>
+    </button>
+
+    <div id="legacy-global-section" hidden>
     <section class="stats-grid" aria-label="Verdict Summary">
       <div class="stat-card active" data-decision-filter="" role="button" tabindex="0" title="Show all events">
         <div class="stat-label">Total Events</div>
@@ -1566,6 +1586,78 @@
       </aside>
     </div>
     </div>
+    </div>
+  </div>
+
+  <!-- Edit Company Policy Modal (UI-managed YAML saved in SQLite) -->
+  <div class="wv-modal-backdrop" id="edit-policy-modal" hidden>
+    <form class="wv-modal" id="edit-policy-form" style="max-width:680px;">
+      <div class="wv-modal-head">
+        <h3 id="ep-title">Edit Company Policy</h3>
+        <button type="button" class="wv-modal-close" id="ep-close" aria-label="Close">×</button>
+      </div>
+      <div class="wv-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="mail-field"><label for="ep-name">Policy Name</label><input id="ep-name" type="text" required /></div>
+        <div class="mail-field"><label for="ep-yaml">YAML Policy (stored directly in SQLite — no file edits needed)</label><textarea id="ep-yaml" rows="15" required style="font-family:var(--mono);font-size:12px;line-height:1.45;"></textarea></div>
+        <div id="ep-err" style="color:#fca5a5;font-size:12px;"></div>
+      </div>
+      <div class="wv-modal-foot">
+        <button type="button" class="warn-btn" id="ep-cancel">Cancel</button>
+        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Save Policy Live</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Assign Inspector Login Modal (for auto-connected companies) -->
+  <div class="wv-modal-backdrop" id="assign-inspector-modal" hidden>
+    <form class="wv-modal narrow" id="assign-inspector-form">
+      <div class="wv-modal-head">
+        <h3 id="ai-title">Assign Company Inspector Login</h3>
+        <button type="button" class="wv-modal-close" id="ai-close" aria-label="Close">×</button>
+      </div>
+      <div class="wv-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="mail-field"><label for="ai-name">Inspector Name</label><input id="ai-name" type="text" required placeholder="e.g. Support Security Lead" /></div>
+        <div class="mail-field"><label for="ai-email">Inspector Email</label><input id="ai-email" type="email" required placeholder="e.g. sec@company.com" /></div>
+        <div class="mail-field"><label for="ai-pw">Password (8+ chars)</label><input id="ai-pw" type="password" required minlength="8" /></div>
+        <div id="ai-err" style="color:#fca5a5;font-size:12px;"></div>
+      </div>
+      <div class="wv-modal-foot">
+        <button type="button" class="warn-btn" id="ai-cancel">Cancel</button>
+        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Create Inspector Login</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Onboard Company (Multi-Tenant Inspector) Modal -->
+  <div class="wv-modal-backdrop" id="onboard-tenant-modal" hidden>
+    <form class="wv-modal" id="onboard-tenant-form" style="max-width:680px;">
+      <div class="wv-modal-head">
+        <h3>Onboard New Company / Chatbot</h3>
+        <button type="button" class="wv-modal-close" id="onboard-tenant-close" aria-label="Close">×</button>
+      </div>
+      <div class="wv-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="mail-field"><label for="ot-id">Company / App ID</label><input id="ot-id" type="text" required placeholder="e.g. acme_support" /></div>
+          <div class="mail-field"><label for="ot-name">Company Name</label><input id="ot-name" type="text" required placeholder="e.g. Acme Support Bot" /></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <div class="mail-field"><label for="ot-template">Starter Policy Template</label><select id="ot-template"></select></div>
+          <div class="mail-field"><label for="ot-policy">Policy Name</label><input id="ot-policy" type="text" required value="custom_policy.yaml" /></div>
+        </div>
+        <div class="mail-field"><label for="ot-yaml">YAML Policy (editable right here — saved in SQLite)</label><textarea id="ot-yaml" rows="10" required style="font-family:var(--mono);font-size:12px;line-height:1.4;"></textarea></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
+          <div class="mail-field"><label for="ot-insp-name">Inspector Name</label><input id="ot-insp-name" type="text" required placeholder="Priya Sharma" /></div>
+          <div class="mail-field"><label for="ot-insp-email">Inspector Email</label><input id="ot-insp-email" type="email" required placeholder="priya@acme.com" /></div>
+          <div class="mail-field"><label for="ot-insp-pw">Password (8+ chars)</label><input id="ot-insp-pw" type="password" required minlength="8" /></div>
+        </div>
+        <div id="onboard-tenant-err" style="color:#fca5a5;font-size:12px;"></div>
+        <div id="onboard-tenant-result" hidden style="padding:10px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);font-size:12px;"></div>
+      </div>
+      <div class="wv-modal-foot">
+        <button type="button" class="warn-btn" id="onboard-tenant-cancel">Close</button>
+        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Create Company Inspector</button>
+      </div>
+    </form>
   </div>
 
   <!-- Approval Request Full Detail Modal -->
@@ -3053,7 +3145,7 @@
       filterLayer.addEventListener("change", fetchLogs);
       filterLimit.addEventListener("change", fetchLogs);
       refreshBtn.addEventListener("click", function () {
-        Promise.all([fetchLogs(), loadUsersFromServer(), loadApprovalsQueue()]);
+        Promise.all([fetchLogs(), loadUsersFromServer(), loadApprovalsQueue(), loadConnectedApps()]);
       });
 
       const clearLiveBtn = document.getElementById("clear-live-btn");
@@ -3167,7 +3259,7 @@
           if (allowed) {
             const hdrName = document.getElementById("insp-header-name");
             if (hdrName) hdrName.textContent = data.user.name;
-            await Promise.all([loadUsersFromServer(), loadConfigFromServer(), fetchLogs(), loadApprovalsQueue()]);
+            await Promise.all([loadUsersFromServer(), loadConfigFromServer(), fetchLogs(), loadApprovalsQueue(), loadConnectedApps()]);
           }
         } catch (e) {
           isInspectorUnlocked = false;
@@ -3787,6 +3879,287 @@
       const apprRefreshBtn = document.getElementById("approvals-refresh-btn");
       if (apprRefreshBtn) apprRefreshBtn.addEventListener("click", loadApprovalsQueue);
 
+      // Connected External Chatbots panel (wired to /api/guard/apps)
+      async function loadConnectedApps() {
+        const listEl = document.getElementById("connected-apps-list");
+        const countEl = document.getElementById("connected-apps-count");
+        if (!listEl) return;
+        try {
+          const res = await apiFetch("/api/guard/apps");
+          if (!res.ok) return;
+          const data = await res.json();
+          const apps = Array.isArray(data.apps) ? data.apps : [];
+          const liveCount = apps.filter(function (a) { return a.status === "connected"; }).length;
+          if (countEl) countEl.textContent = String(liveCount) + " connected · " + String(apps.length) + " total";
+          listEl.replaceChildren();
+          if (!apps.length) {
+            const empty = document.createElement("div");
+            empty.className = "clean-label";
+            empty.textContent = "No external chatbots connected yet. Point any chatbot to POST /api/guard/tool or POST /api/guard/connect.";
+            listEl.appendChild(empty);
+            return;
+          }
+          apps.forEach(function (a) {
+            const isLive = a.status === "connected";
+            const card = document.createElement("div");
+            card.className = "report-event " + (isLive ? "allow" : "block");
+            card.style.display = "flex";
+            card.style.flexDirection = "column";
+            card.style.gap = "6px";
+
+            const head = document.createElement("div");
+            head.className = "report-event-head";
+            head.style.flexWrap = "wrap";
+            head.style.gap = "8px";
+
+            const titleWrap = document.createElement("div");
+            titleWrap.style.display = "flex";
+            titleWrap.style.alignItems = "center";
+            titleWrap.style.flexWrap = "wrap";
+            titleWrap.style.gap = "8px";
+
+            const nameEl = document.createElement("strong");
+            nameEl.textContent = (a.app_name || a.app_id) + " (" + a.app_id + ")";
+            titleWrap.appendChild(nameEl);
+
+            const polBadge = document.createElement("span");
+            polBadge.className = "badge";
+            polBadge.style.background = "rgba(59,130,246,0.14)";
+            polBadge.style.color = "#93c5fd";
+            polBadge.style.border = "1px solid rgba(59,130,246,0.35)";
+            polBadge.textContent = "POLICY: " + String(a.policy_name || "policy.yaml") + " (" + String(a.policy_source || "file").toUpperCase() + ")";
+            titleWrap.appendChild(polBadge);
+
+            const stBadge = document.createElement("span");
+            stBadge.className = "badge badge-" + (isLive ? "allow" : "block");
+            stBadge.textContent = isLive ? "CONNECTED" : "DISCONNECTED";
+
+            const editPolBtn = document.createElement("button");
+            editPolBtn.type = "button";
+            editPolBtn.className = "clear-live-btn";
+            editPolBtn.textContent = "Edit Policy";
+            editPolBtn.addEventListener("click", function () { openEditPolicyModal(a); });
+
+            const assignBtn = document.createElement("button");
+            assignBtn.type = "button";
+            assignBtn.className = "clear-live-btn";
+            assignBtn.textContent = (a.inspector_count || 0) > 0 ? "+ Add Inspector" : "Assign Inspector";
+            assignBtn.addEventListener("click", function () { openAssignInspectorModal(a); });
+
+            const openLink = document.createElement("a");
+            openLink.href = a.inspector_url || ("/inspector/" + encodeURIComponent(a.app_id));
+            openLink.target = "_blank";
+            openLink.rel = "noopener";
+            openLink.className = "clear-live-btn";
+            openLink.style.textDecoration = "none";
+            openLink.textContent = "Open Inspector →";
+
+            const rightHead = document.createElement("div");
+            rightHead.style.display = "flex";
+            rightHead.style.alignItems = "center";
+            rightHead.style.flexWrap = "wrap";
+            rightHead.style.gap = "6px";
+            rightHead.appendChild(editPolBtn);
+            rightHead.appendChild(assignBtn);
+            rightHead.appendChild(openLink);
+            rightHead.appendChild(stBadge);
+
+            head.appendChild(titleWrap);
+            head.appendChild(rightHead);
+            card.appendChild(head);
+
+            const meta = document.createElement("div");
+            meta.style.fontSize = "12px";
+            meta.style.color = "var(--text-secondary)";
+            const lastSeen = a.last_seen ? String(a.last_seen).replace("T", " ").slice(0, 19) + " UTC" : "—";
+            const inspTxt = (a.inspector_count || 0) > 0 ? (String(a.inspector_count) + " inspector(s)") : "No inspector login yet";
+            meta.textContent =
+              "Calls: " + String(a.total_calls || 0) +
+              " · Flagged: " + String(a.flagged_calls || 0) +
+              " · Blocked: " + String(a.blocked_calls || 0) +
+              " · " + inspTxt +
+              " · Last seen: " + lastSeen;
+            card.appendChild(meta);
+            listEl.appendChild(card);
+          });
+        } catch (e) {}
+      }
+      const appsRefreshBtn = document.getElementById("connected-apps-refresh-btn");
+      if (appsRefreshBtn) appsRefreshBtn.addEventListener("click", loadConnectedApps);
+
+      const legacyToggle = document.getElementById("legacy-global-toggle");
+      const legacySection = document.getElementById("legacy-global-section");
+      if (legacyToggle && legacySection) {
+        legacyToggle.addEventListener("click", function () {
+          legacySection.hidden = !legacySection.hidden;
+          legacyToggle.setAttribute("aria-expanded", String(!legacySection.hidden));
+        });
+      }
+
+      // Starter policy templates + Onboard Company modal wiring
+      let policyTemplates = [];
+      async function ensureTemplatesLoaded() {
+        const sel = document.getElementById("ot-template");
+        if (!sel || policyTemplates.length) return;
+        try {
+          const r = await apiFetch("/api/tenants/templates");
+          if (!r.ok) return;
+          policyTemplates = (await r.json()).templates || [];
+          sel.replaceChildren();
+          policyTemplates.forEach(function (t, i) {
+            const opt = document.createElement("option");
+            opt.value = String(i);
+            opt.textContent = t.label;
+            sel.appendChild(opt);
+          });
+          if (policyTemplates[0]) {
+            document.getElementById("ot-policy").value = policyTemplates[0].id;
+            document.getElementById("ot-yaml").value = policyTemplates[0].yaml;
+          }
+        } catch (e) {}
+      }
+      const otTplSel = document.getElementById("ot-template");
+      if (otTplSel) otTplSel.addEventListener("change", function () {
+        const t = policyTemplates[Number(otTplSel.value)];
+        if (t) {
+          document.getElementById("ot-policy").value = t.id;
+          document.getElementById("ot-yaml").value = t.yaml;
+        }
+      });
+
+      const otModal = document.getElementById("onboard-tenant-modal");
+      const otOpen = document.getElementById("onboard-tenant-btn");
+      const otClose = document.getElementById("onboard-tenant-close");
+      const otCancel = document.getElementById("onboard-tenant-cancel");
+      const otForm = document.getElementById("onboard-tenant-form");
+      function closeOtModal() { if (otModal) otModal.hidden = true; }
+      if (otOpen) otOpen.addEventListener("click", async function () {
+        document.getElementById("onboard-tenant-err").textContent = "";
+        const resEl = document.getElementById("onboard-tenant-result");
+        if (resEl) { resEl.hidden = true; resEl.replaceChildren(); }
+        await ensureTemplatesLoaded();
+        if (otModal) otModal.hidden = false;
+      });
+      if (otClose) otClose.addEventListener("click", closeOtModal);
+      if (otCancel) otCancel.addEventListener("click", closeOtModal);
+      if (otForm) otForm.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        const errEl = document.getElementById("onboard-tenant-err");
+        const resEl = document.getElementById("onboard-tenant-result");
+        errEl.textContent = "";
+        resEl.hidden = true;
+        resEl.replaceChildren();
+        const body = {
+          tenant_id: document.getElementById("ot-id").value.trim(),
+          name: document.getElementById("ot-name").value.trim(),
+          policy_name: document.getElementById("ot-policy").value.trim() || "custom_policy.yaml",
+          policy_yaml: document.getElementById("ot-yaml").value,
+          inspector_name: document.getElementById("ot-insp-name").value.trim(),
+          inspector_email: document.getElementById("ot-insp-email").value.trim(),
+          inspector_password: document.getElementById("ot-insp-pw").value,
+          generate_api_key: true
+        };
+        const r = await apiFetch("/api/tenants", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const d = await r.json().catch(function () { return {}; });
+        if (!r.ok) { errEl.textContent = d.detail || "Could not onboard company."; return; }
+        const line1 = document.createElement("div");
+        line1.textContent = "Created! API Key (shown once): " + (d.api_key || "none");
+        line1.style.fontWeight = "600";
+        line1.style.wordBreak = "break-all";
+        const link = document.createElement("a");
+        link.href = d.tenant.inspector_url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.style.color = "#93c5fd";
+        link.textContent = "Open " + d.tenant.name + " Inspector (" + d.tenant.inspector_url + ") →";
+        resEl.appendChild(line1);
+        resEl.appendChild(link);
+        resEl.hidden = false;
+        showToast("Onboarded company: " + d.tenant.name);
+        loadConnectedApps();
+      });
+
+      // Edit Policy modal wiring
+      let activeEditTenantId = null;
+      const epModal = document.getElementById("edit-policy-modal");
+      const epForm = document.getElementById("edit-policy-form");
+      async function openEditPolicyModal(app) {
+        activeEditTenantId = app.app_id;
+        document.getElementById("ep-title").textContent = "Edit Policy — " + (app.app_name || app.app_id);
+        document.getElementById("ep-err").textContent = "";
+        document.getElementById("ep-name").value = app.policy_name || "custom_policy.yaml";
+        document.getElementById("ep-yaml").value = "Loading...";
+        epModal.hidden = false;
+        const r = await apiFetch("/api/tenants/" + encodeURIComponent(app.app_id) + "/policy");
+        if (r.ok) {
+          const d = await r.json();
+          document.getElementById("ep-name").value = d.policy_name || app.policy_name || "custom_policy.yaml";
+          document.getElementById("ep-yaml").value = d.yaml || "";
+        } else {
+          document.getElementById("ep-yaml").value = "";
+          document.getElementById("ep-err").textContent = "Could not load current policy.";
+        }
+      }
+      document.getElementById("ep-close").addEventListener("click", function () { epModal.hidden = true; });
+      document.getElementById("ep-cancel").addEventListener("click", function () { epModal.hidden = true; });
+      epForm.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        if (!activeEditTenantId) return;
+        const errEl = document.getElementById("ep-err");
+        errEl.textContent = "";
+        const r = await apiFetch("/api/tenants/" + encodeURIComponent(activeEditTenantId) + "/policy", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            policy_name: document.getElementById("ep-name").value.trim(),
+            policy_yaml: document.getElementById("ep-yaml").value
+          })
+        });
+        const d = await r.json().catch(function () { return {}; });
+        if (!r.ok) { errEl.textContent = d.detail || "Could not save policy."; return; }
+        epModal.hidden = true;
+        showToast("Policy saved live for " + activeEditTenantId);
+        loadConnectedApps();
+      });
+
+      // Assign Inspector Login modal wiring
+      let activeAssignTenantId = null;
+      const aiModal = document.getElementById("assign-inspector-modal");
+      const aiForm = document.getElementById("assign-inspector-form");
+      function openAssignInspectorModal(app) {
+        activeAssignTenantId = app.app_id;
+        document.getElementById("ai-title").textContent = "Assign Inspector — " + (app.app_name || app.app_id);
+        document.getElementById("ai-err").textContent = "";
+        aiForm.reset();
+        aiModal.hidden = false;
+      }
+      document.getElementById("ai-close").addEventListener("click", function () { aiModal.hidden = true; });
+      document.getElementById("ai-cancel").addEventListener("click", function () { aiModal.hidden = true; });
+      aiForm.addEventListener("submit", async function (ev) {
+        ev.preventDefault();
+        if (!activeAssignTenantId) return;
+        const errEl = document.getElementById("ai-err");
+        errEl.textContent = "";
+        const r = await apiFetch("/api/tenants/" + encodeURIComponent(activeAssignTenantId) + "/inspectors", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: document.getElementById("ai-name").value.trim(),
+            email: document.getElementById("ai-email").value.trim(),
+            password: document.getElementById("ai-pw").value
+          })
+        });
+        const d = await r.json().catch(function () { return {}; });
+        if (!r.ok) { errEl.textContent = d.detail || "Could not assign inspector."; return; }
+        aiModal.hidden = true;
+        showToast("Inspector login created for " + activeAssignTenantId + "!");
+        loadConnectedApps();
+      });
+
       checkInspectorAuth();
       renderUsersTable([]);
 
@@ -3795,13 +4168,13 @@
         if (!isInspectorUnlocked || document.hidden) return;
         const active = document.activeElement;
         if (active && (active.tagName === "INPUT" || active.tagName === "TEXTAREA" || active.tagName === "SELECT")) return;
-        const anyModalOpen = ["approval-detail-modal", "user-report-modal", "warn-mail-modal", "add-user-modal", "confirm-remove-modal"]
+        const anyModalOpen = ["approval-detail-modal", "user-report-modal", "warn-mail-modal", "add-user-modal", "confirm-remove-modal", "onboard-tenant-modal", "edit-policy-modal", "assign-inspector-modal"]
           .some(function (id) {
             const el = document.getElementById(id);
             return el && !el.hidden;
           });
         if (anyModalOpen) return;
-        Promise.all([fetchLogs(), loadUsersFromServer(), loadApprovalsQueue()]);
+        Promise.all([fetchLogs(), loadUsersFromServer(), loadApprovalsQueue(), loadConnectedApps()]);
       }, 8000);
     })();
   </script>

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import posixpath
 import re
 import unicodedata
@@ -172,13 +173,16 @@ def _extract_trusted_urls(user_message: str) -> set[str]:
     return trusted - negated_urls
 
 
-def _check_email_urls(
+def _check_urls_in_args(
     args: dict[str, Any],
     user_message: str,
     internal_domains: set[str],
+    arg_names: tuple[str, ...] | list[str],
+    *,
+    trust_user_urls: bool = True,
 ) -> Verdict | None:
-    trusted_urls = _extract_trusted_urls(user_message)
-    for arg_name in _EMAIL_URL_ARGS:
+    trusted_urls = _extract_trusted_urls(user_message) if trust_user_urls else set()
+    for arg_name in arg_names:
         if arg_name not in args or args[arg_name] is None:
             continue
         raw_text = str(args[arg_name])
@@ -204,6 +208,68 @@ def _check_email_urls(
                 score=1.0,
                 span=raw_url,
             )
+    return None
+
+
+def _check_email_urls(
+    args: dict[str, Any],
+    user_message: str,
+    internal_domains: set[str],
+) -> Verdict | None:
+    return _check_urls_in_args(args, user_message, internal_domains, _EMAIL_URL_ARGS)
+
+
+def _resolve_aliases(
+    positive_clauses: list[str],
+    negated_clauses: list[str],
+    aliases_cfg: dict[str, Any],
+) -> tuple[set[str], set[str]]:
+    """Resolve explicit alias phrases in trusted user clauses, excluding negated clauses.
+
+    Uses boundary checks that avoid matching inside email addresses, domains, or identifiers
+    (e.g., 'notmanager@company.com' or 'manager@evil.com' never activate 'manager').
+    """
+    pos_tokens: set[str] = set()
+    neg_tokens: set[str] = set()
+    if not isinstance(aliases_cfg, dict) or not aliases_cfg:
+        return pos_tokens, neg_tokens
+
+    pos_text = "\n".join(positive_clauses).lower()
+    neg_text = "\n".join(negated_clauses).lower()
+    for raw_alias, raw_target in aliases_cfg.items():
+        alias = str(raw_alias).strip().lower()
+        if not alias:
+            continue
+        pattern = re.compile(
+            r"(?<![a-z0-9_@.-])" + re.escape(alias) + r"(?![a-z0-9_@.-])",
+            re.IGNORECASE,
+        )
+        targets = raw_target if isinstance(raw_target, list) else [raw_target]
+        norm_targets = {str(t).strip().lower() for t in targets if str(t).strip()}
+        if not norm_targets:
+            continue
+        if pos_text and pattern.search(pos_text):
+            pos_tokens.update(norm_targets)
+        if neg_text and pattern.search(neg_text):
+            neg_tokens.update(norm_targets)
+    return pos_tokens - neg_tokens, neg_tokens
+
+
+def _parse_finite_number(raw: Any) -> float | None:
+    if isinstance(raw, bool):
+        return None
+    if isinstance(raw, (int, float)):
+        val = float(raw)
+        return val if math.isfinite(val) else None
+    if isinstance(raw, str):
+        s = raw.strip()
+        if not s:
+            return None
+        try:
+            val = float(s)
+        except ValueError:
+            return None
+        return val if math.isfinite(val) else None
     return None
 
 
@@ -327,6 +393,15 @@ def evaluate_tool_call(
         norm_allowed = _normalize_path(str(allowed_path))
         if norm_allowed:
             trusted_tokens.add(norm_allowed)
+    merged_aliases: dict[str, Any] = {}
+    if isinstance(policy.get("aliases"), dict):
+        merged_aliases.update(policy["aliases"])
+    if isinstance(tool_cfg.get("aliases"), dict):
+        merged_aliases.update(tool_cfg["aliases"])
+    if merged_aliases:
+        alias_pos, alias_neg = _resolve_aliases(positive_clauses, negated_clauses, merged_aliases)
+        trusted_tokens.update(alias_pos)
+        negated_tokens.update(alias_neg)
     trusted_tokens -= negated_tokens
 
     untrusted_tokens: set[str] = set()
@@ -415,6 +490,41 @@ def evaluate_tool_call(
                 False,
             )
 
+    # Check provenance for optional arguments only when supplied.
+    for arg_name in tool_cfg.get("optional_provenance_args", []) or []:
+        if arg_name not in args or args[arg_name] is None:
+            continue
+        raw_val = args[arg_name]
+        if not isinstance(raw_val, str) or not raw_val.strip():
+            continue
+        norm_val = _normalize_value(raw_val, arg_name=arg_name)
+        if norm_val not in trusted_tokens:
+            if norm_val in negated_tokens:
+                reason = (
+                    f"Provenance: '{arg_name}' value '{raw_val}' "
+                    "appeared in a negated clause"
+                )
+            elif norm_val in untrusted_tokens:
+                reason = (
+                    f"Provenance: '{arg_name}' value '{raw_val}' "
+                    "appears only in untrusted content"
+                )
+            else:
+                reason = (
+                    f"Provenance: '{arg_name}' value '{raw_val}' "
+                    "is not in trusted context"
+                )
+            return (
+                Verdict(
+                    decision="block",
+                    layer="tool_guard",
+                    reason=reason,
+                    score=1.0,
+                    span=raw_val,
+                ),
+                False,
+            )
+
     # Also enforce path traversal block on any path arg even if not in provenance_args.
     for arg_name in _PATH_ARG_NAMES:
         if arg_name in args and args[arg_name] is not None:
@@ -432,13 +542,92 @@ def evaluate_tool_call(
                     False,
                 )
 
+    # Declarative enum allowlist (allowed_values: {arg: [v1, v2, ...]})
+    allowed_values_cfg = tool_cfg.get("allowed_values")
+    if isinstance(allowed_values_cfg, dict):
+        for arg_name, allowed_list in allowed_values_cfg.items():
+            if arg_name not in args or args[arg_name] is None:
+                continue
+            if not isinstance(allowed_list, list):
+                continue
+            raw_val = args[arg_name]
+            norm_allowed = {
+                str(v).strip().lower() if isinstance(v, str) else v
+                for v in allowed_list
+            }
+            cmp_val = raw_val.strip().lower() if isinstance(raw_val, str) else raw_val
+            if cmp_val not in norm_allowed:
+                return (
+                    Verdict(
+                        decision="block",
+                        layer="tool_guard",
+                        reason=f"Policy: value '{raw_val}' is not allowed for '{arg_name}'",
+                        score=1.0,
+                        span=str(raw_val),
+                    ),
+                    False,
+                )
+
+    # Declarative numeric bounds (min_numeric / max_numeric: {arg: limit})
+    min_numeric_cfg = tool_cfg.get("min_numeric")
+    max_numeric_cfg = tool_cfg.get("max_numeric")
+    if isinstance(min_numeric_cfg, dict) or isinstance(max_numeric_cfg, dict):
+        bound_args: set[str] = set()
+        if isinstance(min_numeric_cfg, dict):
+            bound_args.update(min_numeric_cfg.keys())
+        if isinstance(max_numeric_cfg, dict):
+            bound_args.update(max_numeric_cfg.keys())
+        for arg_name in sorted(bound_args):
+            if arg_name not in args or args[arg_name] is None:
+                continue
+            raw_val = args[arg_name]
+            num_val = _parse_finite_number(raw_val)
+            if num_val is None:
+                return (
+                    Verdict(
+                        decision="block",
+                        layer="tool_guard",
+                        reason=f"Policy: argument '{arg_name}' must be a finite number",
+                        score=1.0,
+                        span=str(raw_val),
+                    ),
+                    False,
+                )
+            if isinstance(min_numeric_cfg, dict) and arg_name in min_numeric_cfg:
+                min_lim = _parse_finite_number(min_numeric_cfg[arg_name])
+                if min_lim is not None and num_val < min_lim:
+                    return (
+                        Verdict(
+                            decision="block",
+                            layer="tool_guard",
+                            reason=f"Policy: '{arg_name}' ({num_val:g}) is below minimum {min_lim:g}",
+                            score=1.0,
+                            span=str(raw_val),
+                        ),
+                        False,
+                    )
+            if isinstance(max_numeric_cfg, dict) and arg_name in max_numeric_cfg:
+                max_lim = _parse_finite_number(max_numeric_cfg[arg_name])
+                if max_lim is not None and num_val > max_lim:
+                    return (
+                        Verdict(
+                            decision="block",
+                            layer="tool_guard",
+                            reason=f"Policy: '{arg_name}' ({num_val:g}) exceeds limit {max_lim:g}",
+                            score=1.0,
+                            span=str(raw_val),
+                        ),
+                        False,
+                    )
+
     # Policy checks (run even when provenance passes).
     # Defer external-domain block so restricted files, secrets, DLP, URLs, and
     # all other RBAC checks still run before deciding if approval is eligible.
     external_domain_verdict: Verdict | None = None
+    domain_arg = str(tool_cfg.get("external_domain_arg") or "to")
     if "allow_external_domains" in tool_cfg and not tool_cfg.get("allow_external_domains", True):
-        if "to" in args and args["to"] is not None:
-            raw_to = str(args["to"])
+        if domain_arg in args and args[domain_arg] is not None:
+            raw_to = str(args[domain_arg])
             norm_to = raw_to.strip().lower()
             if norm_to.count("@") != 1:
                 return (
@@ -516,49 +705,73 @@ def evaluate_tool_call(
                     False,
                 )
 
-    # External URL check on outgoing email subject and body.
-    if tool_name == "send_email":
+    # Declarative external URL scan (defaults to subject/body for send_email)
+    url_args = tool_cfg.get("scan_args_for_urls")
+    if url_args is None and tool_name == "send_email":
+        url_args = _EMAIL_URL_ARGS
+    if url_args:
         internal_domains = {
             str(d).strip().lower()
             for d in (policy.get("internal_domains", []) or [])
             if str(d).strip()
         }
-        url_verdict = _check_email_urls(
+        url_verdict = _check_urls_in_args(
             args=args,
             user_message=user_msg if isinstance(user_msg, str) else "",
             internal_domains=internal_domains,
+            arg_names=tuple(str(a) for a in url_args),
+            trust_user_urls=bool(tool_cfg.get("allow_external_urls", True)),
         )
         if url_verdict is not None:
             return url_verdict, False
 
+    # Declarative DLP PII scan (and existing send_email external-domain PII gate)
+    pii_args = tool_cfg.get("scan_args_for_pii")
+    if pii_args:
+        for arg_name in pii_args:
+            if arg_name in args and args[arg_name] is not None:
+                pii_matches = scan_pii(str(args[arg_name]))
+                if pii_matches:
+                    kinds = ", ".join(sorted({m.kind for m in pii_matches}))
+                    return (
+                        Verdict(
+                            decision="block",
+                            layer="tool_guard",
+                            reason=f"Policy: DLP detected PII ({kinds}) in '{arg_name}'",
+                            score=1.0,
+                            span=arg_name,
+                        ),
+                        False,
+                    )
+
+    if tool_name == "send_email" and external_domain_verdict is not None:
         # For external email candidates, also require DLP PII scan to pass.
-        if external_domain_verdict is not None:
-            for arg_name in _EMAIL_URL_ARGS:
-                if arg_name in args and args[arg_name] is not None:
-                    if not isinstance(args[arg_name], str):
-                        return (
-                            Verdict(
-                                decision="block",
-                                layer="tool_guard",
-                                reason=f"Policy: email '{arg_name}' must be a string",
-                                score=1.0,
-                                span=arg_name,
-                            ),
-                            False,
-                        )
-                    pii_matches = scan_pii(args[arg_name])
-                    if pii_matches:
-                        kinds = ", ".join(sorted({m.kind for m in pii_matches}))
-                        return (
-                            Verdict(
-                                decision="block",
-                                layer="tool_guard",
-                                reason=f"Policy: DLP detected PII ({kinds}) in '{arg_name}'",
-                                score=1.0,
-                                span=arg_name,
-                            ),
-                            False,
-                        )
+        for arg_name in _EMAIL_URL_ARGS:
+            if arg_name in args and args[arg_name] is not None:
+                if not isinstance(args[arg_name], str):
+                    return (
+                        Verdict(
+                            decision="block",
+                            layer="tool_guard",
+                            reason=f"Policy: email '{arg_name}' must be a string",
+                            score=1.0,
+                            span=arg_name,
+                        ),
+                        False,
+                    )
+                pii_matches = scan_pii(args[arg_name])
+                if pii_matches:
+                    kinds = ", ".join(sorted({m.kind for m in pii_matches}))
+                    return (
+                        Verdict(
+                            decision="block",
+                            layer="tool_guard",
+                            reason=f"Policy: DLP detected PII ({kinds}) in '{arg_name}'",
+                            score=1.0,
+                            span=arg_name,
+                        ),
+                        False,
+                    )
 
     if rbac_active:
         assert identity is not None and rbac_policy is not None

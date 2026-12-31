@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>WardenAI — Company Security Inspector</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #12161f;
+      --card-2: #171c27;
+      --border: rgba(255,255,255,0.09);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #f59e0b;
+      --allow: #10b981;
+      --flag: #f59e0b;
+      --block: #ef4444;
+      --blue: #60a5fa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top right, rgba(245,158,11,0.08), transparent 42%), var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1260px; margin: 0 auto; padding: 20px 20px 64px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 12px; margin-bottom: 18px;
+      padding: 14px 18px; border: 1px solid var(--border);
+      background: rgba(18,22,31,0.9); border-radius: 14px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #0b0d12; font-weight: 800; font-size: 18px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .brand h1 { margin: 0; font-size: 17px; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .hdr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      cursor: pointer; border-radius: 8px; padding: 7px 12px;
+      font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border); background: var(--card-2); color: var(--text);
+    }
+    .btn:hover { border-color: rgba(255,255,255,0.24); }
+    .btn.primary { background: var(--accent); color: #0b0d12; border-color: var(--accent); }
+    .btn.danger { background: rgba(239,68,68,0.14); color: #fca5a5; border-color: rgba(239,68,68,0.35); }
+    .btn.ok { background: rgba(16,185,129,0.14); color: #6ee7b7; border-color: rgba(16,185,129,0.35); }
+    .btn.pill { border-radius: 999px; padding: 5px 12px; font-size: 11.5px; }
+    .btn.pill.active { background: rgba(245,158,11,0.16); color: #fcd34d; border-color: var(--accent); }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+      letter-spacing: 0.03em; text-transform: uppercase;
+      border: 1px solid transparent;
+    }
+    .badge.allow { color: #6ee7b7; background: rgba(16,185,129,0.14); border-color: rgba(16,185,129,0.35); }
+    .badge.flag { color: #fcd34d; background: rgba(245,158,11,0.14); border-color: rgba(245,158,11,0.35); }
+    .badge.block { color: #fca5a5; background: rgba(239,68,68,0.14); border-color: rgba(239,68,68,0.35); }
+    .badge.info { color: #93c5fd; background: rgba(59,130,246,0.14); border-color: rgba(59,130,246,0.35); }
+
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .kpi {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px 16px; cursor: pointer; transition: border-color .15s;
+    }
+    .kpi:hover, .kpi.active { border-color: var(--accent); }
+    .kpi .lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi .val { font-size: 28px; font-weight: 700; margin-top: 6px; }
+
+    .analytics-row { display: grid; grid-template-columns: 360px 1fr; gap: 14px; margin-bottom: 14px; }
+    @media (max-width: 900px) { .analytics-row { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      margin-bottom: 14px; overflow: hidden;
+    }
+    .panel-head {
+      padding: 12px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .panel-head h2 { margin: 0; font-size: 14px; }
+    .panel-body { padding: 14px 16px; }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    .donut-wrap { display: flex; align-items: center; gap: 20px; }
+    .donut-legend { display: flex; flex-direction: column; gap: 8px; flex: 1; font-size: 12.5px; }
+    .leg-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+    .split-bar { height: 7px; border-radius: 99px; overflow: hidden; display: flex; background: rgba(255,255,255,0.06); margin-top: 12px; }
+
+    .bars { display: flex; flex-direction: column; gap: 7px; }
+    .bar-row {
+      display: grid; grid-template-columns: 125px 1fr 80px; align-items: center;
+      gap: 10px; font-size: 12px; cursor: pointer; padding: 2px 4px; border-radius: 6px;
+    }
+    .bar-row:hover { background: rgba(255,255,255,0.04); }
+    .bar-track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.06); overflow: hidden; display: flex; }
+    .bar-flag { background: var(--flag); height: 100%; }
+    .bar-block { background: var(--block); height: 100%; }
+
+    .override-bar {
+      display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+      padding: 12px 16px; background: rgba(245,158,11,0.05); border: 1px solid rgba(245,158,11,0.22);
+      border-radius: 12px; margin-bottom: 14px;
+    }
+
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    .users-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+    .user-card {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 14px; display: flex; flex-direction: column; gap: 10px; cursor: pointer;
+      transition: border-color .15s;
+    }
+    .user-card:hover { border-color: rgba(245,158,11,0.45); }
+    .user-card.high { border-color: rgba(239,68,68,0.45); }
+    .user-card.med { border-color: rgba(245,158,11,0.4); }
+    .user-card.denied { border-color: rgba(239,68,68,0.75); opacity: 0.9; }
+    .mini-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; font-size: 10.5px; color: var(--muted); }
+    .mini-box {
+      background: rgba(0,0,0,0.28); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 8px; text-align: center;
+    }
+    .mini-box strong { display: block; font-size: 14px; margin-top: 2px; }
+
+    .appr-card {
+      background: var(--card-2); border: 1px solid var(--border); border-left: 3px solid var(--flag);
+      border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; cursor: pointer;
+    }
+    .appr-card.approved { border-left-color: var(--allow); }
+    .appr-card.rejected { border-left-color: var(--block); }
+    .appr-meta {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px 12px;
+      font-size: 11.5px; padding: 8px 10px; border-radius: 8px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .mono { font-family: var(--mono); font-size: 11.5px; }
+
+    .login-backdrop, .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(7,9,13,0.88);
+      display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 60;
+    }
+    .login-card, .modal {
+      width: 100%; max-width: 460px; max-height: 88vh; overflow-y: auto;
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    }
+    .login-card { padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+    .modal.wide { max-width: 720px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    input, textarea, select {
+      background: rgba(0,0,0,0.34); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; font-size: 13px; font-family: inherit;
+    }
+    .raw-toggle {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 16px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-weight: 600; font-size: 13px;
+      cursor: pointer; margin-bottom: 10px;
+    }
+    .err { color: #fca5a5; font-size: 12px; min-height: 15px; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; background: #1f2937;
+      border: 1px solid var(--accent); color: var(--text); padding: 10px 14px;
+      border-radius: 10px; font-size: 12.5px; z-index: 90;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- Login Gate -->
+  <div class="login-backdrop" id="login-gate">
+    <form class="login-card" id="login-form">
+      <div class="brand">
+        <div class="logo">W</div>
+        <div>
+          <h1 id="login-title">Company Security Inspector</h1>
+          <p id="login-subtitle">Isolated tenant console</p>
+        </div>
+      </div>
+      <div class="field">
+        <label for="login-email">Inspector Email</label>
+        <input id="login-email" type="email" required autocomplete="username" placeholder="inspector@company.com" />
+      </div>
+      <div class="field">
+        <label for="login-password">Password</label>
+        <input id="login-password" type="password" required autocomplete="current-password" />
+      </div>
+      <div class="err" id="login-error"></div>
+      <button type="submit" class="btn primary" style="padding:10px 14px;">Sign In to Inspector</button>
+    </form>
+  </div>
+
+  <!-- Add User Modal -->
+  <div class="modal-backdrop" id="add-user-modal" hidden>
+    <form class="modal" id="add-user-form">
+      <div class="panel-head">
+        <h2>Add Company User</h2>
+        <button type="button" class="btn" id="add-user-close">Cancel</button>
+      </div>
+      <div class="panel-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="field"><label for="au-id">User ID (sent by chatbot)</label><input id="au-id" type="text" required placeholder="e.g. user_2 or bob@acme.com" /></div>
+        <div class="field"><label for="au-name">Display Name</label><input id="au-name" type="text" required placeholder="e.g. Bob Rao" /></div>
+        <div class="field"><label for="au-email">Email</label><input id="au-email" type="email" placeholder="e.g. bob@acme.com" /></div>
+        <div class="field"><label for="au-dept">Department</label><input id="au-dept" type="text" value="General" /></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);">
+          <input id="au-toggle" type="checkbox" checked /> Allow user to request protection toggle (with override key)
+        </label>
+        <div class="err" id="au-err"></div>
+        <button type="submit" class="btn primary">Create User</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Full User Report Modal -->
+  <div class="modal-backdrop" id="report-modal" hidden>
+    <div class="modal wide">
+      <div class="panel-head">
+        <h2 id="report-title">User Report</h2>
+        <button type="button" class="btn" id="report-close">Close</button>
+      </div>
+      <div class="panel-body" id="report-body" style="display:flex;flex-direction:column;gap:12px;"></div>
+    </div>
+  </div>
+
+  <!-- Approval Full Detail Modal -->
+  <div class="modal-backdrop" id="appr-modal" hidden>
+    <div class="modal wide">
+      <div class="panel-head">
+        <h2 id="appr-modal-title">Approval Request Details</h2>
+        <button type="button" class="btn" id="appr-modal-close">Close</button>
+      </div>
+      <div class="panel-body" id="appr-modal-body" style="display:flex;flex-direction:column;gap:12px;"></div>
+      <div class="panel-head" style="border-top:1px solid var(--border);border-bottom:none;">
+        <div id="appr-modal-actions" style="display:flex;gap:8px;flex-wrap:wrap;flex:1;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Policy Viewer Modal -->
+  <div class="modal-backdrop" id="policy-modal" hidden>
+    <div class="modal wide">
+      <div class="panel-head">
+        <h2 id="policy-modal-title">Active YAML Policy</h2>
+        <button type="button" class="btn" id="policy-close-btn">Close</button>
+      </div>
+      <div class="panel-body">
+        <pre class="mono" id="policy-yaml-content" style="margin:0;white-space:pre-wrap;color:#e5e7eb;"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- API Key Rotation Modal -->
+  <div class="modal-backdrop" id="key-modal" hidden>
+    <div class="modal">
+      <div class="panel-head">
+        <h2>New Tenant API Key (Shown Once)</h2>
+        <button type="button" class="btn" id="key-close-btn">Close</button>
+      </div>
+      <div class="panel-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="muted">Pass this key in <span class="mono">X-Warden-API-Key</span> from this company's chatbot. Only the hash is stored in SQLite.</div>
+        <pre class="mono" id="new-key-value" style="margin:0;padding:10px;border-radius:8px;background:rgba(0,0,0,0.45);border:1px solid var(--border);word-break:break-all;color:#fcd34d;"></pre>
+      </div>
+    </div>
+  </div>
+
+  <!-- Warning Modal -->
+  <div class="modal-backdrop" id="warn-modal" hidden>
+    <form class="modal" id="warn-form">
+      <div class="panel-head">
+        <h2>Send Security Warning (Simulated)</h2>
+        <button type="button" class="btn" id="warn-close-btn">Cancel</button>
+      </div>
+      <div class="panel-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="field"><label for="warn-to">Recipient Email</label><input id="warn-to" type="email" required /></div>
+        <div class="field"><label for="warn-subject">Subject</label><input id="warn-subject" type="text" required /></div>
+        <div class="field"><label for="warn-body">Message</label><textarea id="warn-body" rows="5" required></textarea></div>
+        <button type="submit" class="btn primary">Record Warning</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <div class="logo">W</div>
+        <div>
+          <h1 id="hdr-company">Company Security Inspector</h1>
+          <p id="hdr-meta">Isolated tenant console</p>
+        </div>
+      </div>
+      <div class="hdr-actions">
+        <span class="badge info" id="hdr-policy">POLICY: —</span>
+        <span class="badge allow" id="hdr-status">—</span>
+        <button type="button" class="btn" id="view-policy-btn">View Policy</button>
+        <button type="button" class="btn" id="rotate-key-btn">Rotate API Key</button>
+        <button type="button" class="btn" id="refresh-btn">Refresh</button>
+        <button type="button" class="btn danger" id="logout-btn">Sign Out</button>
+      </div>
+    </header>
+
+    <!-- KPI Strip -->
+    <div class="kpi-grid">
+      <div class="kpi active" data-dec=""><div class="lbl">Total Events</div><div class="val" id="kpi-total">0</div></div>
+      <div class="kpi" data-dec="allow"><div class="lbl">Allow</div><div class="val" id="kpi-allow" style="color:var(--allow)">0</div></div>
+      <div class="kpi" data-dec="flag"><div class="lbl">Flag</div><div class="val" id="kpi-flag" style="color:var(--flag)">0</div></div>
+      <div class="kpi" data-dec="block"><div class="lbl">Block</div><div class="val" id="kpi-block" style="color:var(--block)">0</div></div>
+    </div>
+
+    <!-- Analytics Strip: Donut + All 8 Layers -->
+    <div class="analytics-row">
+      <section class="panel" style="margin-bottom:0;">
+        <div class="panel-head">
+          <h2>Decision Breakdown</h2>
+          <span class="muted" id="donut-total">0 events</span>
+        </div>
+        <div class="panel-body">
+          <div class="donut-wrap">
+            <svg width="108" height="108" viewBox="0 0 36 36" aria-label="Decision Breakdown Donut">
+              <circle cx="18" cy="18" r="14" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="4.2"></circle>
+              <circle id="donut-allow" cx="18" cy="18" r="14" fill="none" stroke="#10b981" stroke-width="4.2" stroke-dasharray="0 100" transform="rotate(-90 18 18)"></circle>
+              <circle id="donut-flag" cx="18" cy="18" r="14" fill="none" stroke="#f59e0b" stroke-width="4.2" stroke-dasharray="0 100" transform="rotate(-90 18 18)"></circle>
+              <circle id="donut-block" cx="18" cy="18" r="14" fill="none" stroke="#ef4444" stroke-width="4.2" stroke-dasharray="0 100" transform="rotate(-90 18 18)"></circle>
+              <text id="donut-pct" x="18" y="18.2" text-anchor="middle" fill="#f3f4f6" font-size="6.4" font-weight="700">0%</text>
+              <text x="18" y="23" text-anchor="middle" fill="#9ca3af" font-size="2.7">THREATS</text>
+            </svg>
+            <div class="donut-legend">
+              <div class="leg-row"><span><span class="dot" style="background:var(--allow)"></span>Allow</span><strong id="pct-allow">0.0%</strong></div>
+              <div class="leg-row"><span><span class="dot" style="background:var(--flag)"></span>Flag</span><strong id="pct-flag">0.0%</strong></div>
+              <div class="leg-row"><span><span class="dot" style="background:var(--block)"></span>Block</span><strong id="pct-block">0.0%</strong></div>
+            </div>
+          </div>
+          <div class="split-bar">
+            <div id="split-allow" style="background:var(--allow);width:0%"></div>
+            <div id="split-flag" style="background:var(--flag);width:0%"></div>
+            <div id="split-block" style="background:var(--block);width:0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" style="margin-bottom:0;">
+        <div class="panel-head">
+          <h2>Threats by Layer (Flag + Block)</h2>
+          <span class="muted">Click a layer to filter</span>
+        </div>
+        <div class="panel-body">
+          <div class="bars" id="layer-bars"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Per-Company Protection Override Key -->
+    <div class="override-bar">
+      <div>
+        <div style="font-size:12px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:0.04em;">Protection Override Key (Company-Specific)</div>
+        <div class="muted" id="ov-status">Stored hashed in SQLite for this company only (8+ chars recommended).</div>
+      </div>
+      <form id="ov-form" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+        <input id="ov-input" type="password" placeholder="New override key..." minlength="4" required style="width:190px;" />
+        <button type="button" class="btn" id="ov-toggle-vis">Show</button>
+        <button type="submit" class="btn primary">Update Key</button>
+      </form>
+    </div>
+
+    <!-- Users Security Audit -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Users Security Audit</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span class="muted" id="users-meta">0 users</span>
+          <button type="button" class="btn" id="export-csv-btn">Export CSV</button>
+          <button type="button" class="btn" id="export-json-btn">Export JSON</button>
+          <button type="button" class="btn primary" id="add-user-open">+ Add User</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="toolbar">
+          <input id="user-search" type="search" placeholder="Search users by name, email, dept, or ID..." style="flex:1 1 240px;max-width:420px;" />
+          <div style="display:flex;gap:6px;flex-wrap:wrap;" id="user-pills">
+            <button type="button" class="btn pill active" data-uf="all">All</button>
+            <button type="button" class="btn pill" data-uf="high">High Risk</button>
+            <button type="button" class="btn pill" data-uf="medium">Medium</button>
+            <button type="button" class="btn pill" data-uf="denied">Denied</button>
+            <button type="button" class="btn pill" data-uf="warned">Warned</button>
+          </div>
+        </div>
+        <div class="users-grid" id="users-grid"><div class="muted">No user activity yet.</div></div>
+      </div>
+    </section>
+
+    <!-- Per-Company Approval Queue -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2>Human-in-the-Loop Approval Queue</h2>
+        <span class="muted" id="appr-count">0 pending</span>
+      </div>
+      <div class="panel-body" id="appr-list" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="muted">No approval requests pending for this company.</div>
+      </div>
+    </section>
+
+    <!-- Collapsible Raw Event Logs -->
+    <button type="button" class="raw-toggle" id="raw-toggle" aria-expanded="false">
+      <span>Show Live Raw Event Logs &amp; Inspector</span>
+      <span class="muted" id="raw-meta">Collapsed to keep dashboard clean</span>
+    </button>
+    <section class="panel" id="raw-panel" hidden>
+      <div class="panel-head">
+        <h2>Recent Security Verdicts (Scoped to This Company)</h2>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <select id="filter-decision">
+            <option value="">All Decisions</option>
+            <option value="allow">ALLOW</option>
+            <option value="flag">FLAG</option>
+            <option value="block">BLOCK</option>
+          </select>
+          <select id="filter-layer">
+            <option value="">All Layers</option>
+            <option value="session_guard">session_guard</option>
+            <option value="input">input</option>
+            <option value="rag_guard">rag_guard</option>
+            <option value="context">context</option>
+            <option value="access_guard">access_guard</option>
+            <option value="tool_guard">tool_guard</option>
+            <option value="response_guard">response_guard</option>
+            <option value="output">output</option>
+          </select>
+        </div>
+      </div>
+      <div class="panel-body" style="padding:0;overflow-x:auto;">
+        <table>
+          <thead><tr><th>Time (UTC)</th><th>User</th><th>Layer</th><th>Decision</th><th>Tool</th><th>Reason</th></tr></thead>
+          <tbody id="logs-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script>
+    (function () {
+      const ALL_LAYERS = ["session_guard", "input", "rag_guard", "context", "access_guard", "tool_guard", "response_guard", "output"];
+      const parts = window.location.pathname.split("/").filter(Boolean);
+      const TENANT_ID = decodeURIComponent(parts[parts.length - 1] || "");
+      const TOKEN_KEY = "warden_tenant_tok_" + TENANT_ID;
+      let token = sessionStorage.getItem(TOKEN_KEY) || null;
+      let unlocked = false;
+      let allUsers = [];
+      let allLogs = [];
+      let userFilter = "all";
+      let activeWarnUserId = null;
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.hidden = false;
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { el.hidden = true; }, 3200);
+      }
+
+      function fmtTs(ts) { return ts ? String(ts).replace("T", " ").slice(0, 19) + " UTC" : "—"; }
+
+      async function api(path, opts) {
+        const headers = Object.assign({}, (opts && opts.headers) || {});
+        if (token) headers["Authorization"] = "Bearer " + token;
+        return fetch("/api/tenants/" + encodeURIComponent(TENANT_ID) + path, Object.assign({}, opts, { headers }));
+      }
+
+      async function loadInfo() {
+        try {
+          const r = await fetch("/api/tenants/" + encodeURIComponent(TENANT_ID) + "/info");
+          if (!r.ok) { document.getElementById("login-subtitle").textContent = "Company not found: " + TENANT_ID; return; }
+          const d = await r.json();
+          document.getElementById("login-title").textContent = d.name + " — Security Inspector";
+          document.getElementById("login-subtitle").textContent =
+            "Tenant ID: " + d.tenant_id + " · Policy: " + d.policy_name +
+            (d.inspector_count === 0 ? " (no inspector login assigned yet — assign in Global /viewer)" : "");
+          document.title = d.name + " — WardenAI Inspector";
+        } catch (e) {}
+      }
+
+      async function checkSession() {
+        const gate = document.getElementById("login-gate");
+        const r = await api("/me");
+        if (!r.ok) { unlocked = false; gate.hidden = false; return; }
+        const d = await r.json();
+        unlocked = true;
+        gate.hidden = true;
+        document.getElementById("hdr-company").textContent = d.tenant.name + " — Security Inspector";
+        document.getElementById("hdr-meta").textContent = "Signed in as " + d.inspector.name + " (" + d.inspector.email + ") · Isolated Tenant: " + d.tenant.tenant_id;
+        await refreshAll();
+      }
+
+      async function refreshAll() {
+        if (!unlocked) return;
+        const dec = document.getElementById("filter-decision").value;
+        const lyr = document.getElementById("filter-layer").value;
+        const qs = new URLSearchParams({ limit: "200" });
+        if (dec) qs.set("decision", dec);
+        if (lyr) qs.set("layer", lyr);
+
+        const [dashRes, usersRes, logsRes, apprRes] = await Promise.all([
+          api("/dashboard"), api("/users"), api("/logs?" + qs.toString()), api("/approvals"),
+        ]);
+        if (dashRes.status === 401 || dashRes.status === 403) {
+          unlocked = false; document.getElementById("login-gate").hidden = false; return;
+        }
+        if (dashRes.ok) {
+          const dash = await dashRes.json();
+          const t = dash.tenant, s = dash.summary;
+          document.getElementById("hdr-policy").textContent = "POLICY: " + t.policy_name + " (" + (t.policy_source || "file").toUpperCase() + ")";
+          const st = document.getElementById("hdr-status");
+          st.className = "badge " + (t.status === "connected" ? "allow" : "block");
+          st.textContent = t.status.toUpperCase();
+          document.getElementById("ov-status").textContent = t.has_override_key
+            ? "Company override key is configured (hashed in SQLite)."
+            : "No override key set yet for this company.";
+          updateAnalytics(s);
+        }
+        if (usersRes.ok) {
+          allUsers = (await usersRes.json()).users || [];
+          renderUsers();
+        }
+        if (logsRes.ok) {
+          allLogs = (await logsRes.json()).logs || [];
+          renderLogs(allLogs);
+        }
+        if (apprRes.ok) {
+          renderApprovals((await apprRes.json()).requests || []);
+        }
+      }
+
+      function updateAnalytics(s) {
+        const allow = s.counts.allow || 0, flag = s.counts.flag || 0, block = s.counts.block || 0;
+        const total = allow + flag + block;
+        document.getElementById("kpi-total").textContent = String(total);
+        document.getElementById("kpi-allow").textContent = String(allow);
+        document.getElementById("kpi-flag").textContent = String(flag);
+        document.getElementById("kpi-block").textContent = String(block);
+        document.getElementById("donut-total").textContent = total + " events";
+
+        const pA = total ? (allow / total) * 100 : 0;
+        const pF = total ? (flag / total) * 100 : 0;
+        const pB = total ? (block / total) * 100 : 0;
+        document.getElementById("pct-allow").textContent = pA.toFixed(1) + "%";
+        document.getElementById("pct-flag").textContent = pF.toFixed(1) + "%";
+        document.getElementById("pct-block").textContent = pB.toFixed(1) + "%";
+        document.getElementById("donut-pct").textContent = Math.round(pF + pB) + "%";
+
+        const circ = 2 * Math.PI * 14;
+        const dA = (pA / 100) * circ, dF = (pF / 100) * circ, dB = (pB / 100) * circ;
+        document.getElementById("donut-allow").setAttribute("stroke-dasharray", dA + " " + circ);
+        document.getElementById("donut-allow").setAttribute("stroke-dashoffset", "0");
+        document.getElementById("donut-flag").setAttribute("stroke-dasharray", dF + " " + circ);
+        document.getElementById("donut-flag").setAttribute("stroke-dashoffset", String(-dA));
+        document.getElementById("donut-block").setAttribute("stroke-dasharray", dB + " " + circ);
+        document.getElementById("donut-block").setAttribute("stroke-dashoffset", String(-(dA + dF)));
+
+        document.getElementById("split-allow").style.width = pA.toFixed(2) + "%";
+        document.getElementById("split-flag").style.width = pF.toFixed(2) + "%";
+        document.getElementById("split-block").style.width = pB.toFixed(2) + "%";
+
+        const byLayer = s.threats_by_layer || {};
+        let maxV = 1;
+        ALL_LAYERS.forEach((k) => { const e = byLayer[k] || {}; maxV = Math.max(maxV, (e.flag || 0) + (e.block || 0)); });
+        const el = document.getElementById("layer-bars");
+        el.replaceChildren();
+        ALL_LAYERS.forEach((k) => {
+          const f = (byLayer[k] && byLayer[k].flag) || 0;
+          const b = (byLayer[k] && byLayer[k].block) || 0;
+          const row = document.createElement("div");
+          row.className = "bar-row";
+          row.addEventListener("click", () => {
+            const sel = document.getElementById("filter-layer");
+            sel.value = sel.value === k ? "" : k;
+            document.getElementById("raw-panel").hidden = false;
+            refreshAll();
+          });
+          const name = document.createElement("span");
+          name.className = "mono";
+          name.textContent = k;
+          const track = document.createElement("div");
+          track.className = "bar-track";
+          const ff = document.createElement("div"); ff.className = "bar-flag"; ff.style.width = ((f / maxV) * 100).toFixed(1) + "%";
+          const bb = document.createElement("div"); bb.className = "bar-block"; bb.style.width = ((b / maxV) * 100).toFixed(1) + "%";
+          track.appendChild(ff); track.appendChild(bb);
+          const stat = document.createElement("span"); stat.className = "mono muted"; stat.style.textAlign = "right";
+          stat.textContent = b + "B · " + f + "F";
+          row.appendChild(name); row.appendChild(track); row.appendChild(stat);
+          el.appendChild(row);
+        });
+      }
+
+      function filteredUsers() {
+        const q = (document.getElementById("user-search").value || "").trim().toLowerCase();
+        return allUsers.filter((u) => {
+          if (userFilter === "high" && u.risk_score < 25) return false;
+          if (userFilter === "medium" && (u.risk_score === 0 || u.risk_score >= 25)) return false;
+          if (userFilter === "denied" && !u.chat_denied) return false;
+          if (userFilter === "warned" && !(u.warnings_sent > 0)) return false;
+          if (q) {
+            const hay = [u.display_name, u.user_id, u.email, u.dept].join(" ").toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function renderUsers() {
+        const grid = document.getElementById("users-grid");
+        const list = filteredUsers();
+        document.getElementById("users-meta").textContent = list.length + " of " + allUsers.length + " users · Click a card for full history";
+        grid.replaceChildren();
+        if (!list.length) {
+          const empty = document.createElement("div"); empty.className = "muted"; empty.textContent = "No matching users in this company.";
+          grid.appendChild(empty); return;
+        }
+        list.forEach((u, idx) => {
+          const card = document.createElement("div");
+          const cls = u.chat_denied ? "denied" : (u.risk_score >= 25 ? "high" : (u.risk_score > 0 ? "med" : ""));
+          card.className = "user-card " + cls;
+          card.addEventListener("click", () => openUserReport(u.user_id));
+
+          const top = document.createElement("div");
+          top.style.display = "flex"; top.style.justifyContent = "space-between"; top.style.gap = "8px";
+          const info = document.createElement("div");
+          const nm = document.createElement("strong"); nm.textContent = u.display_name || u.user_id;
+          const sub = document.createElement("div"); sub.className = "muted";
+          sub.textContent = (u.dept || "General") + " · " + (u.email || u.user_id);
+          info.appendChild(nm); info.appendChild(sub);
+          const rk = document.createElement("span");
+          rk.className = "badge " + (u.chat_denied ? "block" : (u.risk_score >= 25 ? "block" : (u.risk_score > 0 ? "flag" : "allow")));
+          rk.textContent = u.chat_denied ? "DENIED" : "#" + (idx + 1) + " · " + u.risk_score;
+          top.appendChild(info); top.appendChild(rk);
+          card.appendChild(top);
+
+          const ms = document.createElement("div"); ms.className = "mini-stats";
+          [["Allow", u.allow, "var(--allow)"], ["Flag", u.flag, "var(--flag)"], ["Block", u.block, "var(--block)"], ["Events", u.total_events, "#f3f4f6"]].forEach(([l, v, c]) => {
+            const box = document.createElement("div"); box.className = "mini-box"; box.textContent = l;
+            const st = document.createElement("strong"); st.style.color = c; st.textContent = String(v || 0);
+            box.appendChild(st); ms.appendChild(box);
+          });
+          card.appendChild(ms);
+
+          const acts = document.createElement("div");
+          acts.style.display = "flex"; acts.style.gap = "6px"; acts.style.flexWrap = "wrap";
+          acts.addEventListener("click", (ev) => ev.stopPropagation());
+
+          const togBtn = document.createElement("button"); togBtn.type = "button";
+          togBtn.className = "btn " + (u.allow_protection_toggle ? "ok" : "");
+          togBtn.textContent = u.allow_protection_toggle ? "Toggle: Allowed" : "Toggle: Locked";
+          togBtn.addEventListener("click", async () => {
+            const r = await api("/users/" + encodeURIComponent(u.user_id) + "/policy", {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ allow_protection_toggle: !u.allow_protection_toggle }),
+            });
+            if (r.ok) { showToast("Updated toggle policy for " + u.user_id); refreshAll(); }
+          });
+
+          const denyBtn = document.createElement("button"); denyBtn.type = "button";
+          denyBtn.className = "btn " + (u.chat_denied ? "ok" : "danger");
+          denyBtn.textContent = u.chat_denied ? "Restore Access" : "Deny Access";
+          denyBtn.addEventListener("click", async () => {
+            const r = await api("/users/" + encodeURIComponent(u.user_id) + "/policy", {
+              method: "PATCH", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_denied: !u.chat_denied }),
+            });
+            if (r.ok) { showToast((!u.chat_denied ? "Denied " : "Restored ") + u.user_id); refreshAll(); }
+          });
+
+          const warnBtn = document.createElement("button"); warnBtn.type = "button"; warnBtn.className = "btn";
+          warnBtn.textContent = "Warn" + (u.warnings_sent ? " (" + u.warnings_sent + ")" : "");
+          warnBtn.addEventListener("click", () => {
+            activeWarnUserId = u.user_id;
+            document.getElementById("warn-to").value = u.email || (u.user_id + "@company.local");
+            document.getElementById("warn-subject").value = "[WardenAI Warning] Activity alert — " + u.user_id;
+            document.getElementById("warn-body").value = "Hello " + (u.display_name || u.user_id) + ",\n\nWardenAI logged " + u.block + " blocked and " + u.flag + " flagged actions in your account.";
+            document.getElementById("warn-modal").hidden = false;
+          });
+
+          const delBtn = document.createElement("button"); delBtn.type = "button"; delBtn.className = "btn danger";
+          delBtn.textContent = "Remove";
+          delBtn.addEventListener("click", async () => {
+            if (!confirm("Remove user '" + u.user_id + "' from this company?")) return;
+            const r = await api("/users/" + encodeURIComponent(u.user_id), { method: "DELETE" });
+            if (r.ok) { showToast("Removed " + u.user_id); refreshAll(); }
+          });
+
+          acts.appendChild(togBtn); acts.appendChild(denyBtn); acts.appendChild(warnBtn); acts.appendChild(delBtn);
+          card.appendChild(acts);
+          grid.appendChild(card);
+        });
+      }
+
+      async function openUserReport(userId) {
+        const r = await api("/users/" + encodeURIComponent(userId) + "/report");
+        if (!r.ok) return;
+        const d = await r.json();
+        document.getElementById("report-title").textContent = "Full Report — " + (d.user.display_name || userId);
+        const body = document.getElementById("report-body");
+        body.replaceChildren();
+        const meta = document.createElement("div"); meta.className = "appr-meta";
+        [["User ID", d.user.user_id], ["Email", d.user.email || "—"], ["Dept", d.user.dept || "General"], ["Risk Score", d.user.risk_score], ["Status", d.user.chat_denied ? "DENIED" : "ACTIVE"], ["Warnings Sent", d.warnings.length]].forEach(([l, v]) => {
+          const box = document.createElement("div");
+          const lbl = document.createElement("div"); lbl.className = "muted"; lbl.textContent = l;
+          const val = document.createElement("div"); val.textContent = String(v);
+          box.appendChild(lbl); box.appendChild(val); meta.appendChild(box);
+        });
+        body.appendChild(meta);
+
+        const h = document.createElement("strong"); h.textContent = "Security Events (" + d.events.length + ")";
+        body.appendChild(h);
+        if (!d.events.length) {
+          const n = document.createElement("div"); n.className = "muted"; n.textContent = "No events logged yet."; body.appendChild(n);
+        } else {
+          d.events.slice(0, 40).forEach((ev) => {
+            const row = document.createElement("div");
+            row.className = "appr-card " + (ev.decision === "block" ? "rejected" : (ev.decision === "allow" ? "approved" : ""));
+            row.style.cursor = "default";
+            const line = document.createElement("div"); line.className = "mono";
+            line.textContent = fmtTs(ev.timestamp) + " · " + ev.layer + " · " + String(ev.decision).toUpperCase() + (ev.tool_name ? " · " + ev.tool_name : "");
+            const rsn = document.createElement("div"); rsn.style.fontSize = "12.5px"; rsn.textContent = ev.reason || "";
+            row.appendChild(line); row.appendChild(rsn); body.appendChild(row);
+          });
+        }
+        document.getElementById("report-modal").hidden = false;
+      }
+
+      function renderApprovals(reqs) {
+        const pending = reqs.filter((r) => r.status === "pending").length;
+        document.getElementById("appr-count").textContent = pending + " pending · " + reqs.length + " total";
+        const el = document.getElementById("appr-list");
+        el.replaceChildren();
+        if (!reqs.length) {
+          const n = document.createElement("div"); n.className = "muted"; n.textContent = "No approval requests pending for this company.";
+          el.appendChild(n); return;
+        }
+        reqs.forEach((r) => {
+          const card = document.createElement("div");
+          card.className = "appr-card " + (r.status === "approved" ? "approved" : (r.status === "rejected" ? "rejected" : ""));
+          card.addEventListener("click", () => openApprModal(r));
+          const hd = document.createElement("div"); hd.style.display = "flex"; hd.style.justifyContent = "space-between"; hd.style.flexWrap = "wrap"; hd.style.gap = "8px";
+          const tl = document.createElement("strong"); tl.textContent = "#" + r.id + " · " + r.title;
+          const bwrap = document.createElement("div"); bwrap.style.display = "flex"; bwrap.style.gap = "6px";
+          const tb = document.createElement("span"); tb.className = "badge info"; tb.textContent = String(r.request_type || "general").replace(/_/g, " ");
+          const rb = document.createElement("span"); rb.className = "badge " + (r.risk_level === "low" ? "allow" : (r.risk_level === "high" || r.risk_level === "critical" ? "block" : "flag")); rb.textContent = "RISK: " + String(r.risk_level || "medium").toUpperCase();
+          const sb = document.createElement("span"); sb.className = "badge " + (r.status === "approved" ? "allow" : (r.status === "rejected" ? "block" : "flag")); sb.textContent = r.status.toUpperCase();
+          bwrap.appendChild(tb); bwrap.appendChild(rb); bwrap.appendChild(sb);
+          hd.appendChild(tl); hd.appendChild(bwrap); card.appendChild(hd);
+          const desc = document.createElement("div"); desc.className = "muted"; desc.textContent = r.description + " · Click for full details →";
+          card.appendChild(desc);
+          el.appendChild(card);
+        });
+      }
+
+      function openApprModal(r) {
+        document.getElementById("appr-modal-title").textContent = "Approval Request #" + r.id + " · " + r.title;
+        const body = document.getElementById("appr-modal-body");
+        const acts = document.getElementById("appr-modal-actions");
+        body.replaceChildren(); acts.replaceChildren();
+        const meta = document.createElement("div"); meta.className = "appr-meta";
+        [["Type", r.request_type], ["Risk", r.risk_level], ["Status", r.status], ["Requested By", r.requested_by], ["Submitted At", fmtTs(r.created_at)], ["Guard Layer", r.guard_layer || "policy"], ["Target", r.target_resource || "—"], ["Reason", r.reason || "—"]].forEach(([l, v]) => {
+          const b = document.createElement("div");
+          const lbl = document.createElement("div"); lbl.className = "muted"; lbl.textContent = l;
+          const val = document.createElement("div"); val.textContent = String(v || "—");
+          b.appendChild(lbl); b.appendChild(val); meta.appendChild(b);
+        });
+        body.appendChild(meta);
+        const desc = document.createElement("div"); desc.textContent = r.description || ""; body.appendChild(desc);
+        if (r.action_payload) {
+          const pre = document.createElement("pre"); pre.className = "mono";
+          pre.style.margin = "0"; pre.style.padding = "10px"; pre.style.borderRadius = "8px"; pre.style.background = "rgba(0,0,0,0.45)"; pre.style.whiteSpace = "pre-wrap";
+          try { pre.textContent = JSON.stringify(JSON.parse(r.action_payload), null, 2); } catch (e) { pre.textContent = r.action_payload; }
+          body.appendChild(pre);
+        }
+        const raw = document.createElement("details");
+        const sum = document.createElement("summary"); sum.textContent = "Raw JSON Record"; sum.style.cursor = "pointer";
+        const rpre = document.createElement("pre"); rpre.className = "mono"; rpre.textContent = JSON.stringify(r, null, 2);
+        rpre.style.whiteSpace = "pre-wrap"; rpre.style.background = "rgba(0,0,0,0.45)"; rpre.style.padding = "8px"; rpre.style.borderRadius = "8px";
+        raw.appendChild(sum); raw.appendChild(rpre); body.appendChild(raw);
+        if (r.status === "pending") {
+          const note = document.createElement("input"); note.type = "text"; note.placeholder = "Optional review note..."; note.style.flex = "1";
+          const ok = document.createElement("button"); ok.type = "button"; ok.className = "btn ok"; ok.textContent = "Approve";
+          const no = document.createElement("button"); no.type = "button"; no.className = "btn danger"; no.textContent = "Reject";
+          async function submitRev(dec) {
+            const rr = await api("/approvals/" + r.id + "/review", {
+              method: "POST", headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ decision: dec, comment: note.value.trim() || (dec + " via Company Inspector") }),
+            });
+            if (rr.ok) { document.getElementById("appr-modal").hidden = true; showToast("Request #" + r.id + " " + dec); refreshAll(); }
+          }
+          ok.addEventListener("click", () => submitRev("approved"));
+          no.addEventListener("click", () => submitRev("rejected"));
+          acts.appendChild(note); acts.appendChild(ok); acts.appendChild(no);
+        }
+        document.getElementById("appr-modal").hidden = false;
+      }
+
+      function renderLogs(logs) {
+        const tb = document.getElementById("logs-tbody");
+        tb.replaceChildren();
+        if (!logs.length) {
+          const tr = document.createElement("tr"); const td = document.createElement("td"); td.colSpan = 6; td.className = "muted"; td.style.padding = "14px";
+          td.textContent = "No matching verdicts for this company."; tr.appendChild(td); tb.appendChild(tr); return;
+        }
+        logs.forEach((l) => {
+          const tr = document.createElement("tr");
+          const dlow = String(l.decision || "").toLowerCase();
+          [fmtTs(l.timestamp), l.user_id || "—", l.layer || "—"].forEach((txt) => {
+            const td = document.createElement("td"); td.className = "mono"; td.textContent = txt; tr.appendChild(td);
+          });
+          const dtd = document.createElement("td");
+          const badge = document.createElement("span"); badge.className = "badge " + (dlow === "block" ? "block" : (dlow === "flag" ? "flag" : "allow"));
+          badge.textContent = dlow.toUpperCase(); dtd.appendChild(badge); tr.appendChild(dtd);
+          const ttd = document.createElement("td"); ttd.className = "mono"; ttd.textContent = l.tool_name || "—"; tr.appendChild(ttd);
+          const rtd = document.createElement("td"); rtd.textContent = l.reason || ""; tr.appendChild(rtd);
+          tb.appendChild(tr);
+        });
+      }
+
+      function downloadFile(name, content, type) {
+        const blob = new Blob([content], { type });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+
+      // Wire controls
+      document.getElementById("login-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const err = document.getElementById("login-error"); err.textContent = "";
+        const r = await fetch("/api/tenants/" + encodeURIComponent(TENANT_ID) + "/login", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: document.getElementById("login-email").value.trim(), password: document.getElementById("login-password").value, use_cookie: true }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { err.textContent = d.detail || "Sign-in failed."; return; }
+        token = d.token; try { sessionStorage.setItem(TOKEN_KEY, token); } catch (e) {}
+        await checkSession();
+      });
+      document.getElementById("logout-btn").addEventListener("click", async () => {
+        await api("/logout", { method: "POST" }); token = null;
+        try { sessionStorage.removeItem(TOKEN_KEY); } catch (e) {}
+        unlocked = false; document.getElementById("login-gate").hidden = false;
+      });
+      document.getElementById("refresh-btn").addEventListener("click", refreshAll);
+      document.getElementById("filter-decision").addEventListener("change", refreshAll);
+      document.getElementById("filter-layer").addEventListener("change", refreshAll);
+      document.getElementById("user-search").addEventListener("input", renderUsers);
+      document.querySelectorAll("#user-pills .pill").forEach((b) => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#user-pills .pill").forEach((x) => x.classList.remove("active"));
+          b.classList.add("active"); userFilter = b.dataset.uf || "all"; renderUsers();
+        });
+      });
+      document.querySelectorAll(".kpi").forEach((k) => {
+        k.addEventListener("click", () => {
+          document.querySelectorAll(".kpi").forEach((x) => x.classList.remove("active"));
+          k.classList.add("active"); document.getElementById("filter-decision").value = k.dataset.dec || "";
+          document.getElementById("raw-panel").hidden = false; refreshAll();
+        });
+      });
+      document.getElementById("raw-toggle").addEventListener("click", () => {
+        const p = document.getElementById("raw-panel"); p.hidden = !p.hidden;
+        document.getElementById("raw-toggle").setAttribute("aria-expanded", String(!p.hidden));
+      });
+      document.getElementById("ov-toggle-vis").addEventListener("click", () => {
+        const i = document.getElementById("ov-input"); i.type = i.type === "password" ? "text" : "password";
+        document.getElementById("ov-toggle-vis").textContent = i.type === "password" ? "Show" : "Hide";
+      });
+      document.getElementById("ov-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const k = document.getElementById("ov-input").value.trim();
+        const r = await api("/override-key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ override_key: k }) });
+        if (r.ok) { document.getElementById("ov-input").value = ""; showToast("Company override key updated!"); refreshAll(); }
+        else { showToast("Override key update failed (min 4 chars)"); }
+      });
+      document.getElementById("add-user-open").addEventListener("click", () => { document.getElementById("au-err").textContent = ""; document.getElementById("add-user-modal").hidden = false; });
+      document.getElementById("add-user-close").addEventListener("click", () => { document.getElementById("add-user-modal").hidden = true; });
+      document.getElementById("add-user-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const r = await api("/users", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            user_id: document.getElementById("au-id").value.trim(),
+            display_name: document.getElementById("au-name").value.trim(),
+            email: document.getElementById("au-email").value.trim() || null,
+            dept: document.getElementById("au-dept").value.trim() || "General",
+            allow_protection_toggle: document.getElementById("au-toggle").checked,
+          }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) { document.getElementById("au-err").textContent = d.detail || "Could not add user."; return; }
+        document.getElementById("add-user-modal").hidden = true;
+        ev.target.reset(); showToast("Added user to " + TENANT_ID); refreshAll();
+      });
+      document.getElementById("export-json-btn").addEventListener("click", () => {
+        downloadFile(TENANT_ID + "_audit.json", JSON.stringify({ tenant_id: TENANT_ID, users: allUsers, logs: allLogs }, null, 2), "application/json");
+      });
+      document.getElementById("export-csv-btn").addEventListener("click", () => {
+        const hdr = "user_id,display_name,email,dept,allow,flag,block,risk_score,chat_denied,warnings_sent";
+        const rows = allUsers.map((u) => [u.user_id, u.display_name, u.email || "", u.dept || "", u.allow, u.flag, u.block, u.risk_score, u.chat_denied, u.warnings_sent].map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(","));
+        downloadFile(TENANT_ID + "_users.csv", [hdr].concat(rows).join("\n"), "text/csv");
+      });
+      document.getElementById("report-close").addEventListener("click", () => { document.getElementById("report-modal").hidden = true; });
+      document.getElementById("appr-modal-close").addEventListener("click", () => { document.getElementById("appr-modal").hidden = true; });
+      document.getElementById("view-policy-btn").addEventListener("click", async () => {
+        const r = await api("/policy"); if (!r.ok) return;
+        const d = await r.json();
+        document.getElementById("policy-modal-title").textContent = "Active Policy: " + d.policy_name + " (" + String(d.source || "file").toUpperCase() + ")";
+        document.getElementById("policy-yaml-content").textContent = d.yaml;
+        document.getElementById("policy-modal").hidden = false;
+      });
+      document.getElementById("policy-close-btn").addEventListener("click", () => { document.getElementById("policy-modal").hidden = true; });
+      document.getElementById("rotate-key-btn").addEventListener("click", async () => {
+        if (!confirm("Rotate API key for this company? Old key stops working immediately.")) return;
+        const r = await api("/rotate-key", { method: "POST" }); if (!r.ok) return;
+        document.getElementById("new-key-value").textContent = (await r.json()).api_key;
+        document.getElementById("key-modal").hidden = false;
+      });
+      document.getElementById("key-close-btn").addEventListener("click", () => { document.getElementById("key-modal").hidden = true; });
+      document.getElementById("warn-close-btn").addEventListener("click", () => { document.getElementById("warn-modal").hidden = true; });
+      document.getElementById("warn-form").addEventListener("submit", async (ev) => {
+        ev.preventDefault(); if (!activeWarnUserId) return;
+        const r = await api("/users/" + encodeURIComponent(activeWarnUserId) + "/warn", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ to_email: document.getElementById("warn-to").value.trim(), subject: document.getElementById("warn-subject").value.trim(), body: document.getElementById("warn-body").value.trim() }),
+        });
+        if (r.ok) { document.getElementById("warn-modal").hidden = true; showToast("Warning recorded for " + activeWarnUserId); refreshAll(); }
+      });
+
+      loadInfo(); checkSession();
+      setInterval(() => {
+        if (!unlocked || document.hidden) return;
+        const open = ["add-user-modal", "report-modal", "appr-modal", "policy-modal", "key-modal", "warn-modal"].some((id) => !document.getElementById(id).hidden);
+        if (open) return;
+        refreshAll();
+      }, 8000);
+    })();
+  </script>
+</body>
+</html>

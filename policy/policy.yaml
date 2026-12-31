@@ -2,6 +2,12 @@ version: 1
 default: deny              # any tool not listed is blocked
 internal_domains:
   - company.com
+aliases:
+  "my manager": manager@company.com
+  "the manager": manager@company.com
+  "manager": manager@company.com
+  "hr team": hr@company.com
+  "it support": it@company.com
 
 tools:
   send_email:

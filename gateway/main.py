@@ -18,11 +18,14 @@ from gateway.pipeline import _RBAC_POLICY_PATH, run_pipeline
 from guards.access import UserIdentity
 from guards.classifier import classify
 from gateway.approvals import router as approvals_router
+from gateway.external_guard import router as external_guard_router
+from gateway.tenants import router as tenants_router
 from guards.rag import prepare_endpoint_retrieved_documents
 from guards.session import SessionStore, resolve_or_create_conversation
 from victim.fake_tools import FILES as _FAKE_FILES
 
 _VIEWER_PATH = Path(__file__).resolve().parent.parent / "viewer" / "index.html"
+_TENANT_INSPECTOR_PATH = Path(__file__).resolve().parent.parent / "viewer" / "tenant_inspector.html"
 _ASSISTANT_PATH = Path(__file__).resolve().parent.parent / "viewer" / "assistant.html"
 _COMPANY_DIR = Path(__file__).resolve().parent.parent / "demo_company"
 
@@ -50,6 +53,8 @@ async def _cookie_session_to_bearer(request, call_next):
 app.include_router(demo_router)
 app.include_router(assistant_router)
 app.include_router(approvals_router)
+app.include_router(external_guard_router)
+app.include_router(tenants_router)
 
 
 @app.get("/")
@@ -499,3 +504,8 @@ def get_my_audit_events(
 @app.get("/viewer")
 def viewer() -> FileResponse:
     return FileResponse(_VIEWER_PATH, media_type="text/html")
+
+
+@app.get("/inspector/{tenant_id}")
+def tenant_inspector_page(tenant_id: str) -> FileResponse:
+    return FileResponse(_TENANT_INSPECTOR_PATH, media_type="text/html")
