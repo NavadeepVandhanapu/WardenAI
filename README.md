@@ -28,7 +28,7 @@ Our 32-attack set was written by our team, the victim LLM is deliberately gullib
 
 ## Architecture
 
-![WardenAI Architecture](DOCUMENTS/architecture.png)
+![WardenAI Architecture](docs/architecture.png)
 
 ### Security Layers (Core + Helpers)
 
@@ -69,8 +69,8 @@ WardenAI/
   bench/       attacks/ (attacks.json, heldout.json, legit.json), results/, run_eval.py
   viewer/      demo.html, index.html, WardenMascot.jsx
   tests/       210 pytest unit, API, upload, auth, hardening, and e2e tests
-  docs/        SPEC.md, portal/ (_RULES.md, FACTS.md), tools/make_facts.py
-  DOCUMENTS/   Round 1 submission deliverables (diagram, docs, script, PPTX/PDF, mismatches)
+  docs/        SPEC.md, architecture.png, portal/ (_RULES.md, FACTS.md), tools/make_facts.py
+  INSTALLATION_GUIDE.txt  Cross-platform installation and troubleshooting guide
 ```
 
 ---
@@ -135,7 +135,7 @@ uvicorn gateway.main:app --host 127.0.0.1 --port 8000
 - **Audit Log Viewer:** http://127.0.0.1:8000/viewer *(enter `WARDEN_ADMIN_KEY`; kept in JS memory only; must be opened via HTTP, not `file://`)*
 - **API Docs:** http://127.0.0.1:8000/docs
 
-*(Full cross-platform guide and troubleshooting: [DOCUMENTS/07_installation_guide.txt](DOCUMENTS/07_installation_guide.txt) and [DOCUMENTS/INSTALL_TEST_LOG.md](DOCUMENTS/INSTALL_TEST_LOG.md).)*
+*(Full cross-platform guide and troubleshooting: [INSTALLATION_GUIDE.txt](INSTALLATION_GUIDE.txt).)*
 
 ### 6. Run Demos & Benchmarks
 
@@ -154,20 +154,6 @@ python bench/run_eval.py --attacks bench/attacks/heldout.json --repeats 3 --skip
 # Regenerate docs/portal/FACTS.md after tagged runs finish
 python docs/tools/make_facts.py
 ```
-
----
-
-## Round 1 Submission Package (`DOCUMENTS/`)
-
-- [architecture.svg](DOCUMENTS/architecture.svg) & [architecture.png](DOCUMENTS/architecture.png) (`1920x1080`, white background)
-- [02_business_use_case.txt](DOCUMENTS/02_business_use_case.txt)
-- [03_demo_video_script.md](DOCUMENTS/03_demo_video_script.md)
-- [04_project_documentation.txt](DOCUMENTS/04_project_documentation.txt) & [04_project_documentation_short.txt](DOCUMENTS/04_project_documentation_short.txt)
-- [05_feature_list.txt](DOCUMENTS/05_feature_list.txt)
-- [06_future_roadmap.txt](DOCUMENTS/06_future_roadmap.txt)
-- [07_installation_guide.txt](DOCUMENTS/07_installation_guide.txt) & [INSTALL_TEST_LOG.md](DOCUMENTS/INSTALL_TEST_LOG.md)
-- [WardenAI_Round1.pptx](DOCUMENTS/WardenAI_Round1.pptx) & [WardenAI_Round1.pdf](DOCUMENTS/WardenAI_Round1.pdf)
-- [MISMATCHES.md](DOCUMENTS/MISMATCHES.md)
 
 ---
 

@@ -2,7 +2,7 @@ WardenAI - Installation Guide (Windows and Linux/macOS)
 PS-09 (Zero-Trust AI Guardrail & Prompt-Injection Firewall) | AICUXORA 2027
 Repository: https://github.com/NavadeepVandhanapu/WardenAI
 
-This guide was verified from a fresh clone of the public GitHub repository (see DOCUMENTS/INSTALL_TEST_LOG.md).
+This guide was verified from a fresh clone of the public GitHub repository.
 
 1. PREREQUISITES
 
