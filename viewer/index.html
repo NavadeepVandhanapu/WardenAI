@@ -1180,6 +1180,83 @@
       filter: brightness(1.08);
     }
 
+    .auth-guard-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      text-align: left;
+      margin-top: 4px;
+    }
+
+    .auth-guard-field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .auth-guard-field label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .auth-guard-input {
+      height: 38px;
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 9px;
+      border: 1px solid var(--border-strong);
+      background: #0a0a0d;
+      color: #fff;
+      font-size: 13px;
+      padding: 0 12px;
+      outline: none;
+    }
+
+    .auth-guard-input:focus {
+      border-color: #ff9500;
+    }
+
+    .auth-guard-error {
+      min-height: 16px;
+      font-size: 12px;
+      color: #ff8a84;
+      text-align: left;
+    }
+
+    .auth-guard-submit {
+      width: 100%;
+      height: 40px;
+      border: none;
+      border-radius: 9px;
+      background: #ff9500;
+      color: #080808;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .auth-guard-submit:hover {
+      filter: brightness(1.08);
+    }
+
+    .auth-guard-submit:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .auth-guard-back {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--text-secondary);
+      text-decoration: none;
+    }
+
+    .auth-guard-back:hover {
+      color: #fff;
+      text-decoration: underline;
+    }
+
     .clear-live-btn {
       padding: 4px 9px;
       height: auto;
@@ -1630,7 +1707,7 @@
 
     <button type="button" class="raw-logs-toggle" id="legacy-global-toggle" aria-expanded="false"
       style="margin-top:12px;">
-      <span>Show Legacy Global / NovaTech Audit View</span>
+      <span>Show Legacy Global Audit View</span>
       <span class="meta">Collapsed — each company now uses its own isolated /inspector/&lt;company_id&gt;</span>
     </button>
 
@@ -2110,10 +2187,24 @@
   <!-- Inspector Access Guard -->
   <div class="auth-guard" id="auth-guard" hidden>
     <div class="auth-guard-card">
-      <h2>Security Inspector Access Required</h2>
-      <p>The Audit Dashboard is restricted to the <strong>Security Inspector</strong> (<strong>Navadeep
-          Chandanam</strong>). Please sign in at NovaTech Home to continue.</p>
-      <a href="/" class="auth-guard-link">Go to Sign In</a>
+      <h2>Global Admin Sign In</h2>
+      <p>The WardenAI Global Admin Console is restricted to the <strong>Security Inspector</strong> (<strong>Navadeep
+          Chandanam</strong>). Sign in below to continue.</p>
+      <form class="auth-guard-form" id="viewer-auth-form" autocomplete="on">
+        <div class="auth-guard-field">
+          <label for="viewer-email-input">Inspector Email</label>
+          <input class="auth-guard-input" id="viewer-email-input" type="email" required autocomplete="username"
+            placeholder="navadeep.chandanam@company.com" />
+        </div>
+        <div class="auth-guard-field">
+          <label for="viewer-password-input">Password</label>
+          <input class="auth-guard-input" id="viewer-password-input" type="password" required
+            autocomplete="current-password" placeholder="Enter password" />
+        </div>
+        <div class="auth-guard-error" id="viewer-auth-error" role="alert"></div>
+        <button type="submit" class="auth-guard-submit" id="viewer-auth-submit">Sign In to Global Admin</button>
+      </form>
+      <a href="/" class="auth-guard-back">&larr; Back to WardenAI Hub</a>
     </div>
   </div>
 
@@ -3486,7 +3577,7 @@
         });
       }
 
-      // Inspector Sign Out -> invalidates server session & returns to unified login (/)
+      // Inspector Sign Out -> invalidates server session & re-shows inline Global Admin sign-in
       const inspSignoutBtn = document.getElementById("inspector-signout-btn");
       if (inspSignoutBtn) {
         inspSignoutBtn.addEventListener("click", async function () {
@@ -3494,7 +3585,7 @@
           try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch (e) { }
           try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) { }
           try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) { }
-          window.location.href = "/";
+          await checkInspectorAuth();
         });
       }
 
@@ -3600,33 +3691,47 @@
       const viewerEmailInput = document.getElementById("viewer-email-input");
       const viewerPasswordInput = document.getElementById("viewer-password-input");
       const viewerAuthError = document.getElementById("viewer-auth-error");
+      const viewerAuthSubmit = document.getElementById("viewer-auth-submit");
       if (viewerAuthForm && viewerEmailInput && viewerPasswordInput) {
         viewerAuthForm.addEventListener("submit", async function (ev) {
           ev.preventDefault();
           if (viewerAuthError) viewerAuthError.textContent = "";
+          if (viewerAuthSubmit) {
+            viewerAuthSubmit.disabled = true;
+            viewerAuthSubmit.textContent = "Signing in...";
+          }
           try {
             const res = await fetch("/api/auth/login", {
               method: "POST",
+              credentials: "same-origin",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 email: (viewerEmailInput.value || "").trim(),
-                password: viewerPasswordInput.value || ""
+                password: viewerPasswordInput.value || "",
+                use_cookie: true
               })
             });
             const data = await res.json().catch(function () { return {}; });
             if (!res.ok) {
-              if (viewerAuthError) viewerAuthError.textContent = data.error || "Invalid email or password.";
+              if (viewerAuthError) viewerAuthError.textContent = data.error || data.detail || "Invalid email or password.";
               return;
             }
             if (!data.user || data.user.role !== "inspector") {
-              if (viewerAuthError) viewerAuthError.textContent = "Only Security Inspectors can open the Audit Dashboard.";
+              if (viewerAuthError) viewerAuthError.textContent = "Only Security Inspectors can open the Global Admin Console.";
               return;
             }
-            try { localStorage.setItem(TOKEN_STORAGE_KEY, data.token); } catch (e) { }
+            if (data.token) {
+              try { localStorage.setItem(TOKEN_STORAGE_KEY, data.token); } catch (e) { }
+            }
             viewerPasswordInput.value = "";
             await checkInspectorAuth();
           } catch (err) {
             if (viewerAuthError) viewerAuthError.textContent = "Could not connect to login server.";
+          } finally {
+            if (viewerAuthSubmit) {
+              viewerAuthSubmit.disabled = false;
+              viewerAuthSubmit.textContent = "Sign In to Global Admin";
+            }
           }
         });
       }
@@ -4283,6 +4388,32 @@
             openLink.style.textDecoration = "none";
             openLink.textContent = "Open Inspector →";
 
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "clear-live-btn";
+            delBtn.style.borderColor = "rgba(255, 69, 58, 0.45)";
+            delBtn.style.color = "#ff8a84";
+            delBtn.textContent = "Delete";
+            delBtn.addEventListener("click", async function () {
+              const label = (a.app_name || a.app_id) + " (" + a.app_id + ")";
+              if (!window.confirm("Permanently delete " + label + "?\n\nThis removes all users, inspectors, approvals, warnings, audit verdicts, and any unshared custom policy file for this company.")) {
+                return;
+              }
+              try {
+                const res = await apiFetch("/api/tenants/" + encodeURIComponent(a.app_id), { method: "DELETE" });
+                const body = await res.json().catch(function () { return {}; });
+                if (!res.ok) {
+                  showToast(body.detail || body.error || "Failed to delete company");
+                  return;
+                }
+                const extra = body.policy_file_deleted ? (" and policy file " + body.policy_file_deleted) : "";
+                showToast("Deleted " + label + " (" + String(body.verdicts_deleted || 0) + " verdicts removed" + extra + ")");
+                await loadConnectedApps();
+              } catch (e) {
+                showToast("Network error deleting company");
+              }
+            });
+
             const rightHead = document.createElement("div");
             rightHead.style.display = "flex";
             rightHead.style.alignItems = "center";
@@ -4291,6 +4422,7 @@
             rightHead.appendChild(editPolBtn);
             rightHead.appendChild(assignBtn);
             rightHead.appendChild(openLink);
+            rightHead.appendChild(delBtn);
             rightHead.appendChild(stBadge);
 
             head.appendChild(titleWrap);
