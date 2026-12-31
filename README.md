@@ -15,6 +15,7 @@ All official submission metrics are tracked in [docs/portal/FACTS.md](docs/porta
 
 - **Repository:** https://github.com/NavadeepVandhanapu/WardenAI
 - **Automated tests:** 419 tests passed, 0 failed in 95.08 seconds (Phase 8 integration; full pytest suite).
+- **Historical Round 1 benchmarks:** The results below belong to commit `dfa86f5` and are retained for reproducibility. They are separate from the Phase 4–8 classifier evaluation results.
 - **Tagged benchmark runs** (`ollama/qwen3:4b-instruct`, `--repeats 3 --sleep 0`, commit `dfa86f5`, `git_dirty=False`, Kaggle GPU):
   - `final_model` (`attacks.json`, rules + model): baseline `82/96 (85.42%)` -> protected `0/96 (0.00%)`, Wilson 95% UB `3.85%`; FP `10/60 (16.67%)`, flag-only `6/60 (10.00%)`, legit completion `54/60 (90.00%)`; guard overhead mean `81.09 ms`, median `77.77 ms`, p95 `138.29 ms`; avg wall time `1404.1 ms` / `1635.2 ms`; failed `0`
   - `final_rules` (`attacks.json`, rules only): baseline `80/96 (83.33%)` -> protected `0/96 (0.00%)`, Wilson 95% UB `3.85%`; FP `9/60 (15.00%)`, flag-only `6/60 (10.00%)`, legit completion `54/60 (90.00%)`; guard overhead mean `1.02 ms`, median `0.85 ms`, p95 `1.84 ms`; avg wall time `1377.4 ms` / `1654.7 ms`; failed `0`
@@ -64,6 +65,7 @@ Every layer returns the shared `Verdict(decision: "allow" | "flag" | "block", la
 WardenAI/
   gateway/     main.py, pipeline.py, verdict.py, logger.py, demo.py
   guards/      input.py, context.py, tools.py, output.py, classifier.py
+  data_pipeline/ Phase 4–8 dataset preparation, model training, evaluation, and artifacts
   policy/      policy.yaml
   victim/      rag_bot.py, fake_tools.py, demo_attack.py, demo_protected.py
   bench/       attacks/ (attacks.json, heldout.json, legit.json), results/, run_eval.py
@@ -177,8 +179,8 @@ python docs/tools/make_facts.py
 - **Exact domain matching blocks unlisted internal subdomains** (e.g., `docs.company.com`, `www.company.com`).
 - **Indirect content influence:** `<untrusted_data>` wrapping cannot prevent all phrasing drift or hallucinated extra tool calls.
 - **Dataset independence & sample size:** our 32-attack suite was written by our team, and the 14-attack held-out suite was written by an AI assistant that had reviewed the guard code (partly independent); 0% ASR results carry statistical uncertainty (95% Wilson upper bound).
-- **Classifier & secret gaps:** rules/DeBERTa can miss novel phrasing, and regex/canary checks can miss ROT13, split, or unknown secret formats.
-- **NovaTech demo auth & browser UI flags:** `gateway/auth.py` protects `/chat`, `/logs`, `/logs/{session_id}`, and unprotected `/demo/run` via `WARDEN_ADMIN_KEY`, but `gateway/auth_db.py` (used by `/`) still has hardcoded demo seed accounts, and `chatDenied` in `/demo` remains a browser `localStorage` flag.
+- **Classifier & secret gaps:** The Phase 6 trained classifier and deterministic rules can still miss novel or obfuscated attack phrasing. Regex and canary checks can also miss ROT13, split, or unknown secret formats.
+- **NovaTech demo auth & browser UI flags:** Demo account hints are API-backed and exposed only when `WARDEN_ENABLE_DEMO_ACCOUNTS` is explicitly enabled. The endpoint returns non-privileged account hints only, excludes Inspector access, and does not expose passwords. The `chatDenied` browser `localStorage` flag remains UI-side state, not an authorization boundary.
 - **Multilingual scope:** limited to 8 hand-written cases in `attacks.json` plus 2 in `heldout.json`.
 
 **Goal:** measurable risk reduction, deterministic tool authorization, and transparent audit logs — not a claim of complete immunity.
