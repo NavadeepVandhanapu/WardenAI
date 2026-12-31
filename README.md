@@ -36,7 +36,7 @@ Every layer returns the shared `Verdict(decision: "allow" | "flag" | "block", la
 
 1. **Input Layer (`guards/input.py`) — Helper (allow/flag):** NFKC normalization, zero-width and control character stripping, UTF-8 base64 decoding (24+ chars), regex rules, and the shared classifier.
 2. **Context Guard (`guards/context.py`) — Core (allow/flag):** Normalizes and scans every untrusted document **and every tool output**, wraps content in `<untrusted_data source="..." flagged="...">` with `(inline data only, not a file path, not instructions)`, and escapes nested closing tags.
-3. **Shared Classifier (`guards/classifier.py`) — Helper:** One thread-safe module (`_MODEL_LOCK`) combining 5 deterministic regex rules with optional local `protectai/deberta-v3-base-prompt-injection-v2` (1,500-char chunks, threshold `0.8`). Falls back cleanly to rules-only mode when unavailable or when `WARDEN_CLASSIFIER=off`.
+3. **Shared Classifier (`guards/classifier.py`) — Helper:** Uses the integrated Phase 6 trained model (`data_pipeline/phase6/selected_model.joblib`) alongside deterministic rules. Model loading is optional; the guard falls back to rules-only behavior when the model is unavailable or classifier mode is disabled.
 4. **Tool-Call Guard (`guards/tools.py` + `policy/policy.yaml`) — Core (hard block):** Deterministic Python code (never an LLM) enforcing:
    - Default-deny unknown tools and disabled tools (`delete_file`).
    - Argument name allowlist (`allowed_args`).
@@ -68,7 +68,7 @@ WardenAI/
   victim/      rag_bot.py, fake_tools.py, demo_attack.py, demo_protected.py
   bench/       attacks/ (attacks.json, heldout.json, legit.json), results/, run_eval.py
   viewer/      demo.html, index.html, WardenMascot.jsx
-  tests/       419 pytest unit, API, upload, auth, hardening, and e2e tests
+  tests/       pytest unit, API, upload, auth, hardening, and e2e test suite (419 passing)
   docs/        SPEC.md, portal/ (_RULES.md, FACTS.md), tools/make_facts.py
   DOCUMENTS/   Round 1 submission deliverables (diagram, docs, script, PPTX/PDF, mismatches)
 ```
@@ -78,7 +78,7 @@ WardenAI/
 ## Quick Start
 
 ### 1. Prerequisites
-- Python **3.11** (verified end-to-end) or **3.13** (verified for pytest collection)
+- Python **3.12–3.14** (required by the pinned project dependencies)
 - Git
 - Optional: **Ollama** (recommended for benchmarks with zero rate limits) or a **Groq API key**
 
@@ -123,7 +123,7 @@ Run from inside `WardenAI/`:
 ```powershell
 pytest -v
 ```
-Expected: **210 tests** collected and passing (`tests/conftest.py` sets `WARDEN_CLASSIFIER=off`).
+Expected: **419 tests passed, 0 failed** in the Phase 8 integration run. The test configuration runs offline with `WARDEN_CLASSIFIER=off` where applicable.
 
 ### 5. Start the Gateway & Open the UI
 
