@@ -584,6 +584,37 @@ class TenantDB:
                 cur = conn.execute("DELETE FROM tenants WHERE tenant_id = ?", (tenant_id,))
         return cur.rowcount > 0
 
+    def purge_tenant(self, tenant_id: str) -> dict[str, Any] | None:
+        """Delete a tenant, all cascaded records, and all its ext:<tenant_id>:* verdicts."""
+        pat = self._tenant_like_pattern(tenant_id)
+        with closing(self._connect()) as conn:
+            with conn:
+                row = conn.execute(
+                    "SELECT tenant_id, name, policy_name, policy_yaml FROM tenants WHERE tenant_id = ?",
+                    (tenant_id,),
+                ).fetchone()
+                if row is None:
+                    return None
+                policy_name = str(row["policy_name"] or "")
+                still_used_row = conn.execute(
+                    "SELECT COUNT(*) FROM tenants WHERE policy_name = ? AND tenant_id != ?",
+                    (policy_name, tenant_id),
+                ).fetchone()
+                policy_still_used = int(still_used_row[0]) > 0 if still_used_row else False
+
+                v_cur = conn.execute(
+                    "DELETE FROM verdicts WHERE session_id LIKE ? ESCAPE '\\'",
+                    (pat,),
+                )
+                conn.execute("DELETE FROM tenants WHERE tenant_id = ?", (tenant_id,))
+        return {
+            "tenant_id": tenant_id,
+            "name": str(row["name"]),
+            "policy_name": policy_name,
+            "policy_still_used": policy_still_used,
+            "verdicts_deleted": int(v_cur.rowcount),
+        }
+
     # --- Per-tenant inspector auth ---
 
     def authenticate_inspector(

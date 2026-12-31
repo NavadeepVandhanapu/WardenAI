@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>WardenAI — Zero-Trust AI Firewall</title>
+  <style>
+    :root {
+      --bg: #080a0f;
+      --card: #11151f;
+      --card-2: #161b28;
+      --border: rgba(255,255,255,0.09);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #f59e0b;
+      --allow: #10b981;
+      --blue: #60a5fa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 80% 10%, rgba(245,158,11,0.12), transparent 38%),
+        radial-gradient(circle at 15% 85%, rgba(16,185,129,0.08), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      display: flex; align-items: center; justify-content: center;
+      padding: 32px 20px;
+    }
+    .wrap { width: 100%; max-width: 920px; }
+    .top {
+      display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 14px; margin-bottom: 36px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      color: #080a0f; font-weight: 900; font-size: 22px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 24px rgba(245,158,11,0.25);
+    }
+    .brand h1 { margin: 0; font-size: 22px; letter-spacing: -0.02em; }
+    .brand p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(16,185,129,0.1); border: 1px solid rgba(16,185,129,0.32);
+      color: #6ee7b7; font-size: 12px; font-weight: 600;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--allow); }
+    .hero { margin-bottom: 30px; }
+    .tagline {
+      margin: 0 0 10px; font-size: clamp(30px, 5vw, 44px);
+      font-weight: 800; letter-spacing: -0.03em; line-height: 1.1;
+    }
+    .tagline span { color: var(--accent); }
+    .sub {
+      margin: 0; max-width: 660px; font-size: 15.5px; line-height: 1.6;
+      color: var(--muted);
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 16px; margin-bottom: 24px;
+    }
+    .card {
+      text-decoration: none; color: inherit;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px;
+      display: flex; flex-direction: column; gap: 10px;
+      transition: transform .15s, border-color .15s, background .15s;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(245,158,11,0.55);
+      background: var(--card-2);
+    }
+    .card-tag {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.06em; color: var(--accent);
+    }
+    .card h2 { margin: 0; font-size: 19px; }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.5; flex: 1; }
+    .card-cta {
+      margin-top: 6px; font-size: 13px; font-weight: 700; color: #fcd34d;
+    }
+    .pillars {
+      display: flex; flex-wrap: wrap; gap: 8px;
+      padding: 14px 16px; border-radius: 12px;
+      background: rgba(255,255,255,0.025); border: 1px solid var(--border);
+      font-size: 12px; color: var(--muted);
+    }
+    .pill {
+      padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--card); color: #e5e7eb;
+    }
+    .foot {
+      margin-top: 18px; font-size: 12px; color: var(--muted);
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+    .foot code { color: #93c5fd; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <div class="logo">W</div>
+        <div>
+          <h1>WardenAI</h1>
+          <p>Zero-Trust AI Guardrail &amp; Plug-In Firewall</p>
+        </div>
+      </div>
+      <div class="status-pill"><span class="dot"></span><span id="live-status">Gateway Online</span></div>
+    </div>
+
+    <div class="hero">
+      <h2 class="tagline">The AI proposes. <span>Code decides.</span></h2>
+      <p class="sub">
+        Plug WardenAI into any company chatbot over one API endpoint and YAML policy.
+        Every connected company gets its own isolated Security Inspector, API key, access controls, approval queue, and audit log.
+      </p>
+    </div>
+
+    <div class="grid">
+      <a class="card" href="/viewer">
+        <span class="card-tag">Control Plane</span>
+        <h2>Global Admin Console</h2>
+        <p>
+          Onboard external company chatbots, author YAML policies right in the UI,
+          assign dedicated Inspector logins, monitor live connection status, and launch each company’s isolated Inspector.
+        </p>
+        <span class="card-cta">Open Global Admin (/viewer) →</span>
+      </a>
+
+      <a class="card" href="/demo">
+        <span class="card-tag">Interactive Pitch</span>
+        <h2>8-Layer Security Trace Demo</h2>
+        <p>
+          Run live prompt-injection, indirect PDF/OCR, and exfiltration scenarios side-by-side
+          with Protection ON vs. OFF using the real-time 8-layer security trace.
+        </p>
+        <span class="card-cta">Open Live Demo (/demo) →</span>
+      </a>
+    </div>
+
+    <div class="pillars">
+      <span class="pill">Multi-Tenant Isolation</span>
+      <span class="pill">UI-Managed YAML Policies</span>
+      <span class="pill">Plug-In Tool Guard API</span>
+      <span class="pill">PDF / Image OCR Scanning</span>
+      <span class="pill">DLP PII Redaction</span>
+      <span class="pill">Human-in-the-Loop Approvals</span>
+    </div>
+
+    <div class="foot">
+      <span>External Chatbot Hook: <code>POST /api/guard/tool</code></span>
+      <span>Per-Company Inspector: <code>/inspector/&lt;company_id&gt;</code></span>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      fetch("/api/guard/apps")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !Array.isArray(d.apps)) return;
+          const live = d.apps.filter(function (a) { return a.status === "connected"; }).length;
+          document.getElementById("live-status").textContent =
+            live === 1 ? "Gateway Online · 1 company connected" : "Gateway Online · " + live + " companies connected";
+        })
+        .catch(function () {});
+    })();
+  </script>
+</body>
+</html>

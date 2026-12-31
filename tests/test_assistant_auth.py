@@ -16,7 +16,9 @@ def test_root_serves_novatech_assistant(tmp_path, monkeypatch):
     client = TestClient(app)
     res = client.get("/")
     assert res.status_code == 200
-    assert "NovaTech AI Assistant" in res.text
+    assert "WardenAI" in res.text
+    assert "/viewer" in res.text
+    assert "/demo" in res.text
 
 
 def test_auth_login_rbac_and_custom_user_lifecycle(tmp_path, monkeypatch):

@@ -33,6 +33,7 @@ router = APIRouter(prefix="/api/tenants", tags=["Multi-Tenant Inspectors"])
 
 _TENANT_COOKIE = "warden_tenant_session"
 _POLICY_DIR = (Path(__file__).resolve().parent.parent / "policy").resolve()
+_PROTECTED_POLICY_FILES = frozenset({"policy.yaml", "rbac.yaml", "labels.yaml", "refund_policy.yaml"})
 
 _BLANK_TEMPLATE = """version: 1
 default: deny
@@ -209,7 +210,7 @@ def list_policy_templates(
     ]
     for fname, label in (
         ("refund_policy.yaml", "Refund & Ticketing Bot (Amount Cap)"),
-        ("policy.yaml", "Email & File Assistant (NovaTech-style)"),
+        ("policy.yaml", "Email & File Assistant (Generic)"),
     ):
         p = _POLICY_DIR / fname
         if p.is_file():
@@ -257,6 +258,43 @@ def onboard_tenant(
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"ok": True, **created}
+
+
+@router.delete("/{tenant_id}")
+def delete_tenant_completely(
+    tenant_id: str,
+    authorization: str | None = Header(default=None),
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+) -> dict[str, Any]:
+    """Delete a company, all its SQLite data/verdicts, and any unshared custom policy file."""
+    if _is_global_inspector(authorization, x_warden_key) is None:
+        raise HTTPException(status_code=401, detail="Global Security Inspector authentication required.")
+    clean_tid = _validate_app_id(tenant_id)
+    summary = TenantDB().purge_tenant(clean_tid)
+    if summary is None:
+        raise HTTPException(status_code=404, detail=f"Company '{clean_tid}' not found.")
+
+    policy_file_deleted: str | None = None
+    pname = summary["policy_name"]
+    if (
+        pname
+        and pname not in _PROTECTED_POLICY_FILES
+        and not summary["policy_still_used"]
+    ):
+        try:
+            candidate = _resolve_policy_path(pname)
+            candidate.unlink(missing_ok=True)
+            policy_file_deleted = pname
+        except HTTPException:
+            # UI-only policy stored in SQLite (no disk file) or invalid filename — safe to ignore
+            pass
+
+    return {
+        "ok": True,
+        "tenant_id": clean_tid,
+        "verdicts_deleted": summary["verdicts_deleted"],
+        "policy_file_deleted": policy_file_deleted,
+    }
 
 
 @router.post("/{tenant_id}/inspectors")

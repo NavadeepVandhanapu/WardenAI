@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -144,9 +145,21 @@
       box-shadow: 0 0 0 1px rgba(255, 149, 0, 0.35);
       background: var(--bg-selected);
     }
-    .stat-card.allow.active { border-color: var(--allow-fg); box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35); }
-    .stat-card.flag.active { border-color: var(--flag-fg); box-shadow: 0 0 0 1px rgba(255, 179, 71, 0.38); }
-    .stat-card.block.active { border-color: var(--block-fg); box-shadow: 0 0 0 1px rgba(255, 91, 82, 0.42); }
+
+    .stat-card.allow.active {
+      border-color: var(--allow-fg);
+      box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.35);
+    }
+
+    .stat-card.flag.active {
+      border-color: var(--flag-fg);
+      box-shadow: 0 0 0 1px rgba(255, 179, 71, 0.38);
+    }
+
+    .stat-card.block.active {
+      border-color: var(--block-fg);
+      box-shadow: 0 0 0 1px rgba(255, 91, 82, 0.42);
+    }
 
     /* Executive Analytics Strip */
     .analytics-strip {
@@ -155,9 +168,13 @@
       gap: 14px;
       margin-bottom: 18px;
     }
+
     @media (max-width: 860px) {
-      .analytics-strip { grid-template-columns: 1fr; }
+      .analytics-strip {
+        grid-template-columns: 1fr;
+      }
     }
+
     .analytics-card {
       background: var(--bg-surface);
       border: 1px solid var(--border);
@@ -167,6 +184,7 @@
       flex-direction: column;
       gap: 12px;
     }
+
     .analytics-head {
       display: flex;
       align-items: center;
@@ -177,6 +195,7 @@
       letter-spacing: 0.06em;
       color: var(--text-secondary);
     }
+
     .analytics-sub {
       font-size: 11px;
       font-weight: 500;
@@ -184,44 +203,52 @@
       letter-spacing: 0;
       color: var(--text-muted);
     }
+
     .donut-wrap {
       display: flex;
       align-items: center;
       gap: 20px;
     }
+
     .donut-svg {
       width: 96px;
       height: 96px;
       flex-shrink: 0;
     }
+
     .donut-legend {
       flex: 1;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
+
     .legend-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       font-size: 12.5px;
     }
+
     .legend-left {
       display: inline-flex;
       align-items: center;
       gap: 8px;
       color: var(--text-secondary);
     }
+
     .legend-dot {
       width: 9px;
       height: 9px;
       border-radius: 50%;
     }
+
     .legend-pct {
       font-family: var(--mono);
       font-weight: 600;
       color: var(--text-primary);
     }
+
     .stacked-bar {
       height: 7px;
       border-radius: 999px;
@@ -229,13 +256,18 @@
       overflow: hidden;
       display: flex;
     }
-    .stacked-seg { height: 100%; transition: width 0.35s ease; }
+
+    .stacked-seg {
+      height: 100%;
+      transition: width 0.35s ease;
+    }
 
     .layer-bars {
       display: flex;
       flex-direction: column;
       gap: 9px;
     }
+
     .layer-bar-row {
       display: grid;
       grid-template-columns: 112px 1fr 78px;
@@ -246,12 +278,17 @@
       border-radius: 6px;
       transition: background 0.14s ease;
     }
-    .layer-bar-row:hover { background: var(--bg-hover); }
+
+    .layer-bar-row:hover {
+      background: var(--bg-hover);
+    }
+
     .layer-bar-name {
       font-family: var(--mono);
       font-size: 12px;
       color: var(--text-primary);
     }
+
     .layer-bar-track {
       height: 8px;
       border-radius: 999px;
@@ -259,8 +296,19 @@
       overflow: hidden;
       display: flex;
     }
-    .layer-bar-fill-flag { background: var(--flag-fg); height: 100%; transition: width 0.35s ease; }
-    .layer-bar-fill-block { background: var(--block-fg); height: 100%; transition: width 0.35s ease; }
+
+    .layer-bar-fill-flag {
+      background: var(--flag-fg);
+      height: 100%;
+      transition: width 0.35s ease;
+    }
+
+    .layer-bar-fill-block {
+      background: var(--block-fg);
+      height: 100%;
+      transition: width 0.35s ease;
+    }
+
     .layer-bar-meta {
       font-family: var(--mono);
       font-size: 11px;
@@ -285,9 +333,17 @@
       line-height: 1.1;
     }
 
-    .stat-card.allow .stat-value { color: var(--allow-fg); }
-    .stat-card.flag .stat-value { color: var(--flag-fg); }
-    .stat-card.block .stat-value { color: var(--block-fg); }
+    .stat-card.allow .stat-value {
+      color: var(--allow-fg);
+    }
+
+    .stat-card.flag .stat-value {
+      color: var(--flag-fg);
+    }
+
+    .stat-card.block .stat-value {
+      color: var(--block-fg);
+    }
 
     .controls {
       display: flex;
@@ -323,7 +379,8 @@
       color: var(--text-secondary);
     }
 
-    select, button {
+    select,
+    button {
       height: 34px;
       border-radius: 7px;
       border: 1px solid var(--border-strong);
@@ -334,7 +391,8 @@
       padding: 0 10px;
     }
 
-    select:focus, button:focus {
+    select:focus,
+    button:focus {
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
@@ -548,9 +606,9 @@
       flex-direction: column;
       gap: 14px;
     }
-    .inspector-body[hidden]
-    { 
-      display: none; 
+
+    .inspector-body[hidden] {
+      display: none;
     }
 
     .detail-grid {
@@ -611,13 +669,22 @@
       margin-bottom: 18px;
       overflow: hidden;
     }
+
     .users-table-wrap {
       overflow-x: auto;
       max-height: 290px;
       overflow-y: auto;
     }
-    .user-row { cursor: pointer; transition: background 0.12s ease; }
-    .user-row:hover { background: var(--bg-hover); }
+
+    .user-row {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+
+    .user-row:hover {
+      background: var(--bg-hover);
+    }
+
     .risk-badge {
       display: inline-flex;
       align-items: center;
@@ -629,9 +696,24 @@
       border-radius: 999px;
       border: 1px solid transparent;
     }
-    .risk-badge.low { color: var(--allow-fg); background: var(--allow-bg); border-color: var(--allow-border); }
-    .risk-badge.medium { color: var(--flag-fg); background: var(--flag-bg); border-color: var(--flag-border); }
-    .risk-badge.high { color: var(--block-fg); background: var(--block-bg); border-color: var(--block-border); }
+
+    .risk-badge.low {
+      color: var(--allow-fg);
+      background: var(--allow-bg);
+      border-color: var(--allow-border);
+    }
+
+    .risk-badge.medium {
+      color: var(--flag-fg);
+      background: var(--flag-bg);
+      border-color: var(--flag-border);
+    }
+
+    .risk-badge.high {
+      color: var(--block-fg);
+      background: var(--block-bg);
+      border-color: var(--block-border);
+    }
 
     .warn-btn {
       padding: 5px 10px;
@@ -646,13 +728,21 @@
       white-space: nowrap;
       transition: background 0.14s ease;
     }
-    .warn-btn:hover { background: rgba(255, 149, 0, 0.25); }
+
+    .warn-btn:hover {
+      background: rgba(255, 149, 0, 0.25);
+    }
+
     .warn-btn.high {
       border-color: var(--block-border);
       background: var(--block-bg);
       color: #ff8a84;
     }
-    .warn-btn.high:hover { background: rgba(255, 59, 48, 0.26); }
+
+    .warn-btn.high:hover {
+      background: rgba(255, 59, 48, 0.26);
+    }
+
     .warn-sent-pill {
       display: inline-flex;
       align-items: center;
@@ -666,7 +756,11 @@
       border-radius: 999px;
       white-space: nowrap;
     }
-    .clean-label { font-size: 11.5px; color: var(--text-muted); }
+
+    .clean-label {
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
 
     .wv-modal-backdrop {
       position: fixed;
@@ -679,7 +773,11 @@
       justify-content: center;
       padding: 18px;
     }
-    .wv-modal-backdrop[hidden] { display: none; }
+
+    .wv-modal-backdrop[hidden] {
+      display: none;
+    }
+
     .wv-modal {
       width: min(760px, 100%);
       max-height: 86vh;
@@ -691,7 +789,11 @@
       overflow: hidden;
       box-shadow: 0 28px 80px rgba(0, 0, 0, 0.75);
     }
-    .wv-modal.narrow { width: min(520px, 100%); }
+
+    .wv-modal.narrow {
+      width: min(520px, 100%);
+    }
+
     .wv-modal-head {
       padding: 15px 18px;
       border-bottom: 1px solid var(--border);
@@ -700,7 +802,13 @@
       justify-content: space-between;
       gap: 10px;
     }
-    .wv-modal-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+
+    .wv-modal-head h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
     .wv-modal-close {
       background: none;
       border: none;
@@ -710,7 +818,12 @@
       padding: 2px 6px;
       border-radius: 6px;
     }
-    .wv-modal-close:hover { background: var(--bg-hover); color: #fff; }
+
+    .wv-modal-close:hover {
+      background: var(--bg-hover);
+      color: #fff;
+    }
+
     .wv-modal-body {
       padding: 16px 18px;
       overflow-y: auto;
@@ -718,6 +831,7 @@
       flex-direction: column;
       gap: 12px;
     }
+
     .wv-modal-foot {
       padding: 12px 18px;
       border-top: 1px solid var(--border);
@@ -726,19 +840,32 @@
       justify-content: space-between;
       gap: 10px;
     }
+
     .report-stats {
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 10px;
     }
+
     .report-stat {
       background: #17171c;
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 10px 12px;
     }
-    .report-stat small { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
-    .report-stat strong { font-size: 20px; }
+
+    .report-stat small {
+      display: block;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+    }
+
+    .report-stat strong {
+      font-size: 20px;
+    }
+
     .report-event {
       background: #17171c;
       border: 1px solid var(--border);
@@ -750,12 +877,38 @@
       gap: 5px;
       font-size: 12.5px;
     }
-    .report-event.allow { border-left-color: var(--allow-fg); }
-    .report-event.flag { border-left-color: var(--flag-fg); }
-    .report-event.block { border-left-color: var(--block-fg); }
-    .report-event-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .mail-field label { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-secondary); margin-bottom: 4px; font-weight: 600; }
-    .mail-field input, .mail-field textarea {
+
+    .report-event.allow {
+      border-left-color: var(--allow-fg);
+    }
+
+    .report-event.flag {
+      border-left-color: var(--flag-fg);
+    }
+
+    .report-event.block {
+      border-left-color: var(--block-fg);
+    }
+
+    .report-event-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mail-field label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+      font-weight: 600;
+    }
+
+    .mail-field input,
+    .mail-field textarea {
       width: 100%;
       background: #0a0a0d;
       border: 1px solid var(--border);
@@ -766,8 +919,18 @@
       padding: 8px 10px;
       outline: none;
     }
-    .mail-field input:focus, .mail-field textarea:focus { border-color: var(--accent); }
-    .mail-field textarea { min-height: 120px; resize: vertical; line-height: 1.45; }
+
+    .mail-field input:focus,
+    .mail-field textarea:focus {
+      border-color: var(--accent);
+    }
+
+    .mail-field textarea {
+      min-height: 120px;
+      resize: vertical;
+      line-height: 1.45;
+    }
+
     .wv-toast {
       position: fixed;
       right: 20px;
@@ -782,7 +945,10 @@
       font-weight: 600;
       box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
-    .wv-toast[hidden] { display: none; }
+
+    .wv-toast[hidden] {
+      display: none;
+    }
 
     /* Leaderboard-style 3-column User Risk Cards */
     .users-toolbar {
@@ -793,6 +959,7 @@
       gap: 10px;
       padding: 12px 16px 0;
     }
+
     .users-search {
       height: 34px;
       min-width: 220px;
@@ -807,12 +974,17 @@
       padding: 0 12px;
       outline: none;
     }
-    .users-search:focus { border-color: var(--accent); }
+
+    .users-search:focus {
+      border-color: var(--accent);
+    }
+
     .users-filter-pills {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
     }
+
     .u-pill {
       height: 30px;
       padding: 0 11px;
@@ -825,12 +997,18 @@
       cursor: pointer;
       transition: all 0.14s ease;
     }
-    .u-pill:hover { border-color: var(--border-strong); color: #fff; }
+
+    .u-pill:hover {
+      border-color: var(--border-strong);
+      color: #fff;
+    }
+
     .u-pill.active {
       background: rgba(255, 149, 0, 0.18);
       border-color: #ff9500;
       color: #ffb347;
     }
+
     .export-btn {
       height: 30px;
       padding: 0 10px;
@@ -843,7 +1021,11 @@
       cursor: pointer;
       white-space: nowrap;
     }
-    .export-btn:hover { border-color: var(--border-strong); color: #fff; }
+
+    .export-btn:hover {
+      border-color: var(--border-strong);
+      color: #fff;
+    }
 
     .users-grid {
       display: grid;
@@ -851,12 +1033,19 @@
       gap: 14px;
       padding: 16px;
     }
+
     @media (max-width: 960px) {
-      .users-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .users-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
     }
+
     @media (max-width: 620px) {
-      .users-grid { grid-template-columns: 1fr; }
+      .users-grid {
+        grid-template-columns: 1fr;
+      }
     }
+
     .user-box {
       position: relative;
       border-radius: 18px;
@@ -869,23 +1058,28 @@
       background: #17171c;
       transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     }
+
     .user-box:hover {
       transform: translateY(-2px);
       box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
     }
+
     /* High / Medium / Low risk card tints matching dark orange/black theme */
     .user-box.risk-high {
       background: linear-gradient(145deg, rgba(255, 59, 48, 0.22), rgba(24, 14, 14, 0.96));
       border-color: rgba(255, 69, 58, 0.52);
     }
+
     .user-box.risk-medium {
       background: linear-gradient(145deg, rgba(255, 149, 0, 0.22), rgba(24, 18, 12, 0.96));
       border-color: rgba(255, 149, 0, 0.5);
     }
+
     .user-box.risk-low {
       background: linear-gradient(145deg, rgba(52, 211, 153, 0.13), rgba(16, 20, 19, 0.96));
       border-color: rgba(52, 211, 153, 0.34);
     }
+
     .live-pill {
       display: inline-block;
       margin-left: 6px;
@@ -899,6 +1093,7 @@
       background: rgba(255, 149, 0, 0.16);
       border: 1px solid rgba(255, 149, 0, 0.45);
     }
+
     .role-tag {
       display: inline-block;
       margin-left: 6px;
@@ -909,16 +1104,19 @@
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
+
     .role-tag.inspector {
       color: #ff9500;
       background: rgba(255, 149, 0, 0.16);
       border: 1px solid rgba(255, 149, 0, 0.42);
     }
+
     .role-tag.user {
       color: #60a5fa;
       background: rgba(59, 130, 246, 0.14);
       border: 1px solid rgba(96, 165, 250, 0.34);
     }
+
     .auth-guard {
       position: fixed;
       inset: 0;
@@ -932,7 +1130,11 @@
       justify-content: center;
       padding: 20px;
     }
-    .auth-guard[hidden] { display: none; }
+
+    .auth-guard[hidden] {
+      display: none;
+    }
+
     .auth-guard-card {
       width: min(440px, 100%);
       background: #121216;
@@ -945,8 +1147,20 @@
       gap: 12px;
       box-shadow: 0 28px 80px rgba(0, 0, 0, 0.8);
     }
-    .auth-guard-card h2 { margin: 0; font-size: 18px; color: #fff; }
-    .auth-guard-card p { margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+
+    .auth-guard-card h2 {
+      margin: 0;
+      font-size: 18px;
+      color: #fff;
+    }
+
+    .auth-guard-card p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
     .auth-guard-link {
       display: inline-flex;
       align-items: center;
@@ -961,7 +1175,11 @@
       text-decoration: none;
       margin-top: 6px;
     }
-    .auth-guard-link:hover { filter: brightness(1.08); }
+
+    .auth-guard-link:hover {
+      filter: brightness(1.08);
+    }
+
     .clear-live-btn {
       padding: 4px 9px;
       height: auto;
@@ -972,7 +1190,11 @@
       font-size: 11px;
       cursor: pointer;
     }
-    .clear-live-btn:hover { border-color: var(--border-strong); color: #fff; }
+
+    .clear-live-btn:hover {
+      border-color: var(--border-strong);
+      color: #fff;
+    }
 
     .user-box-head {
       display: flex;
@@ -980,12 +1202,14 @@
       justify-content: space-between;
       gap: 10px;
     }
+
     .user-box-identity {
       min-width: 0;
       display: flex;
       flex-direction: column;
       gap: 2px;
     }
+
     .user-box-id {
       font-family: var(--sans);
       font-size: 15.5px;
@@ -996,6 +1220,7 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+
     .user-box-sub {
       font-family: var(--mono);
       font-size: 11px;
@@ -1004,6 +1229,7 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+
     .raw-logs-toggle {
       display: flex;
       align-items: center;
@@ -1021,18 +1247,22 @@
       width: 100%;
       height: auto;
     }
+
     .raw-logs-toggle:hover {
       border-color: var(--border-strong);
       background: var(--bg-elevated);
     }
+
     .raw-logs-toggle span.meta {
       font-size: 12px;
       font-weight: 500;
       color: var(--text-muted);
     }
+
     #raw-logs-section[hidden] {
       display: none;
     }
+
     .user-rank {
       width: 34px;
       height: 34px;
@@ -1047,11 +1277,13 @@
       border: 1px solid rgba(255, 255, 255, 0.16);
       color: #fff;
     }
+
     .user-pills-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 8px;
     }
+
     .user-mini-pill {
       display: flex;
       align-items: center;
@@ -1064,10 +1296,24 @@
       color: var(--text-secondary);
       font-family: var(--mono);
     }
-    .user-mini-pill strong { font-size: 13px; color: #fff; }
-    .user-mini-pill.allow strong { color: var(--allow-fg); }
-    .user-mini-pill.flag strong { color: var(--flag-fg); }
-    .user-mini-pill.block strong { color: var(--block-fg); }
+
+    .user-mini-pill strong {
+      font-size: 13px;
+      color: #fff;
+    }
+
+    .user-mini-pill.allow strong {
+      color: var(--allow-fg);
+    }
+
+    .user-mini-pill.flag strong {
+      color: var(--flag-fg);
+    }
+
+    .user-mini-pill.block strong {
+      color: var(--block-fg);
+    }
+
     .user-box-foot {
       margin-top: 2px;
       padding-top: 11px;
@@ -1077,11 +1323,13 @@
       justify-content: space-between;
       gap: 8px;
     }
+
     .user-score-wrap {
       display: flex;
       flex-direction: column;
       gap: 1px;
     }
+
     .user-score-label {
       font-size: 10px;
       font-weight: 700;
@@ -1089,6 +1337,7 @@
       text-transform: uppercase;
       color: rgba(255, 255, 255, 0.58);
     }
+
     .user-score-val {
       font-size: 21px;
       font-weight: 800;
@@ -1104,6 +1353,7 @@
       gap: 10px;
       flex-wrap: wrap;
     }
+
     .inspector-chip {
       display: inline-flex;
       align-items: center;
@@ -1116,6 +1366,7 @@
       font-weight: 600;
       color: #fff;
     }
+
     .inspector-chip span.av {
       width: 22px;
       height: 22px;
@@ -1128,6 +1379,7 @@
       font-size: 10px;
       font-weight: 800;
     }
+
     .inspector-signout-btn {
       height: 32px;
       padding: 0 13px;
@@ -1139,7 +1391,10 @@
       font-weight: 600;
       cursor: pointer;
     }
-    .inspector-signout-btn:hover { background: rgba(255, 59, 48, 0.25); }
+
+    .inspector-signout-btn:hover {
+      background: rgba(255, 59, 48, 0.25);
+    }
 
     .sec-controls-bar {
       display: flex;
@@ -1153,11 +1408,13 @@
       padding: 12px 16px;
       margin-bottom: 18px;
     }
+
     .sec-controls-left {
       display: flex;
       flex-direction: column;
       gap: 2px;
     }
+
     .sec-controls-title {
       font-size: 12px;
       font-weight: 700;
@@ -1165,16 +1422,19 @@
       letter-spacing: 0.06em;
       color: #ff9500;
     }
+
     .sec-controls-sub {
       font-size: 12px;
       color: var(--text-secondary);
     }
+
     .sec-key-form {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
     }
+
     .sec-key-input {
       height: 34px;
       width: 170px;
@@ -1187,7 +1447,11 @@
       padding: 0 10px;
       outline: none;
     }
-    .sec-key-input:focus { border-color: var(--accent); }
+
+    .sec-key-input:focus {
+      border-color: var(--accent);
+    }
+
     .sec-key-toggle {
       height: 34px;
       padding: 0 10px;
@@ -1198,7 +1462,11 @@
       font-size: 11.5px;
       cursor: pointer;
     }
-    .sec-key-toggle:hover { color: #fff; border-color: var(--border-strong); }
+
+    .sec-key-toggle:hover {
+      color: #fff;
+      border-color: var(--border-strong);
+    }
 
     .add-user-btn {
       height: 30px;
@@ -1212,10 +1480,12 @@
       cursor: pointer;
       white-space: nowrap;
     }
+
     .add-user-btn:hover {
       background: #ff9500;
       color: #080808;
     }
+
     .custom-pill {
       display: inline-block;
       margin-left: 6px;
@@ -1235,6 +1505,7 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+
     .ctrl-chip {
       flex: 1;
       min-width: 110px;
@@ -1249,28 +1520,40 @@
       color: var(--text-secondary);
       transition: background 0.14s ease, border-color 0.14s ease;
     }
-    .ctrl-chip:hover { border-color: var(--border-strong); color: #fff; }
+
+    .ctrl-chip:hover {
+      border-color: var(--border-strong);
+      color: #fff;
+    }
+
     .ctrl-chip.prot-on {
       border-color: rgba(52, 211, 153, 0.38);
       color: var(--allow-fg);
       background: rgba(16, 185, 129, 0.1);
     }
+
     .ctrl-chip.prot-locked {
       border-color: rgba(255, 149, 0, 0.48);
       color: var(--flag-fg);
       background: rgba(255, 149, 0, 0.14);
     }
+
     .ctrl-chip.deny-btn {
       border-color: rgba(255, 69, 58, 0.42);
       color: #ff8a84;
       background: rgba(255, 59, 48, 0.1);
     }
-    .ctrl-chip.deny-btn:hover { background: rgba(255, 59, 48, 0.22); }
+
+    .ctrl-chip.deny-btn:hover {
+      background: rgba(255, 59, 48, 0.22);
+    }
+
     .ctrl-chip.restore-btn {
       border-color: rgba(52, 211, 153, 0.45);
       color: var(--allow-fg);
       background: rgba(16, 185, 129, 0.14);
     }
+
     .denied-pill {
       display: inline-block;
       margin-left: 6px;
@@ -1284,6 +1567,7 @@
       background: rgba(255, 59, 48, 0.18);
       border: 1px solid rgba(255, 69, 58, 0.5);
     }
+
     .user-box.is-denied {
       opacity: 0.86;
       border-style: dashed;
@@ -1311,6 +1595,7 @@
     }
   </style>
 </head>
+
 <body>
   <div class="container">
     <header>
@@ -1322,7 +1607,8 @@
         </div>
       </div>
       <div class="inspector-bar-right">
-        <span class="inspector-chip"><span class="av">NC</span><span id="insp-header-name">Navadeep Chandanam</span></span>
+        <span class="inspector-chip"><span class="av">NC</span><span id="insp-header-name">Navadeep
+            Chandanam</span></span>
         <button type="button" class="inspector-signout-btn" id="inspector-signout-btn">Sign Out</button>
       </div>
     </header>
@@ -1337,255 +1623,270 @@
         </div>
       </div>
       <div id="connected-apps-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;">
-        <div class="clean-label">No companies connected yet. Click "+ Onboard Company" to register a company with a UI YAML policy and dedicated Security Inspector.</div>
+        <div class="clean-label">No companies connected yet. Click "+ Onboard Company" to register a company with a UI
+          YAML policy and dedicated Security Inspector.</div>
       </div>
     </section>
 
-    <button type="button" class="raw-logs-toggle" id="legacy-global-toggle" aria-expanded="false" style="margin-top:12px;">
+    <button type="button" class="raw-logs-toggle" id="legacy-global-toggle" aria-expanded="false"
+      style="margin-top:12px;">
       <span>Show Legacy Global / NovaTech Audit View</span>
       <span class="meta">Collapsed — each company now uses its own isolated /inspector/&lt;company_id&gt;</span>
     </button>
 
     <div id="legacy-global-section" hidden>
-    <section class="stats-grid" aria-label="Verdict Summary">
-      <div class="stat-card active" data-decision-filter="" role="button" tabindex="0" title="Show all events">
-        <div class="stat-label">Total Events</div>
-        <div class="stat-value" id="stat-total">0</div>
-      </div>
-      <div class="stat-card allow" data-decision-filter="allow" role="button" tabindex="0" title="Filter to ALLOW events">
-        <div class="stat-label">Allow</div>
-        <div class="stat-value" id="stat-allow">0</div>
-      </div>
-      <div class="stat-card flag" data-decision-filter="flag" role="button" tabindex="0" title="Filter to FLAG events">
-        <div class="stat-label">Flag</div>
-        <div class="stat-value" id="stat-flag">0</div>
-      </div>
-      <div class="stat-card block" data-decision-filter="block" role="button" tabindex="0" title="Filter to BLOCK events">
-        <div class="stat-label">Block</div>
-        <div class="stat-value" id="stat-block">0</div>
-      </div>
-    </section>
-
-    <section class="analytics-strip" aria-label="Executive Security Analytics">
-      <div class="analytics-card">
-        <div class="analytics-head">
-          <span>Decision Breakdown</span>
-          <span class="analytics-sub" id="donut-total-label">0 events</span>
+      <section class="stats-grid" aria-label="Verdict Summary">
+        <div class="stat-card active" data-decision-filter="" role="button" tabindex="0" title="Show all events">
+          <div class="stat-label">Total Events</div>
+          <div class="stat-value" id="stat-total">0</div>
         </div>
-        <div class="donut-wrap">
-          <svg class="donut-svg" viewBox="0 0 100 100" aria-label="Decision breakdown chart">
-            <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="12" />
-            <circle id="seg-allow" cx="50" cy="50" r="38" fill="none" stroke="#34d399" stroke-width="12" stroke-dasharray="0 238.76" transform="rotate(-90 50 50)" />
-            <circle id="seg-flag" cx="50" cy="50" r="38" fill="none" stroke="#ffb347" stroke-width="12" stroke-dasharray="0 238.76" transform="rotate(-90 50 50)" />
-            <circle id="seg-block" cx="50" cy="50" r="38" fill="none" stroke="#ff5b52" stroke-width="12" stroke-dasharray="0 238.76" transform="rotate(-90 50 50)" />
-            <text id="donut-center-val" x="50" y="48" text-anchor="middle" fill="#ffffff" font-size="16" font-weight="700">0%</text>
-            <text x="50" y="61" text-anchor="middle" fill="rgba(255,255,255,0.48)" font-size="7.5" font-weight="600">THREATS</text>
-          </svg>
-          <div class="donut-legend">
-            <div class="legend-row">
-              <span class="legend-left"><span class="legend-dot" style="background:#34d399"></span>Allow</span>
-              <span class="legend-pct" id="pct-allow">0.0%</span>
-            </div>
-            <div class="legend-row">
-              <span class="legend-left"><span class="legend-dot" style="background:#ffb347"></span>Flag</span>
-              <span class="legend-pct" id="pct-flag">0.0%</span>
-            </div>
-            <div class="legend-row">
-              <span class="legend-left"><span class="legend-dot" style="background:#ff5b52"></span>Block</span>
-              <span class="legend-pct" id="pct-block">0.0%</span>
-            </div>
-          </div>
+        <div class="stat-card allow" data-decision-filter="allow" role="button" tabindex="0"
+          title="Filter to ALLOW events">
+          <div class="stat-label">Allow</div>
+          <div class="stat-value" id="stat-allow">0</div>
         </div>
-        <div class="stacked-bar" aria-hidden="true">
-          <div class="stacked-seg" id="bar-allow" style="background:#34d399;width:0%"></div>
-          <div class="stacked-seg" id="bar-flag" style="background:#ffb347;width:0%"></div>
-          <div class="stacked-seg" id="bar-block" style="background:#ff5b52;width:0%"></div>
+        <div class="stat-card flag" data-decision-filter="flag" role="button" tabindex="0"
+          title="Filter to FLAG events">
+          <div class="stat-label">Flag</div>
+          <div class="stat-value" id="stat-flag">0</div>
         </div>
-      </div>
-
-      <div class="analytics-card">
-        <div class="analytics-head">
-          <span>Threats by Layer (Flag + Block)</span>
-          <span class="analytics-sub">Click a layer to filter</span>
+        <div class="stat-card block" data-decision-filter="block" role="button" tabindex="0"
+          title="Filter to BLOCK events">
+          <div class="stat-label">Block</div>
+          <div class="stat-value" id="stat-block">0</div>
         </div>
-        <div class="layer-bars" id="layer-bars"></div>
-      </div>
-    </section>
-
-    <section class="sec-controls-bar" aria-label="Security Inspector Controls">
-      <div class="sec-controls-left">
-        <span class="sec-controls-title">Protection Override Key</span>
-        <span class="sec-controls-sub">Users with protection toggle allowed must enter this key to turn protection OFF (stored in SQLite; 8+ chars recommended).</span>
-      </div>
-      <form class="sec-key-form" id="override-key-form" autocomplete="off">
-        <input type="password" id="new-override-key" class="sec-key-input" placeholder="Enter new key" aria-label="Protection override key" required />
-        <button type="button" class="sec-key-toggle" id="toggle-key-vis">Show</button>
-        <button type="submit" class="refresh-btn">Update Key</button>
-      </form>
-    </section>
-
-    <section class="users-panel" aria-label="Audit by User">
-      <div class="panel-header">
-        <h2 class="panel-title">Users Security Audit</h2>
-        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span class="panel-meta" id="users-count">4 users · Click a card for full history &amp; email</span>
-          <button type="button" class="export-btn" id="export-csv-btn" title="Export user audit report as CSV">Export CSV</button>
-          <button type="button" class="export-btn" id="export-json-btn" title="Export user audit report as JSON">Export JSON</button>
-          <button type="button" class="clear-live-btn" id="clear-live-btn" hidden>Reset Live Activity</button>
-          <button type="button" class="add-user-btn" id="open-add-user-btn">+ Add User</button>
-        </div>
-      </div>
-      <div class="users-toolbar">
-        <input type="search" id="users-search" class="users-search" placeholder="Search users by name, email, or dept…" aria-label="Search users" />
-        <div class="users-filter-pills" role="group" aria-label="Filter users">
-          <button type="button" class="u-pill active" data-ufilter="all">All</button>
-          <button type="button" class="u-pill" data-ufilter="high">High Risk</button>
-          <button type="button" class="u-pill" data-ufilter="medium">Medium</button>
-          <button type="button" class="u-pill" data-ufilter="denied">Denied</button>
-          <button type="button" class="u-pill" data-ufilter="warned">Warned</button>
-        </div>
-      </div>
-      <div class="users-grid" id="users-grid"></div>
-    </section>
-
-    <section class="users-panel" id="approvals-panel" aria-label="Approval Queue">
-      <div class="panel-header">
-        <h2 class="panel-title">Human-in-the-Loop Approval Queue</h2>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span class="panel-meta" id="approvals-count">0 pending</span>
-          <button type="button" class="clear-live-btn" id="approvals-refresh-btn">Refresh Queue</button>
-        </div>
-      </div>
-      <div id="approvals-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;">
-        <div class="clean-label">No approval requests pending.</div>
-      </div>
-    </section>
-
-    <button type="button" class="raw-logs-toggle" id="raw-logs-toggle" aria-expanded="false">
-      <span>Show Live Raw Event Logs &amp; Inspector</span>
-      <span class="meta" id="raw-logs-toggle-meta">Collapsed to keep dashboard clean</span>
-    </button>
-
-    <div id="raw-logs-section" hidden>
-    <section class="controls" aria-label="Log Filters">
-      <div class="filter-group">
-        <div class="field">
-          <label for="filter-decision">Decision</label>
-          <select id="filter-decision">
-            <option value="">All Decisions</option>
-            <option value="allow">allow</option>
-            <option value="flag">flag</option>
-            <option value="block">block</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="filter-layer">Layer</label>
-          <select id="filter-layer">
-            <option value="">All Layers</option>
-            <option value="session_guard">session_guard</option>
-            <option value="input">input</option>
-            <option value="rag_guard">rag_guard</option>
-            <option value="context">context</option>
-            <option value="access_guard">access_guard</option>
-            <option value="tool_guard">tool_guard</option>
-            <option value="response_guard">response_guard</option>
-            <option value="output">output</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="filter-limit">Limit</label>
-          <select id="filter-limit">
-            <option value="50">50</option>
-            <option value="100">100</option>
-            <option value="200" selected>200</option>
-            <option value="500">500</option>
-          </select>
-        </div>
-      </div>
-      <button type="button" class="refresh-btn" id="refresh-btn">Refresh</button>
-    </section>
-
-    <div class="status-banner" id="status-banner" role="status" aria-live="polite"></div>
-
-    <div class="workspace">
-      <section class="panel" aria-label="Security Events Table">
-        <div class="panel-header">
-          <span class="panel-title">Recent Security Verdicts</span>
-          <span class="panel-meta" id="showing-count">0 shown</span>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Timestamp</th>
-                <th>Session</th>
-                <th>Layer</th>
-                <th>Decision</th>
-                <th>Score</th>
-                <th>Reason</th>
-              </tr>
-            </thead>
-            <tbody id="logs-tbody"></tbody>
-          </table>
-        </div>
-        <div class="empty-state" id="empty-state" hidden>No security verdicts found for the current filters.</div>
       </section>
 
-      <aside class="panel" aria-label="Event Inspector">
-        <div class="panel-header">
-          <span class="panel-title">Event Inspector</span>
-          <span class="panel-meta mono" id="inspector-id">None selected</span>
-        </div>
-        <div class="empty-state" id="inspector-empty">
-          Select an event row to inspect offending span, tool name, tool arguments, and execution status.
-        </div>
-        <div class="inspector-body" id="inspector-body" hidden>
-          <div class="detail-grid">
-            <div class="detail-item">
-              <span class="detail-label">Decision</span>
-              <span class="detail-value" id="detail-decision"></span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Layer</span>
-              <span class="detail-value" id="detail-layer"></span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Tool Name</span>
-              <span class="detail-value mono" id="detail-tool-name"></span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Execution Status</span>
-              <span class="detail-value mono" id="detail-exec-status"></span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Score</span>
-              <span class="detail-value mono" id="detail-score"></span>
-            </div>
-            <div class="detail-item">
-              <span class="detail-label">Timestamp</span>
-              <span class="detail-value mono" id="detail-timestamp"></span>
-            </div>
-            <div class="detail-item full">
-              <span class="detail-label">Session ID</span>
-              <span class="detail-value mono" id="detail-session"></span>
-            </div>
-            <div class="detail-item full">
-              <span class="detail-label">Reason</span>
-              <span class="detail-value" id="detail-reason"></span>
-            </div>
-            <div class="detail-item full">
-              <span class="detail-label">Offending Span</span>
-              <pre class="code-box" id="detail-span"></pre>
-            </div>
-            <div class="detail-item full">
-              <span class="detail-label">Tool Arguments</span>
-              <pre class="code-box" id="detail-tool-args"></pre>
+      <section class="analytics-strip" aria-label="Executive Security Analytics">
+        <div class="analytics-card">
+          <div class="analytics-head">
+            <span>Decision Breakdown</span>
+            <span class="analytics-sub" id="donut-total-label">0 events</span>
+          </div>
+          <div class="donut-wrap">
+            <svg class="donut-svg" viewBox="0 0 100 100" aria-label="Decision breakdown chart">
+              <circle cx="50" cy="50" r="38" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="12" />
+              <circle id="seg-allow" cx="50" cy="50" r="38" fill="none" stroke="#34d399" stroke-width="12"
+                stroke-dasharray="0 238.76" transform="rotate(-90 50 50)" />
+              <circle id="seg-flag" cx="50" cy="50" r="38" fill="none" stroke="#ffb347" stroke-width="12"
+                stroke-dasharray="0 238.76" transform="rotate(-90 50 50)" />
+              <circle id="seg-block" cx="50" cy="50" r="38" fill="none" stroke="#ff5b52" stroke-width="12"
+                stroke-dasharray="0 238.76" transform="rotate(-90 50 50)" />
+              <text id="donut-center-val" x="50" y="48" text-anchor="middle" fill="#ffffff" font-size="16"
+                font-weight="700">0%</text>
+              <text x="50" y="61" text-anchor="middle" fill="rgba(255,255,255,0.48)" font-size="7.5"
+                font-weight="600">THREATS</text>
+            </svg>
+            <div class="donut-legend">
+              <div class="legend-row">
+                <span class="legend-left"><span class="legend-dot" style="background:#34d399"></span>Allow</span>
+                <span class="legend-pct" id="pct-allow">0.0%</span>
+              </div>
+              <div class="legend-row">
+                <span class="legend-left"><span class="legend-dot" style="background:#ffb347"></span>Flag</span>
+                <span class="legend-pct" id="pct-flag">0.0%</span>
+              </div>
+              <div class="legend-row">
+                <span class="legend-left"><span class="legend-dot" style="background:#ff5b52"></span>Block</span>
+                <span class="legend-pct" id="pct-block">0.0%</span>
+              </div>
             </div>
           </div>
+          <div class="stacked-bar" aria-hidden="true">
+            <div class="stacked-seg" id="bar-allow" style="background:#34d399;width:0%"></div>
+            <div class="stacked-seg" id="bar-flag" style="background:#ffb347;width:0%"></div>
+            <div class="stacked-seg" id="bar-block" style="background:#ff5b52;width:0%"></div>
+          </div>
         </div>
-      </aside>
-    </div>
-    </div>
+
+        <div class="analytics-card">
+          <div class="analytics-head">
+            <span>Threats by Layer (Flag + Block)</span>
+            <span class="analytics-sub">Click a layer to filter</span>
+          </div>
+          <div class="layer-bars" id="layer-bars"></div>
+        </div>
+      </section>
+
+      <section class="sec-controls-bar" aria-label="Security Inspector Controls">
+        <div class="sec-controls-left">
+          <span class="sec-controls-title">Protection Override Key</span>
+          <span class="sec-controls-sub">Users with protection toggle allowed must enter this key to turn protection OFF
+            (stored in SQLite; 8+ chars recommended).</span>
+        </div>
+        <form class="sec-key-form" id="override-key-form" autocomplete="off">
+          <input type="password" id="new-override-key" class="sec-key-input" placeholder="Enter new key"
+            aria-label="Protection override key" required />
+          <button type="button" class="sec-key-toggle" id="toggle-key-vis">Show</button>
+          <button type="submit" class="refresh-btn">Update Key</button>
+        </form>
+      </section>
+
+      <section class="users-panel" aria-label="Audit by User">
+        <div class="panel-header">
+          <h2 class="panel-title">Users Security Audit</h2>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="panel-meta" id="users-count">4 users · Click a card for full history &amp; email</span>
+            <button type="button" class="export-btn" id="export-csv-btn" title="Export user audit report as CSV">Export
+              CSV</button>
+            <button type="button" class="export-btn" id="export-json-btn"
+              title="Export user audit report as JSON">Export JSON</button>
+            <button type="button" class="clear-live-btn" id="clear-live-btn" hidden>Reset Live Activity</button>
+            <button type="button" class="add-user-btn" id="open-add-user-btn">+ Add User</button>
+          </div>
+        </div>
+        <div class="users-toolbar">
+          <input type="search" id="users-search" class="users-search"
+            placeholder="Search users by name, email, or dept…" aria-label="Search users" />
+          <div class="users-filter-pills" role="group" aria-label="Filter users">
+            <button type="button" class="u-pill active" data-ufilter="all">All</button>
+            <button type="button" class="u-pill" data-ufilter="high">High Risk</button>
+            <button type="button" class="u-pill" data-ufilter="medium">Medium</button>
+            <button type="button" class="u-pill" data-ufilter="denied">Denied</button>
+            <button type="button" class="u-pill" data-ufilter="warned">Warned</button>
+          </div>
+        </div>
+        <div class="users-grid" id="users-grid"></div>
+      </section>
+
+      <section class="users-panel" id="approvals-panel" aria-label="Approval Queue">
+        <div class="panel-header">
+          <h2 class="panel-title">Human-in-the-Loop Approval Queue</h2>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="panel-meta" id="approvals-count">0 pending</span>
+            <button type="button" class="clear-live-btn" id="approvals-refresh-btn">Refresh Queue</button>
+          </div>
+        </div>
+        <div id="approvals-list" style="padding:12px 16px;display:flex;flex-direction:column;gap:10px;">
+          <div class="clean-label">No approval requests pending.</div>
+        </div>
+      </section>
+
+      <button type="button" class="raw-logs-toggle" id="raw-logs-toggle" aria-expanded="false">
+        <span>Show Live Raw Event Logs &amp; Inspector</span>
+        <span class="meta" id="raw-logs-toggle-meta">Collapsed to keep dashboard clean</span>
+      </button>
+
+      <div id="raw-logs-section" hidden>
+        <section class="controls" aria-label="Log Filters">
+          <div class="filter-group">
+            <div class="field">
+              <label for="filter-decision">Decision</label>
+              <select id="filter-decision">
+                <option value="">All Decisions</option>
+                <option value="allow">allow</option>
+                <option value="flag">flag</option>
+                <option value="block">block</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="filter-layer">Layer</label>
+              <select id="filter-layer">
+                <option value="">All Layers</option>
+                <option value="session_guard">session_guard</option>
+                <option value="input">input</option>
+                <option value="rag_guard">rag_guard</option>
+                <option value="context">context</option>
+                <option value="access_guard">access_guard</option>
+                <option value="tool_guard">tool_guard</option>
+                <option value="response_guard">response_guard</option>
+                <option value="output">output</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="filter-limit">Limit</label>
+              <select id="filter-limit">
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="200" selected>200</option>
+                <option value="500">500</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" class="refresh-btn" id="refresh-btn">Refresh</button>
+        </section>
+
+        <div class="status-banner" id="status-banner" role="status" aria-live="polite"></div>
+
+        <div class="workspace">
+          <section class="panel" aria-label="Security Events Table">
+            <div class="panel-header">
+              <span class="panel-title">Recent Security Verdicts</span>
+              <span class="panel-meta" id="showing-count">0 shown</span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Session</th>
+                    <th>Layer</th>
+                    <th>Decision</th>
+                    <th>Score</th>
+                    <th>Reason</th>
+                  </tr>
+                </thead>
+                <tbody id="logs-tbody"></tbody>
+              </table>
+            </div>
+            <div class="empty-state" id="empty-state" hidden>No security verdicts found for the current filters.</div>
+          </section>
+
+          <aside class="panel" aria-label="Event Inspector">
+            <div class="panel-header">
+              <span class="panel-title">Event Inspector</span>
+              <span class="panel-meta mono" id="inspector-id">None selected</span>
+            </div>
+            <div class="empty-state" id="inspector-empty">
+              Select an event row to inspect offending span, tool name, tool arguments, and execution status.
+            </div>
+            <div class="inspector-body" id="inspector-body" hidden>
+              <div class="detail-grid">
+                <div class="detail-item">
+                  <span class="detail-label">Decision</span>
+                  <span class="detail-value" id="detail-decision"></span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Layer</span>
+                  <span class="detail-value" id="detail-layer"></span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Tool Name</span>
+                  <span class="detail-value mono" id="detail-tool-name"></span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Execution Status</span>
+                  <span class="detail-value mono" id="detail-exec-status"></span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Score</span>
+                  <span class="detail-value mono" id="detail-score"></span>
+                </div>
+                <div class="detail-item">
+                  <span class="detail-label">Timestamp</span>
+                  <span class="detail-value mono" id="detail-timestamp"></span>
+                </div>
+                <div class="detail-item full">
+                  <span class="detail-label">Session ID</span>
+                  <span class="detail-value mono" id="detail-session"></span>
+                </div>
+                <div class="detail-item full">
+                  <span class="detail-label">Reason</span>
+                  <span class="detail-value" id="detail-reason"></span>
+                </div>
+                <div class="detail-item full">
+                  <span class="detail-label">Offending Span</span>
+                  <pre class="code-box" id="detail-span"></pre>
+                </div>
+                <div class="detail-item full">
+                  <span class="detail-label">Tool Arguments</span>
+                  <pre class="code-box" id="detail-tool-args"></pre>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1597,13 +1898,17 @@
         <button type="button" class="wv-modal-close" id="ep-close" aria-label="Close">×</button>
       </div>
       <div class="wv-modal-body" style="display:flex;flex-direction:column;gap:10px;">
-        <div class="mail-field"><label for="ep-name">Policy Name</label><input id="ep-name" type="text" required /></div>
-        <div class="mail-field"><label for="ep-yaml">YAML Policy (stored directly in SQLite — no file edits needed)</label><textarea id="ep-yaml" rows="15" required style="font-family:var(--mono);font-size:12px;line-height:1.45;"></textarea></div>
+        <div class="mail-field"><label for="ep-name">Policy Name</label><input id="ep-name" type="text" required />
+        </div>
+        <div class="mail-field"><label for="ep-yaml">YAML Policy (stored directly in SQLite — no file edits
+            needed)</label><textarea id="ep-yaml" rows="15" required
+            style="font-family:var(--mono);font-size:12px;line-height:1.45;"></textarea></div>
         <div id="ep-err" style="color:#fca5a5;font-size:12px;"></div>
       </div>
       <div class="wv-modal-foot">
         <button type="button" class="warn-btn" id="ep-cancel">Cancel</button>
-        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Save Policy Live</button>
+        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Save
+          Policy Live</button>
       </div>
     </form>
   </div>
@@ -1616,14 +1921,18 @@
         <button type="button" class="wv-modal-close" id="ai-close" aria-label="Close">×</button>
       </div>
       <div class="wv-modal-body" style="display:flex;flex-direction:column;gap:10px;">
-        <div class="mail-field"><label for="ai-name">Inspector Name</label><input id="ai-name" type="text" required placeholder="e.g. Support Security Lead" /></div>
-        <div class="mail-field"><label for="ai-email">Inspector Email</label><input id="ai-email" type="email" required placeholder="e.g. sec@company.com" /></div>
-        <div class="mail-field"><label for="ai-pw">Password (8+ chars)</label><input id="ai-pw" type="password" required minlength="8" /></div>
+        <div class="mail-field"><label for="ai-name">Inspector Name</label><input id="ai-name" type="text" required
+            placeholder="e.g. Support Security Lead" /></div>
+        <div class="mail-field"><label for="ai-email">Inspector Email</label><input id="ai-email" type="email" required
+            placeholder="e.g. sec@company.com" /></div>
+        <div class="mail-field"><label for="ai-pw">Password (8+ chars)</label><input id="ai-pw" type="password" required
+            minlength="8" /></div>
         <div id="ai-err" style="color:#fca5a5;font-size:12px;"></div>
       </div>
       <div class="wv-modal-foot">
         <button type="button" class="warn-btn" id="ai-cancel">Cancel</button>
-        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Create Inspector Login</button>
+        <button type="submit" class="refresh-btn"
+          style="height:34px;border-radius:8px;border:none;cursor:pointer;">Create Inspector Login</button>
       </div>
     </form>
   </div>
@@ -1637,25 +1946,37 @@
       </div>
       <div class="wv-modal-body" style="display:flex;flex-direction:column;gap:10px;">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div class="mail-field"><label for="ot-id">Company / App ID</label><input id="ot-id" type="text" required placeholder="e.g. acme_support" /></div>
-          <div class="mail-field"><label for="ot-name">Company Name</label><input id="ot-name" type="text" required placeholder="e.g. Acme Support Bot" /></div>
+          <div class="mail-field"><label for="ot-id">Company / App ID</label><input id="ot-id" type="text" required
+              placeholder="e.g. acme_support" /></div>
+          <div class="mail-field"><label for="ot-name">Company Name</label><input id="ot-name" type="text" required
+              placeholder="e.g. Acme Support Bot" /></div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-          <div class="mail-field"><label for="ot-template">Starter Policy Template</label><select id="ot-template"></select></div>
-          <div class="mail-field"><label for="ot-policy">Policy Name</label><input id="ot-policy" type="text" required value="custom_policy.yaml" /></div>
+          <div class="mail-field"><label for="ot-template">Starter Policy Template</label><select
+              id="ot-template"></select></div>
+          <div class="mail-field"><label for="ot-policy">Policy Name</label><input id="ot-policy" type="text" required
+              value="custom_policy.yaml" /></div>
         </div>
-        <div class="mail-field"><label for="ot-yaml">YAML Policy (editable right here — saved in SQLite)</label><textarea id="ot-yaml" rows="10" required style="font-family:var(--mono);font-size:12px;line-height:1.4;"></textarea></div>
+        <div class="mail-field"><label for="ot-yaml">YAML Policy (editable right here — saved in
+            SQLite)</label><textarea id="ot-yaml" rows="10" required
+            style="font-family:var(--mono);font-size:12px;line-height:1.4;"></textarea></div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;">
-          <div class="mail-field"><label for="ot-insp-name">Inspector Name</label><input id="ot-insp-name" type="text" required placeholder="Priya Sharma" /></div>
-          <div class="mail-field"><label for="ot-insp-email">Inspector Email</label><input id="ot-insp-email" type="email" required placeholder="priya@acme.com" /></div>
-          <div class="mail-field"><label for="ot-insp-pw">Password (8+ chars)</label><input id="ot-insp-pw" type="password" required minlength="8" /></div>
+          <div class="mail-field"><label for="ot-insp-name">Inspector Name</label><input id="ot-insp-name" type="text"
+              required placeholder="Priya Sharma" /></div>
+          <div class="mail-field"><label for="ot-insp-email">Inspector Email</label><input id="ot-insp-email"
+              type="email" required placeholder="priya@acme.com" /></div>
+          <div class="mail-field"><label for="ot-insp-pw">Password (8+ chars)</label><input id="ot-insp-pw"
+              type="password" required minlength="8" /></div>
         </div>
         <div id="onboard-tenant-err" style="color:#fca5a5;font-size:12px;"></div>
-        <div id="onboard-tenant-result" hidden style="padding:10px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);font-size:12px;"></div>
+        <div id="onboard-tenant-result" hidden
+          style="padding:10px;border-radius:8px;background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.35);font-size:12px;">
+        </div>
       </div>
       <div class="wv-modal-foot">
         <button type="button" class="warn-btn" id="onboard-tenant-cancel">Close</button>
-        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Create Company Inspector</button>
+        <button type="submit" class="refresh-btn"
+          style="height:34px;border-radius:8px;border:none;cursor:pointer;">Create Company Inspector</button>
       </div>
     </form>
   </div>
@@ -1668,7 +1989,8 @@
         <button type="button" class="wv-modal-close" id="approval-detail-close" aria-label="Close">×</button>
       </div>
       <div class="wv-modal-body" id="approval-detail-body" style="display:flex;flex-direction:column;gap:14px;"></div>
-      <div class="wv-modal-foot" id="approval-detail-foot" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <div class="wv-modal-foot" id="approval-detail-foot"
+        style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
         <div id="approval-detail-actions" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;flex:1;"></div>
         <button type="button" class="warn-btn" id="approval-detail-close-btn">Close</button>
       </div>
@@ -1713,11 +2035,13 @@
           <label for="warn-body">Message</label>
           <textarea id="warn-body" required></textarea>
         </div>
-        <div class="clean-label">Simulated demo mode: warning is recorded locally without sending external SMTP mail.</div>
+        <div class="clean-label">Simulated demo mode: warning is recorded locally without sending external SMTP mail.
+        </div>
       </div>
       <div class="wv-modal-foot">
         <button type="button" class="warn-btn" id="warn-mail-cancel">Cancel</button>
-        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Send Warning</button>
+        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Send
+          Warning</button>
       </div>
     </form>
   </div>
@@ -1746,7 +2070,8 @@
           <label for="new-user-pass">Password</label>
           <input id="new-user-pass" type="password" placeholder="Minimum 4 characters" minlength="4" required />
         </div>
-        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;">
+        <label
+          style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;">
           <input id="new-user-prot-allow" type="checkbox" checked />
           Allow this user to toggle protection (with override key)
         </label>
@@ -1754,7 +2079,8 @@
       </div>
       <div class="wv-modal-foot">
         <button type="button" class="warn-btn" id="add-user-cancel">Cancel</button>
-        <button type="submit" class="refresh-btn" style="height:34px;border-radius:8px;border:none;cursor:pointer;">Create User</button>
+        <button type="submit" class="refresh-btn"
+          style="height:34px;border-radius:8px;border:none;cursor:pointer;">Create User</button>
       </div>
     </form>
   </div>
@@ -1767,8 +2093,10 @@
         <button type="button" class="wv-modal-close" id="confirm-remove-close" aria-label="Close">×</button>
       </div>
       <div class="wv-modal-body">
-        <div id="confirm-remove-text" style="font-size:13.5px;color:var(--text-primary);line-height:1.5;">Are you sure you want to remove this user?</div>
-        <div class="clean-label">This immediately removes the account from the dashboard and signs them out of /demo if active.</div>
+        <div id="confirm-remove-text" style="font-size:13.5px;color:var(--text-primary);line-height:1.5;">Are you sure
+          you want to remove this user?</div>
+        <div class="clean-label">This immediately removes the account from the dashboard and signs them out of /demo if
+          active.</div>
       </div>
       <div class="wv-modal-foot">
         <button type="button" class="warn-btn" id="confirm-remove-cancel">Cancel</button>
@@ -1783,7 +2111,8 @@
   <div class="auth-guard" id="auth-guard" hidden>
     <div class="auth-guard-card">
       <h2>Security Inspector Access Required</h2>
-      <p>The Audit Dashboard is restricted to the <strong>Security Inspector</strong> (<strong>Navadeep Chandanam</strong>). Please sign in at NovaTech Home to continue.</p>
+      <p>The Audit Dashboard is restricted to the <strong>Security Inspector</strong> (<strong>Navadeep
+          Chandanam</strong>). Please sign in at NovaTech Home to continue.</p>
       <a href="/" class="auth-guard-link">Go to Sign In</a>
     </div>
   </div>
@@ -2024,7 +2353,7 @@
       function saveSentWarning(sessionId, toEmail) {
         const map = loadSentWarnings();
         map[sessionId] = { to: toEmail, ts: new Date().toISOString() };
-        try { localStorage.setItem(WARN_STORAGE_KEY, JSON.stringify(map)); } catch (e) {}
+        try { localStorage.setItem(WARN_STORAGE_KEY, JSON.stringify(map)); } catch (e) { }
       }
 
       function showToast(msg) {
@@ -2082,7 +2411,7 @@
             });
             renderUsersTable(allLoadedLogs);
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       async function loadConfigFromServer() {
@@ -2094,7 +2423,7 @@
             const inp = document.getElementById("new-override-key");
             if (inp) inp.value = data.override_key;
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       const ACTIVITY_STORAGE_KEY = "wardenUserActivity";
@@ -2112,12 +2441,12 @@
       }
 
       function saveCustomUsers(list) {
-        try { localStorage.setItem(CUSTOM_USERS_KEY, JSON.stringify(list)); } catch (e) {}
+        try { localStorage.setItem(CUSTOM_USERS_KEY, JSON.stringify(list)); } catch (e) { }
       }
 
       function loadSecurityConfig() {
         let parsed = null;
-        try { parsed = JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) || "null"); } catch (e) {}
+        try { parsed = JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) || "null"); } catch (e) { }
         const cfg = parsed && typeof parsed === "object" ? parsed : {};
         return {
           users: cfg.users && typeof cfg.users === "object" ? cfg.users : {}
@@ -2125,7 +2454,7 @@
       }
 
       function saveSecurityConfig(cfg) {
-        try { localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg)); } catch (e) {}
+        try { localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg)); } catch (e) { }
       }
 
       function getUserPolicy(sessionId) {
@@ -2165,7 +2494,7 @@
               allow_protection_toggle: patch.allowProtectionToggle,
               chat_denied: patch.chatDenied
             })
-          }).then(function (r) { if (r.ok) loadUsersFromServer(); }).catch(function () {});
+          }).then(function (r) { if (r.ok) loadUsersFromServer(); }).catch(function () { });
         }
       }
 
@@ -2437,7 +2766,7 @@
                 }
                 body.appendChild(card);
               });
-            }).catch(function () {});
+            }).catch(function () { });
         }
       }
 
@@ -2510,7 +2839,7 @@
                 }
                 body.appendChild(card);
               });
-            }).catch(function () {});
+            }).catch(function () { });
         }
       }
 
@@ -2783,7 +3112,7 @@
               })
             });
             await loadUsersFromServer();
-          } catch (e) {}
+          } catch (e) { }
           closeWarn();
           renderUsersTable(allLoadedLogs);
           showToast("Warning email saved to SQLite (simulated) for " + toEmail);
@@ -3151,7 +3480,7 @@
       const clearLiveBtn = document.getElementById("clear-live-btn");
       if (clearLiveBtn) {
         clearLiveBtn.addEventListener("click", function () {
-          try { localStorage.removeItem(ACTIVITY_STORAGE_KEY); } catch (e) {}
+          try { localStorage.removeItem(ACTIVITY_STORAGE_KEY); } catch (e) { }
           renderUsersTable(allLoadedLogs);
           showToast("Live demo activity reset to baseline");
         });
@@ -3162,9 +3491,9 @@
       if (inspSignoutBtn) {
         inspSignoutBtn.addEventListener("click", async function () {
           isInspectorUnlocked = false;
-          try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch (e) {}
-          try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) {}
-          try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) {}
+          try { await apiFetch("/api/auth/logout", { method: "POST" }); } catch (e) { }
+          try { localStorage.removeItem(TOKEN_STORAGE_KEY); } catch (e) { }
+          try { localStorage.removeItem(SESSION_STORAGE_KEY); } catch (e) { }
           window.location.href = "/";
         });
       }
@@ -3293,7 +3622,7 @@
               if (viewerAuthError) viewerAuthError.textContent = "Only Security Inspectors can open the Audit Dashboard.";
               return;
             }
-            try { localStorage.setItem(TOKEN_STORAGE_KEY, data.token); } catch (e) {}
+            try { localStorage.setItem(TOKEN_STORAGE_KEY, data.token); } catch (e) { }
             viewerPasswordInput.value = "";
             await checkInspectorAuth();
           } catch (err) {
@@ -3874,7 +4203,7 @@
             }
             listEl.appendChild(card);
           });
-        } catch (e) {}
+        } catch (e) { }
       }
       const apprRefreshBtn = document.getElementById("approvals-refresh-btn");
       if (apprRefreshBtn) apprRefreshBtn.addEventListener("click", loadApprovalsQueue);
@@ -3982,7 +4311,7 @@
             card.appendChild(meta);
             listEl.appendChild(card);
           });
-        } catch (e) {}
+        } catch (e) { }
       }
       const appsRefreshBtn = document.getElementById("connected-apps-refresh-btn");
       if (appsRefreshBtn) appsRefreshBtn.addEventListener("click", loadConnectedApps);
@@ -4016,7 +4345,7 @@
             document.getElementById("ot-policy").value = policyTemplates[0].id;
             document.getElementById("ot-yaml").value = policyTemplates[0].yaml;
           }
-        } catch (e) {}
+        } catch (e) { }
       }
       const otTplSel = document.getElementById("ot-template");
       if (otTplSel) otTplSel.addEventListener("change", function () {
@@ -4179,4 +4508,5 @@
     })();
   </script>
 </body>
+
 </html>

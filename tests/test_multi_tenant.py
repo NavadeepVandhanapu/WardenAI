@@ -368,3 +368,63 @@ tools:
         json={"decision": "approved", "comment": "Verified invoice"},
     )
     assert rev.status_code == 200 and rev.json()["status"] == "approved"
+
+
+def test_delete_tenant_purges_db_and_unshared_custom_policy_safely(isolated_env) -> None:
+    client, global_hdr, _db_file = isolated_env
+    policy_dir = Path(__file__).resolve().parent.parent / "policy"
+    custom_file = policy_dir / "tmp_del_test_policy.yaml"
+    custom_file.write_text("version: 1\ndefault: deny\ntools:\n  ping:\n    allowed: true\n", encoding="utf-8")
+    try:
+        r = client.post(
+            "/api/tenants",
+            headers=global_hdr,
+            json={
+                "tenant_id": "del_me_co",
+                "name": "Delete Me Co",
+                "policy_name": "tmp_del_test_policy.yaml",
+                "inspector_email": "sec@delme.example",
+                "inspector_name": "Del Sec",
+                "inspector_password": "delete-me-pass",
+                "generate_api_key": True,
+            },
+        )
+        assert r.status_code == 200
+        key = r.json()["api_key"]
+        client.post(
+            "/api/guard/tool",
+            headers={"X-Warden-API-Key": key},
+            json={"app_id": "del_me_co", "user_id": "u1", "tool_name": "ping", "args": {}, "user_message": "hi"},
+        )
+        # Unauthenticated delete rejected
+        assert client.delete("/api/tenants/del_me_co").status_code == 401
+
+        # Authenticated delete purges tenant, verdicts, and unshared custom policy file
+        d = client.delete("/api/tenants/del_me_co", headers=global_hdr)
+        assert d.status_code == 200
+        body = d.json()
+        assert body["verdicts_deleted"] == 1
+        assert body["policy_file_deleted"] == "tmp_del_test_policy.yaml"
+        assert not custom_file.exists()
+        assert client.get("/api/tenants/del_me_co/info").status_code == 404
+    finally:
+        custom_file.unlink(missing_ok=True)
+
+    # Protected built-in policy file (refund_policy.yaml) is NEVER deleted
+    r2 = client.post(
+        "/api/tenants",
+        headers=global_hdr,
+        json={
+            "tenant_id": "keep_pol_co",
+            "name": "Keep Policy Co",
+            "policy_name": "refund_policy.yaml",
+            "inspector_email": "sec@keep.example",
+            "inspector_name": "Keep Sec",
+            "inspector_password": "keep-policy-pass",
+        },
+    )
+    assert r2.status_code == 200
+    d2 = client.delete("/api/tenants/keep_pol_co", headers=global_hdr)
+    assert d2.status_code == 200
+    assert d2.json()["policy_file_deleted"] is None
+    assert (policy_dir / "refund_policy.yaml").exists()

@@ -26,7 +26,7 @@ from victim.fake_tools import FILES as _FAKE_FILES
 
 _VIEWER_PATH = Path(__file__).resolve().parent.parent / "viewer" / "index.html"
 _TENANT_INSPECTOR_PATH = Path(__file__).resolve().parent.parent / "viewer" / "tenant_inspector.html"
-_ASSISTANT_PATH = Path(__file__).resolve().parent.parent / "viewer" / "assistant.html"
+_HUB_PATH = Path(__file__).resolve().parent.parent / "viewer" / "hub.html"
 _COMPANY_DIR = Path(__file__).resolve().parent.parent / "demo_company"
 
 
@@ -59,7 +59,7 @@ app.include_router(tenants_router)
 
 @app.get("/")
 def assistant_home() -> FileResponse:
-    return FileResponse(_ASSISTANT_PATH, media_type="text/html")
+    return FileResponse(_HUB_PATH, media_type="text/html")
 
 
 class ChatRequest(BaseModel):

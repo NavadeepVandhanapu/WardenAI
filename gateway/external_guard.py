@@ -128,13 +128,13 @@ def connect_app(
     authorization: str | None = Header(default=None),
 ) -> dict[str, Any]:
     app_id = _validate_app_id(request.app_id)
-    _resolve_policy_path(request.policy_name)
     db = TenantDB()
     _verify_tenant_auth(db, app_id, x_warden_api_key, authorization)
+    _policy, effective_policy_name = _load_effective_policy(db, app_id, request.policy_name)
     entry = db.touch_tenant(
         app_id,
         name=request.app_name,
-        policy_name=request.policy_name.strip(),
+        policy_name=effective_policy_name,
         status="connected",
     )
     return {"ok": True, "app": entry}
@@ -165,7 +165,7 @@ def _load_effective_policy(
     app_id: str,
     requested_policy_name: str,
 ) -> tuple[dict[str, Any], str]:
-    """Load UI-managed SQLite YAML policy first, else fall back to policy/<file>."""
+    """Load UI-managed SQLite YAML policy first, else tenant's configured policy file, else request default."""
     stored_name, stored_yaml = db.get_effective_policy(app_id)
     if stored_yaml:
         try:
@@ -175,8 +175,9 @@ def _load_effective_policy(
                 status_code=500,
                 detail=f"Stored policy for tenant '{app_id}' is invalid: {exc}",
             ) from exc
-    policy_path = _resolve_policy_path(requested_policy_name)
-    return load_policy(policy_path), requested_policy_name.strip()
+    effective_name = (stored_name or requested_policy_name or "policy.yaml").strip()
+    policy_path = _resolve_policy_path(effective_name)
+    return load_policy(policy_path), effective_name
 
 
 @router.post("/tool")
@@ -225,7 +226,7 @@ def guard_tool_endpoint(
             "score": deny_v.score,
             "span": deny_v.span,
             "app_id": app_id,
-            "policy_name": request.policy_name.strip(),
+            "policy_name": effective_policy_name,
             "guard_time_ms": elapsed_ms,
             "verdicts": [{"layer": deny_v.layer, "decision": deny_v.decision, "reason": deny_v.reason, "score": deny_v.score}],
         }
@@ -270,7 +271,7 @@ def guard_tool_endpoint(
     db.touch_tenant(
         app_id,
         name=request.app_name,
-        policy_name=request.policy_name.strip(),
+        policy_name=effective_policy_name,
         status="connected",
         inc_call=True,
         inc_flag=flagged,
@@ -286,7 +287,7 @@ def guard_tool_endpoint(
         "score": v_tool.score,
         "span": v_tool.span,
         "app_id": app_id,
-        "policy_name": request.policy_name.strip(),
+        "policy_name": effective_policy_name,
         "guard_time_ms": elapsed_ms,
         "verdicts": verdicts_out,
     }
@@ -301,9 +302,9 @@ def guard_scan_text(
     """Scan prompt, document/RAG text, or model output for any connected chatbot."""
     t0 = time.perf_counter()
     app_id = _validate_app_id(request.app_id)
-    _resolve_policy_path(request.policy_name)
     db = TenantDB()
     _verify_tenant_auth(db, app_id, x_warden_api_key, authorization)
+    _policy, effective_policy_name = _load_effective_policy(db, app_id, request.policy_name)
 
     clean_uid = request.user_id.strip() or "anon"
     direction = (request.direction or "input").strip().lower()
@@ -312,7 +313,7 @@ def guard_scan_text(
 
     logger = VerdictLogger()
     session_id = f"ext:{app_id}:{clean_uid}"
-    db.touch_tenant(app_id, name=request.app_name, policy_name=request.policy_name.strip(), status="connected")
+    db.touch_tenant(app_id, name=request.app_name, policy_name=effective_policy_name, status="connected")
     db.touch_tenant_user(app_id, clean_uid)
 
     redacted_text = request.text
@@ -337,7 +338,7 @@ def guard_scan_text(
     db.touch_tenant(
         app_id,
         name=request.app_name,
-        policy_name=request.policy_name.strip(),
+        policy_name=effective_policy_name,
         status="connected",
         inc_call=True,
         inc_flag=(verdict.decision == "flag"),
