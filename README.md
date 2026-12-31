@@ -68,7 +68,7 @@ WardenAI/
   victim/      rag_bot.py, fake_tools.py, demo_attack.py, demo_protected.py
   bench/       attacks/ (attacks.json, heldout.json, legit.json), results/, run_eval.py
   viewer/      demo.html, index.html, WardenMascot.jsx
-  tests/       210 pytest unit, API, upload, auth, hardening, and e2e tests
+  tests/       419 pytest unit, API, upload, auth, hardening, and e2e tests
   docs/        SPEC.md, portal/ (_RULES.md, FACTS.md), tools/make_facts.py
   DOCUMENTS/   Round 1 submission deliverables (diagram, docs, script, PPTX/PDF, mismatches)
 ```
