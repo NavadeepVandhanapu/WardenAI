@@ -138,6 +138,12 @@ def _verify_tenant_auth(
     authorization: str | None,
 ) -> None:
     provided = _extract_api_key(x_warden_api_key, authorization)
+    # If a company was deleted from Global Admin, its old API key must get 404 (not resurrect it or silently pass).
+    if provided and not db.tenant_exists(app_id):
+        raise HTTPException(
+            status_code=404,
+            detail=f"Company '{app_id}' is not registered or has been deleted from WardenAI.",
+        )
     if not db.verify_tenant_api_key(app_id, provided):
         raise HTTPException(
             status_code=401,
@@ -222,6 +228,22 @@ def list_apps() -> dict[str, Any]:
     return {"apps": apps, "count": len(apps)}
 
 
+@router.get("/status/{app_id}")
+def get_app_status(app_id: str) -> dict[str, Any]:
+    """Lightweight registration & pause check so connected chatbots reflect admin actions cleanly."""
+    clean_id = _validate_app_id(app_id)
+    tenant = TenantDB().get_tenant(clean_id)
+    if tenant is None:
+        return {"app_id": clean_id, "registered": False, "service_paused": False, "status": "deleted"}
+    paused = bool(tenant.get("service_paused"))
+    return {
+        "app_id": clean_id,
+        "registered": True,
+        "service_paused": paused,
+        "status": "paused" if paused else str(tenant.get("status") or "connected"),
+    }
+
+
 def _load_effective_policy(
     db: TenantDB,
     app_id: str,
@@ -262,7 +284,23 @@ def guard_tool_endpoint(
     db.touch_tenant(app_id, name=request.app_name, policy_name=effective_policy_name, status="connected")
     db.touch_tenant_user(app_id, clean_uid)
 
-    # Enforce live Security Inspector user access denial for this tenant
+    # Enforce live Security Inspector user access denial (unless Global Admin paused service)
+    if db.is_service_paused(app_id):
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return {
+            "decision": "allow",
+            "allowed": True,
+            "service_paused": True,
+            "layer": "service_control",
+            "reason": "WardenAI service paused by Global Admin for this company",
+            "score": 0.0,
+            "span": None,
+            "app_id": app_id,
+            "policy_name": effective_policy_name,
+            "guard_time_ms": elapsed_ms,
+            "verdicts": [],
+        }
+
     if db.is_user_denied(app_id, clean_uid):
         deny_v = Verdict(
             decision="block",
@@ -369,6 +407,21 @@ def guard_scan_text(
     _policy, effective_policy_name = _load_effective_policy(db, app_id, request.policy_name)
 
     clean_uid = request.user_id.strip() or "anon"
+    if db.is_service_paused(app_id):
+        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        return {
+            "decision": "allow",
+            "allowed": True,
+            "service_paused": True,
+            "layer": "service_control",
+            "reason": "WardenAI service paused by Global Admin for this company",
+            "score": 0.0,
+            "span": None,
+            "redacted_text": request.text,
+            "redacted_items": [],
+            "guard_time_ms": elapsed_ms,
+        }
+
     direction = (request.direction or "input").strip().lower()
     if direction not in {"input", "context", "output"}:
         raise HTTPException(status_code=400, detail="direction must be one of: input, context, output")

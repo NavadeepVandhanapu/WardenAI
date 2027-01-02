@@ -161,6 +161,10 @@ class UserPolicyPatch(BaseModel):
     allow_protection_toggle: bool | None = None
 
 
+class TenantServicePatch(BaseModel):
+    paused: bool
+
+
 class TenantWarningRequest(BaseModel):
     to_email: str = Field(min_length=3, max_length=160)
     subject: str = Field(min_length=1, max_length=200)
@@ -260,6 +264,23 @@ def onboard_tenant(
     return {"ok": True, **created}
 
 
+@router.patch("/{tenant_id}/service")
+def toggle_tenant_service(
+    tenant_id: str,
+    body: TenantServicePatch,
+    authorization: str | None = Header(default=None),
+    x_warden_key: str | None = Header(default=None, alias="X-Warden-Key"),
+) -> dict[str, Any]:
+    """Pause or resume WardenAI security protection for a single company without deleting it."""
+    if _is_global_inspector(authorization, x_warden_key) is None:
+        raise HTTPException(status_code=401, detail="Global Security Inspector authentication required.")
+    clean_tid = _validate_app_id(tenant_id)
+    updated = TenantDB().set_service_paused(clean_tid, bool(body.paused))
+    if updated is None:
+        raise HTTPException(status_code=404, detail=f"Company '{clean_tid}' not found.")
+    return {"ok": True, "paused": bool(body.paused), "tenant": updated}
+
+
 @router.delete("/{tenant_id}")
 def delete_tenant_completely(
     tenant_id: str,
@@ -273,6 +294,10 @@ def delete_tenant_completely(
     summary = TenantDB().purge_tenant(clean_tid)
     if summary is None:
         raise HTTPException(status_code=404, detail=f"Company '{clean_tid}' not found.")
+
+    from gateway.external_guard import clear_tenant_provenance
+
+    clear_tenant_provenance(clean_tid)
 
     policy_file_deleted: str | None = None
     pname = summary["policy_name"]

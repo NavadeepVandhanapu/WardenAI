@@ -36,6 +36,7 @@ _TENANT_EXTRA_COLS: tuple[tuple[str, str], ...] = (
     ("policy_yaml", "TEXT"),
     ("override_key_hash", "TEXT"),
     ("override_key_salt", "TEXT"),
+    ("service_paused", "INTEGER NOT NULL DEFAULT 0"),
 )
 
 _TENANT_USER_EXTRA_COLS: tuple[tuple[str, str], ...] = (
@@ -244,6 +245,7 @@ class TenantDB:
     def _public_tenant(row: sqlite3.Row | dict[str, Any], inspector_count: int = 0) -> dict[str, Any]:
         d = dict(row)
         has_ui_policy = bool((d.get("policy_yaml") or "").strip())
+        paused = bool(d.get("service_paused") or 0)
         return {
             "app_id": d["tenant_id"],
             "tenant_id": d["tenant_id"],
@@ -252,7 +254,8 @@ class TenantDB:
             "policy_name": d["policy_name"],
             "policy_source": "ui" if has_ui_policy else "file",
             "has_policy_yaml": has_ui_policy,
-            "status": d["status"],
+            "service_paused": paused,
+            "status": "paused" if paused else d["status"],
             "has_api_key": bool(d.get("api_key_hash")),
             "has_override_key": bool(d.get("override_key_hash")),
             "inspector_count": int(inspector_count),
@@ -540,6 +543,33 @@ class TenantDB:
                 if cur.rowcount == 0:
                     return None
         return api_key_plain
+
+    def tenant_exists(self, tenant_id: str) -> bool:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT 1 FROM tenants WHERE tenant_id = ?",
+                (tenant_id,),
+            ).fetchone()
+            return row is not None
+
+    def is_service_paused(self, tenant_id: str) -> bool:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT service_paused FROM tenants WHERE tenant_id = ?",
+                (tenant_id,),
+            ).fetchone()
+            return bool(row and (row["service_paused"] or 0))
+
+    def set_service_paused(self, tenant_id: str, paused: bool) -> dict[str, Any] | None:
+        with closing(self._connect()) as conn:
+            with conn:
+                cur = conn.execute(
+                    "UPDATE tenants SET service_paused = ?, last_seen = ? WHERE tenant_id = ?",
+                    (1 if paused else 0, _now_iso(), tenant_id),
+                )
+                if cur.rowcount == 0:
+                    return None
+        return self.get_tenant(tenant_id)
 
     def verify_tenant_api_key(self, tenant_id: str, provided_key: str | None) -> bool:
         with closing(self._connect()) as conn:

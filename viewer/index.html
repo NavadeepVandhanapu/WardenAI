@@ -4324,7 +4324,12 @@
           const data = await res.json();
           const apps = Array.isArray(data.apps) ? data.apps : [];
           const liveCount = apps.filter(function (a) { return a.status === "connected"; }).length;
-          if (countEl) countEl.textContent = String(liveCount) + " connected · " + String(apps.length) + " total";
+          const pausedCount = apps.filter(function (a) { return a.status === "paused" || a.service_paused; }).length;
+          if (countEl) {
+            countEl.textContent = String(liveCount) + " connected" +
+              (pausedCount ? (" · " + String(pausedCount) + " paused") : "") +
+              " · " + String(apps.length) + " total";
+          }
           listEl.replaceChildren();
           if (!apps.length) {
             const empty = document.createElement("div");
@@ -4334,9 +4339,10 @@
             return;
           }
           apps.forEach(function (a) {
-            const isLive = a.status === "connected";
+            const isPaused = Boolean(a.service_paused || a.status === "paused");
+            const isLive = !isPaused && a.status === "connected";
             const card = document.createElement("div");
-            card.className = "report-event " + (isLive ? "allow" : "block");
+            card.className = "report-event " + (isLive ? "allow" : (isPaused ? "flag" : "block"));
             card.style.display = "flex";
             card.style.flexDirection = "column";
             card.style.gap = "6px";
@@ -4365,8 +4371,46 @@
             titleWrap.appendChild(polBadge);
 
             const stBadge = document.createElement("span");
-            stBadge.className = "badge badge-" + (isLive ? "allow" : "block");
-            stBadge.textContent = isLive ? "CONNECTED" : "DISCONNECTED";
+            stBadge.className = "badge badge-" + (isLive ? "allow" : (isPaused ? "flag" : "block"));
+            stBadge.textContent = isPaused ? "PAUSED" : (isLive ? "CONNECTED" : "DISCONNECTED");
+
+            const pauseBtn = document.createElement("button");
+            pauseBtn.type = "button";
+            pauseBtn.className = "clear-live-btn";
+            if (isPaused) {
+              pauseBtn.style.borderColor = "rgba(52, 211, 153, 0.5)";
+              pauseBtn.style.color = "#6ee7b7";
+              pauseBtn.textContent = "Resume Service";
+            } else {
+              pauseBtn.style.borderColor = "rgba(255, 179, 71, 0.5)";
+              pauseBtn.style.color = "#fcd34d";
+              pauseBtn.textContent = "Stop Service";
+            }
+            pauseBtn.addEventListener("click", async function () {
+              const nextPaused = !isPaused;
+              pauseBtn.disabled = true;
+              try {
+                const res = await apiFetch("/api/tenants/" + encodeURIComponent(a.app_id) + "/service", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ paused: nextPaused })
+                });
+                const body = await res.json().catch(function () { return {}; });
+                if (!res.ok) {
+                  showToast(body.detail || body.error || "Failed to toggle service");
+                  return;
+                }
+                showToast(
+                  (nextPaused ? "WardenAI service stopped for " : "WardenAI service resumed for ") +
+                  (a.app_name || a.app_id)
+                );
+                await loadConnectedApps();
+              } catch (e) {
+                showToast("Network error toggling service");
+              } finally {
+                pauseBtn.disabled = false;
+              }
+            });
 
             const editPolBtn = document.createElement("button");
             editPolBtn.type = "button";
@@ -4422,6 +4466,7 @@
             rightHead.appendChild(editPolBtn);
             rightHead.appendChild(assignBtn);
             rightHead.appendChild(openLink);
+            rightHead.appendChild(pauseBtn);
             rightHead.appendChild(delBtn);
             rightHead.appendChild(stBadge);
 

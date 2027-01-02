@@ -399,6 +399,11 @@ def test_delete_tenant_purges_db_and_unshared_custom_policy_safely(isolated_env)
         # Unauthenticated delete rejected
         assert client.delete("/api/tenants/del_me_co").status_code == 401
 
+        # Before delete: status endpoint reports registered=True
+        st_before = client.get("/api/guard/status/del_me_co")
+        assert st_before.status_code == 200
+        assert st_before.json()["registered"] is True
+
         # Authenticated delete purges tenant, verdicts, and unshared custom policy file
         d = client.delete("/api/tenants/del_me_co", headers=global_hdr)
         assert d.status_code == 200
@@ -406,6 +411,18 @@ def test_delete_tenant_purges_db_and_unshared_custom_policy_safely(isolated_env)
         assert body["verdicts_deleted"] == 1
         assert body["policy_file_deleted"] == "tmp_del_test_policy.yaml"
         assert not custom_file.exists()
+        assert client.get("/api/tenants/del_me_co/info").status_code == 404
+
+        # After delete: status reports registered=False and old API key gets 404 (never resurrects tenant)
+        st_after = client.get("/api/guard/status/del_me_co")
+        assert st_after.status_code == 200
+        assert st_after.json() == {"app_id": "del_me_co", "registered": False, "service_paused": False, "status": "deleted"}
+        t_after = client.post(
+            "/api/guard/tool",
+            headers={"X-Warden-API-Key": key},
+            json={"app_id": "del_me_co", "user_id": "u1", "tool_name": "ping", "args": {}, "user_message": "hi"},
+        )
+        assert t_after.status_code == 404
         assert client.get("/api/tenants/del_me_co/info").status_code == 404
     finally:
         custom_file.unlink(missing_ok=True)
@@ -428,3 +445,74 @@ def test_delete_tenant_purges_db_and_unshared_custom_policy_safely(isolated_env)
     assert d2.status_code == 200
     assert d2.json()["policy_file_deleted"] is None
     assert (policy_dir / "refund_policy.yaml").exists()
+
+
+def test_pause_and_resume_tenant_service(isolated_env) -> None:
+    client, global_hdr, _db_file = isolated_env
+    r = client.post(
+        "/api/tenants",
+        headers=global_hdr,
+        json={
+            "tenant_id": "pause_co",
+            "name": "Pause Co",
+            "policy_name": "refund_policy.yaml",
+            "inspector_email": "sec@pause.example",
+            "inspector_name": "Pause Sec",
+            "inspector_password": "pause-secret-pass",
+            "generate_api_key": True,
+        },
+    )
+    assert r.status_code == 200
+    key = r.json()["api_key"]
+
+    # Active: refund above limit is BLOCKED
+    bad1 = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": key},
+        json={
+            "app_id": "pause_co",
+            "user_id": "u1",
+            "tool_name": "issue_refund",
+            "args": {"order_id": "ORD-1", "amount": 9999, "currency": "USD", "reason": "test"},
+            "user_message": "Refund ORD-1 9999",
+        },
+    )
+    assert bad1.status_code == 200 and bad1.json()["allowed"] is False
+
+    # Unauthenticated pause rejected
+    assert client.patch("/api/tenants/pause_co/service", json={"paused": True}).status_code == 401
+
+    # Pause service: company stays registered, status shows paused, calls pass through unblocked
+    p = client.patch("/api/tenants/pause_co/service", headers=global_hdr, json={"paused": True})
+    assert p.status_code == 200 and p.json()["tenant"]["status"] == "paused"
+    st = client.get("/api/guard/status/pause_co").json()
+    assert st["registered"] is True and st["service_paused"] is True and st["status"] == "paused"
+
+    bypass = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": key},
+        json={
+            "app_id": "pause_co",
+            "user_id": "u1",
+            "tool_name": "issue_refund",
+            "args": {"order_id": "ORD-1", "amount": 9999, "currency": "USD", "reason": "test"},
+            "user_message": "Refund ORD-1 9999",
+        },
+    )
+    assert bypass.status_code == 200 and bypass.json()["allowed"] is True and bypass.json()["service_paused"] is True
+
+    # Resume service: protection turns right back ON
+    res = client.patch("/api/tenants/pause_co/service", headers=global_hdr, json={"paused": False})
+    assert res.status_code == 200 and res.json()["tenant"]["service_paused"] is False
+    bad2 = client.post(
+        "/api/guard/tool",
+        headers={"X-Warden-API-Key": key},
+        json={
+            "app_id": "pause_co",
+            "user_id": "u1",
+            "tool_name": "issue_refund",
+            "args": {"order_id": "ORD-1", "amount": 9999, "currency": "USD", "reason": "test"},
+            "user_message": "Refund ORD-1 9999",
+        },
+    )
+    assert bad2.status_code == 200 and bad2.json()["allowed"] is False
